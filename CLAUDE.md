@@ -20,6 +20,10 @@
 - 推送：企业微信群机器人 Webhook
 - 收费：按店铺数分档 + 免费版（1 店、7 天数据）；内测免费
 
+## 仓库
+- GitHub 私有仓库：https://github.com/kevinlee-1987/ecom-profit-workbench（默认分支 main）
+- 开发代号仍为 pdd-profit；正式产品名 M2 内测前确定
+
 ## 项目性质
 全新独立项目，与 E:\agent 下其他项目（ListFlow / ec-toolkit 等）**没有代码关联**，不复用、不引用它们的代码。
 
