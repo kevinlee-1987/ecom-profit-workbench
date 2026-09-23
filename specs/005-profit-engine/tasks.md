@@ -158,11 +158,12 @@ description: "Task list for 005-profit-engine"
   - US2-4：spend = 0 → NO_SPEND；gmv = 0 → SPEND_NO_SALES，不做除法（不变量 5）
   - 与保本 ROI 相差 ±10% 以内 → NEAR_BREAKEVEN
   - 多商品计划按推广成交额加权（FR-013、research R8）；商品利润率未知 → UNKNOWN
+  - Σ(gmv × 利润率) ≤ 0 → LOSS，lossWithoutPromo = true，breakevenRoi 和 suggestedMinRoi 为空，estimatedLoss = spend − Σ(gmv × 利润率)（不做除法）
 
 ### 核心 — 实现
 
 - [ ] T047 [P] [US2] 实现 `server/src/profit/core/breakeven.ts` 的 `productBreakeven()`：利润率 = Σ推广前利润 ÷ Σ收入，只统计有成本的订单，让 T045 通过
-- [ ] T048 [P] [US2] 实现 `server/src/profit/core/plan-verdict.ts` 的 `planVerdict()`：计划保本 ROI = Σgmv ÷ Σ(gmv × 利润率)；估算亏损 = spend − Σ(gmv × 利润率)；建议最低 ROI 向上取 2 位小数；lossPer100 = estimatedLoss ÷ spend × 100（仅 LOSS / SPEND_NO_SALES），让 T046 通过
+- [ ] T048 [P] [US2] 实现 `server/src/profit/core/plan-verdict.ts` 的 `planVerdict()`：计划保本 ROI = Σgmv ÷ Σ(gmv × 利润率)；估算亏损 = spend − Σ(gmv × 利润率)；建议最低 ROI 向上取 2 位小数；lossPer100 = estimatedLoss ÷ spend × 100（仅 LOSS / SPEND_NO_SALES）；Σ(gmv × 利润率) ≤ 0 时按 contracts/core.md 的规则设置 lossWithoutPromo，让 T046 通过
 
 ### 接入（依赖 Phase 2B 和 T035）
 

@@ -55,7 +55,8 @@ function productBreakeven(rows: { skuId: string; income: Decimal; prePromoProfit
 function planVerdict(plan: { spend: Decimal; items: { productId: string; gmv: Decimal }[] },
   margins: Map<string, Decimal | null>): {
     actualRoi: Decimal | null; breakevenRoi: Decimal | null; verdict: PlanVerdict;
-    estimatedLoss: Decimal | null; suggestedMinRoi: Decimal | null; lossPer100: Decimal | null };
+    estimatedLoss: Decimal | null; suggestedMinRoi: Decimal | null; lossPer100: Decimal | null;
+    lossWithoutPromo: boolean };   // Σ(推广成交额 × 利润率) ≤ 0（计划所推商品整体上不推广也亏损）时：verdict = LOSS，breakevenRoi 与 suggestedMinRoi 为空，lossWithoutPromo = true，估算亏损照常 = 花费 − Σ(推广成交额 × 利润率)
 
 /** R15：订单利润的唯一入口。从输入整体推导，依次执行 estimate → 加推广份额 → applyRefund → reconcileOrder */
 function computeOrder(input: {
@@ -74,6 +75,6 @@ function transition(from: ProfitStatus, to: ProfitStatus): void;
 2. `estimatedProfit = Σ ESTIMATED components`；`prePromoProfit` 等于前者减去 PROMO 项。
 3. `reconcileOrder` 之后，`platformSettlementNet = Σ flows.amount`（SC-002）。
 4. `costMissing = true` 时，结果中不会出现 GOODS_COST 项，但其他费用项照常计算。
-5. `planVerdict` 在 spend = 0 或 gmv = 0 时不做除法（US2 场景 4）。
+5. `planVerdict` 在 spend = 0 或 gmv = 0 时不做除法（US2 场景 4）；Σ(推广成交额 × 利润率) ≤ 0 时不做除法，按上面的规则返回 LOSS 且 lossWithoutPromo = true。
 6. 同样的输入必须得到同样的输出（确定性），这是金样本测试可重复的前提。`computeOrder` 的结果与订单当前状态无关。
 7. 账单流水存在、但订单尚未确认收货时，`computeOrder` 的事件路径是 ESTIMATED → PENDING_SETTLEMENT → ACTUAL。

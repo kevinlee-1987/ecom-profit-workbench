@@ -47,7 +47,7 @@ Query: `storeIds`、`window=1|7|14|30`（默认 7）。
   "plans": [{ "planId": "...", "planName": "...", "planType": "SEARCH", "spend": "1000.0000",
               "gmv": "3000.0000", "actualRoi": "3.00000000", "breakevenRoi": "4.00000000",
               "verdict": "LOSS", "estimatedLoss": "250.0000", "lossPer100": "25.0000",
-              "suggestedMinRoi": "4.00" }]
+              "suggestedMinRoi": "4.00", "lossWithoutPromo": false }]
 }
 ```
 

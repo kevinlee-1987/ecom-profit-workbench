@@ -170,7 +170,8 @@
 | breakevenRoi? | 计划级加权结果（R8、FR-013） |
 | verdict | `PROFIT` / `NEAR_BREAKEVEN` / `LOSS` / `NO_SPEND` / `SPEND_NO_SALES` / `UNKNOWN` |
 | estimatedLoss? | 仅 LOSS 或 SPEND_NO_SALES 时有值 |
-| suggestedMinRoi? | 仅 LOSS 时有值 |
+| suggestedMinRoi? | 仅 LOSS 且 lossWithoutPromo = false 时有值 |
+| lossWithoutPromo | boolean；计划所推商品的加权推广前利润率 ≤ 0 时为 true，此时 breakevenRoi 为空，看板显示「不推广也亏损」 |
 | lossPer100? | 每花 100 元推广费的估算亏损 = estimatedLoss ÷ spend × 100；仅 LOSS 或 SPEND_NO_SALES 时有值 |
 
 ---
