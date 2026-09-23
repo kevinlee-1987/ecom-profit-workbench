@@ -18,7 +18,8 @@
 - 所有业务表 MUST 有 `tenantId`；任何查询 MUST 带 `tenantId` 过滤，`tenantId` 只来自服务端会话，
   MUST NOT 取自请求参数或插件上报内容。
 - 对象存储路径 MUST 使用前缀 `tenants/{tenantId}/stores/{storeId}/raw/`，禁止跨租户读写。
-- 消耗资源的动作（同步、AI 体检、重算）MUST 先校验配额。
+- 消耗资源的动作（同步、AI 体检、重算）MUST 先校验配额。配额针对租户发起的动作；运营方为修正口径发起的
+  操作（如重新解析、由此触发的重建）不计配额，但 MUST 写审计日志。
 - 涉及数据访问的功能 MUST 有跨租户越权的负向测试。
 
 ### III. 钱的精度与口径可追溯
@@ -76,4 +77,4 @@
 - 版本号语义化：删除或重定义原则为 MAJOR，新增原则或实质扩展为 MINOR，措辞澄清为 PATCH。
 - 每次 `/speckit-plan` 与 `/speckit-analyze` 都视为一次合规审查。
 
-**Version**: 1.0.0 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-09-23
+**Version**: 1.0.1 | **Ratified**: 2026-09-23 | **Last Amended**: 2026-09-23
