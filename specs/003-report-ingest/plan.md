@@ -109,7 +109,8 @@ web/
     ├── admin/ingest/reparse/route.ts
     ├── ingest/promo-realtime/route.ts   # 002 插件配套（Phase 10）
     ├── extension/config/route.ts
-    └── extension/collect-errors/route.ts
+    ├── extension/collect-errors/route.ts
+    └── extension/sync-rounds/route.ts
 ```
 
 **Structure Decision**: 沿用 005 的 pnpm workspace（R1）。003 新增 `server/src/ingest` 和 `web/` 的 API 骨架（research R13）。

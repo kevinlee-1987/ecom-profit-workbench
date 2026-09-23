@@ -26,7 +26,7 @@
 | tempFileId? | 指向 IndexedDB 中脱敏后的文件 |
 | batchId? | 003 返回的批次 ID |
 | result? | `{status, rowCount, sellerMessage}` |
-| errorCode? | 见 contracts/server-api.md 中的错误码表 |
+| errorCode? | 适配器的错误码见 contracts/platform-adapter.md「错误约定」；服务端返回的状态见 contracts/server-api.md「插件对上传结果的处理」；另有 `FILE_TOO_LARGE` |
 | createdAt, updatedAt | |
 
 ```text
@@ -69,6 +69,10 @@ QUEUED → EXPORT_REQUESTED → WAITING_EXPORT → DOWNLOADING → STRIPPING →
 | updatedAt | |
 
 只供看板展示；不发 `ingest.completed`，不进入 005 的计算。
+
+### SyncRoundSummary（用于统计 SC-002 的同步成功率）
+`tenantId, storeId, roundId, purpose, pluginVersion, startedAt, finishedAt, items: [{kind, subKind?, outcome, code?}]`；
+唯一键 (tenantId, roundId)，重复上报时覆盖。成功率 = DONE 的数量 ÷ (所有 item 数 − SKIPPED_LOGIN 的数量)，按租户、店铺、日期统计。**不包含报表内容。**
 
 ### ExtensionErrorReport
 `tenantId, storeId?, kind, step, code, pluginVersion, adapterVersion, pageMarker, occurredAt, count`；

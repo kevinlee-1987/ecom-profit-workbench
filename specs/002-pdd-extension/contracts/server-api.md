@@ -15,6 +15,7 @@
 | `GET /api/ingest/status?storeId=` | 003（已有） | 服务端视角的同步状态 |
 | `POST /api/ingest/promo-realtime` | 003（新增） | 实时推广快照 |
 | `POST /api/extension/collect-errors` | 003（新增） | 采集错误上报 |
+| `POST /api/extension/sync-rounds` | 003（新增） | 每轮同步的结果统计（SC-002） |
 
 ## 绑定与转移（001 实现）
 
@@ -55,6 +56,12 @@
 
 `POST /api/extension/collect-errors` body `{storeId?, kind, step, code, pluginVersion, adapterVersion, pageMarker}` → `204`。
 服务端校验 pageMarker 的长度不超过 200、只能包含路径类字符，不符合的直接丢弃，防止误传报表内容。
+
+## 同步轮次统计（003 新增）
+
+`POST /api/extension/sync-rounds` body `{storeId, roundId, purpose, pluginVersion, startedAt, finishedAt, items: [{kind, subKind?, outcome, code?}]}` → `204`。
+`outcome ∈ {DONE, FAILED, SKIPPED_LOGIN, PAUSED_FORMAT, REJECTED, ABORTED_STORE_CHANGED}`；code 只能是已定义的错误码。
+服务端按 roundId 做幂等写入，并提供运营统计（成功率按店铺和日期汇总），供 M2 内测判断插件是否稳定。
 
 ## 插件对上传结果的处理（003 状态 → 插件状态）
 

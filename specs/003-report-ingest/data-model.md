@@ -112,5 +112,5 @@ RECEIVED ─▶ SCANNING ─┬─▶ REJECTED_PII
 
 ## 4. 插件配套实体（来自 002）
 
-PromoRealtimeSnapshot 和 ExtensionErrorReport 的字段见 002 data-model §B，由本功能建表（tasks T065）。
+PromoRealtimeSnapshot、ExtensionErrorReport 和 SyncRoundSummary 的字段见 002 data-model §B，由本功能建表（tasks T065）。
 实时推广快照只供看板展示，不发 `ingest.completed`，不进入 005 的计算。
