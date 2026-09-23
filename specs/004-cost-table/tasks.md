@@ -15,7 +15,7 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 **前置依赖**：
 - 005 T001–T006（monorepo、decimal）、T013（tenant）、T021（worker）
-- 003 T002（web 骨架）、T007（incoming）、T008（`assertNoStubsInProduction`）、T013（parseMoney）、T014（readers）、T022（SessionResolver）
+- 003 T002（web 骨架）、T007（incoming）、T008（`assertNoStubsInProduction`）、T013（parseMoney）、T014（readers）、T022（SessionResolver）、T025（`shared/events.ts`）
 - 005 的 `matchCost`（T028）：用于删除前统计受影响订单数和 US5 的验证
 - 005 的 `missingCostSkus`（T041）：用于 US3，在它完成前用替身
 
@@ -40,7 +40,7 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 - [ ] T004 实现 `server/src/shared/outbox.ts`，并在 `server/prisma/schema.prisma` 中新增 OutboxEvent（`id, tenantId, type, payload JSON, createdAt, emittedAt?, attempts`），执行 `prisma migrate dev --name shared_outbox`：
   - `writeEvent(tx, scope, type, payload)`：必须在调用方的事务中写入
-  - 发布循环：取 `emittedAt` 为空的事件 → 发出 → 设置 emittedAt；失败时 attempts 加 1，并按指数退避重试
+  - 发布循环：取 `emittedAt` 为空的事件 → 通过 003 T025 的 `shared/events.ts` 的 `publish` 发出 → 设置 emittedAt；失败时 attempts 加 1，并按指数退避重试
   - 在 `server/src/worker.ts` 中启动发布循环
   - 编写 `server/tests/unit/shared/outbox.test.ts`：事务回滚时事件也不存在；发布失败后会重试
 - [ ] T005 [P] 实现 `server/src/shared/permission.ts`：`PermissionChecker.canManageCosts(scope, userId)`，提供 `AllowAllPermissionChecker` 和测试用的 `DenyAllPermissionChecker` 两个替身；把 AllowAll 替身登记到 003 T008 的 `assertNoStubsInProduction()` 中（research R10）
@@ -68,7 +68,7 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
   - `findByKeyScope`、`findByKeys`（批量）、`create`
   - `update(id, patch, expectedVersion)`、`delete(id, expectedVersion)`：版本不一致时抛 `ConflictError`
   - storeId 必须属于该租户，否则抛 NotFound
-- [ ] T011 [P] 实现 `server/src/costs/repo/change-log.repo.ts` 的 `append(tx, scope, {entity, entityId, action, before, after, actorUserId, source, importBatchId?})`
+- [ ] T011 实现 `server/src/costs/repo/change-log.repo.ts`（依赖 T006） 的 `append(tx, scope, {entity, entityId, action, before, after, actorUserId, source, importBatchId?})`
 - [ ] T012 [P] 实现 `server/src/costs/core/affected-range.ts` 的 `buildCostChangedEvent(changes)`，规则见 contracts/events.md：新增取新记录的 effectiveFrom；修正取新旧日期中较早的那个；删除取原记录的日期；最终取所有变更中的最小值，keys 去重。同时编写 `server/tests/unit/costs/affected-range.test.ts`
 - [ ] T013 [P] 扩展 003 的 `server/src/ingest/core/readers.ts`：`readXlsx(path, {sheetName?})` 支持按工作表名读取，并提供 `listSheets(path)`；在 `server/tests/unit/ingest/readers.test.ts` 中补充多工作表的用例
 - [ ] T014 编写 `server/tests/integration/costs/tenant-isolation.test.ts`：租户 B 读写租户 A 的成本记录返回 404；租户 A 的共用成本不会被租户 B 查到；传入其他租户的 storeId 创建 SKU 键记录会被拒绝。各故事完成后在这里补充对应接口的用例
@@ -89,11 +89,11 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
   执行 `prisma migrate dev --name costs_import`
 - [ ] T016 [P] [US1] 在 `server/src/costs/core/template-columns.ts` 中定义工作表名（「填写说明」「按 SKU」「按商品」）、各页的列名和必需列，与 contracts/template-format.md 完全一致
-- [ ] T017 [US1] 实现 `server/src/costs/repo/sku-catalog.repo.ts` 和 `server/src/costs/jobs/catalog-refresh.ts`：订阅 `ingest.completed`（kind 为 ORDER 或 PRODUCT），从 003 的 Order 表中按受影响日期范围 upsert SkuCatalog（productName、skuSpec、merchantCode 都取最新值），并维护 lastSeenAt；在 `server/src/worker.ts` 中注册
+- [ ] T017 [US1] 实现 `server/src/costs/repo/sku-catalog.repo.ts` 和 `server/src/costs/jobs/catalog-refresh.ts`：通过 `shared/events.ts` 的 `subscribe` 在队列 `cost-events` 上订阅 `ingest.completed`（kind 为 ORDER 或 PRODUCT），从 003 的 Order 表中按受影响日期范围 upsert SkuCatalog（productName、skuSpec、merchantCode 都取最新值），并维护 lastSeenAt；在 `server/src/worker.ts` 中注册
 - [ ] T018 [US1] 实现 `server/src/costs/services/template.service.ts` 和 `web/app/api/costs/template/route.ts`：
   - 生成 xlsx 的三页
   - 「按 SKU」页：预填 SkuCatalog 中的商品，「单件成本」填当前生效成本；「适用范围」为下拉框，有商家编码的行默认「全部店铺」，没有的固定为「仅本店」
-  - 「按商品」页：每个商品一行，预填当前的商品级成本
+  - 「按商品」页：每个商品一行，商品来自 SkuCatalog 和 003 的 ProductDaily 的并集，这样没出过单的商品也能录成本（FR-005）；预填当前的商品级成本
   - `source=missing` 参数先预留，由 T033 实现
 - [ ] T019 [P] [US1] 编写 `server/tests/unit/costs/preview.test.ts`：
   - 四种动作的判定
@@ -111,6 +111,8 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
   5. 写入 CostImportRow，统计 counts
   6. 批次进入 PREVIEW_READY，设置 expiresAt = 当前时间 + 24 小时
   7. 删除 incoming 文件
+
+  每个错误和警告都通过 `server/src/costs/core/messages.ts`（本任务一并实现）翻译成卖家能看懂的中文，带行号和列名，例如「第 12 行『单件成本』：不能为负数」（SC-006）；为 messages.ts 编写 `server/tests/unit/costs/messages.test.ts`，覆盖所有错误码和警告
 
   未知列一律丢弃（research R1）
 - [ ] T022 [US1] 实现 `server/src/costs/jobs/commit.ts`，全部在一个事务中完成：
@@ -135,6 +137,7 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
   - FORMAT_REJECTED
   - 过期的批次确认时返回 410
   - 确认后恰好写入一条 outbox 事件
+  - 与 005 联调（005 US1 接入段完成后启用）：确认导入后，005 中相关订单的利润在 5 分钟内按新成本更新（SC-003；测试环境通常是秒级）
   - 在 T014 中补充导入接口的跨租户用例
 - [ ] T027 [P] [US1] 编写 `server/tests/integration/costs/perf.test.ts`（设置 `RUN_PERF=1` 时才运行）：1 万行预览 ≤ 30 秒，确认写入 ≤ 60 秒（SC-002）
 
@@ -155,6 +158,7 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
   - CostChangeLog 中有完整的前后快照
   - 三种操作发出事件的 effectiveFrom 都符合 contracts/events.md（SC-004）
   - 删除前 impact 接口返回的订单数与实际一致
+  - 修正时把生效日期改成与同键、同范围的另一条记录相同 → 409 DUPLICATE
 - [ ] T029 [US2] 实现 `server/src/costs/services/cost-record.service.ts`：
   - `reprice`、`correct`、`delete`：每个操作都在一个事务中完成，同时写 CostChangeLog（source = ONLINE）和 outbox
   - `impact(recordId)`：找出这条记录生效期间内匹配该键的候选订单（使用 003 Order 的索引），用 005 的 `matchCost` 计算删除前后各自的匹配结果，统计会改变的订单数；fallback 返回 `PREVIOUS_RECORD` 或 `COST_MISSING`
@@ -229,7 +233,7 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 - [ ] T043 [P] 编写 `server/tests/integration/costs/permission.test.ts`：注入 `DenyAllPermissionChecker` 后，所有写接口（导入上传和确认、调价、修正、删除、费用配置）都返回 403，读接口正常（FR-020）
 - [ ] T044 [P] 编写 `server/src/costs/README.md`：说明模板格式契约、FR-009 的日期规则、调价与修正的区别、事件中受影响日期的计算规则
 - [ ] T045 001 落地后，把 `AllowAllPermissionChecker` 替换为基于角色的实现，并把 `MissingCostProvider` 替身换成 005 的真实实现（上线前必须完成）
-- [ ] T046 按 `specs/004-cost-table/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾
+- [ ] T046 按 `specs/004-cost-table/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾；另外人工计时一次：200 个 SKU 的店铺，从下载模板到确认导入完成（不含填写成本的时间）不超过 5 分钟（SC-001）
 - [ ] T047 运行 `/code-review high` 和 `/security-review`（本功能涉及租户数据和写接口），修复发现的问题；如果口径有变化，同步更新 004 和 005 的相关文档，以及 `docs/PRD.md`「利润口径与成本模型」一节
 
 ---

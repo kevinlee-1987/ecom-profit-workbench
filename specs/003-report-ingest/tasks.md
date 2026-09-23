@@ -121,7 +121,7 @@ description: "Task list for 003-report-ingest"
   11. 删除 incoming 文件
 
   日志只包含 `{job, tenantId, storeId, batchId, kind, rowCount, errorCount, status, durationMs}`
-- [ ] T025 实现 `server/src/ingest/jobs/outbox.ts`：`emitIngestCompleted`，payload 与 005 contracts/jobs.md 一致，dateFrom/dateTo 取实际发生变化的日期范围，没有变化时取 coverage 范围；worker 启动时，对状态为 SUCCEEDED/PARTIAL 但 eventEmittedAt 为空的批次补发
+- [ ] T025 实现 `server/src/shared/events.ts`（事件分发机制见 contracts/events-and-jobs.md：`subscribe`、`publish`（fan-out 到各接收方队列）、事件类型与接收方对照表，并编写 `server/tests/unit/shared/events.test.ts` 验证一个事件会投递给所有接收方）；再实现 `server/src/ingest/jobs/outbox.ts`：`emitIngestCompleted` 通过 `publish` 发出，payload 与 005 contracts/jobs.md 一致，dateFrom/dateTo 取实际发生变化的日期范围，没有变化时取 coverage 范围；worker 启动时，对状态为 SUCCEEDED/PARTIAL 但 eventEmittedAt 为空的批次补发
 - [ ] T026 实现 `server/src/ingest/jobs/sweep-incoming.ts`（每小时删除超过 24 小时的 incoming 文件），并在 `server/src/worker.ts` 中注册 `ingest.process`、`ingest.sweep-incoming` 和 outbox 的启动补发；`worker.ts` 启动时第一步调用 `assertNoStubsInProduction()`
 - [ ] T027 实现 `server/src/ingest/services/status.service.ts`（依赖 T011、T020），以及三个 Route Handler：`web/app/api/ingest/status/route.ts`、`web/app/api/ingest/batches/[batchId]/route.ts`、`web/app/api/ingest/batches/[batchId]/errors/route.ts`。返回格式与 contracts/http-api.md 一致，包含 sellerMessage；其他租户的店铺或批次返回 404
 - [ ] T028 编写 `server/tests/integration/ingest/pipeline.test.ts`，使用仅供测试的 ReportSpec（`server/tests/fixtures/ingest/test-spec.ts`），覆盖：
@@ -283,7 +283,7 @@ description: "Task list for 003-report-ingest"
 
 - [ ] T059 [P] 实现 `server/src/ingest/jobs/purge.ts`（每天删除 coverageTo 早于 13 个月前的原始文件，并设置 rawPurgedAt），以及 `server/src/ingest/services/store-data.service.ts` 的 `deleteStoreRawFiles(scope, storeId)`（解绑店铺并确认删除时调用 `deleteStorePrefix`）；同时编写 `server/tests/integration/ingest/purge.test.ts`
 - [ ] T060 [P] 实现 `server/tests/golden/ingest.test.ts`：读取 `m0-validation/samples/*/reports/` 和 `report-totals.json`，断言 SC-002（行数和金额合计 100% 一致）；没有样本时打印 `SKIPPED` 并通过
-- [ ] T061 [P] 编写 `server/src/ingest/README.md`（新增或修改报表规格的步骤、ruleVersion 的升级规则、M0 校准点）和 `docs/deploy.md`（web 与 worker 必须同机并共享 `/data/incoming`；COS 香港 bucket 设为私有；密钥管理；替身必须在上线前替换）
+- [ ] T061 [P] 编写 `server/src/ingest/README.md`（新增或修改报表规格的步骤、ruleVersion 的升级规则、M0 校准点，并注明：批次上的 eventEmittedAt 是一套独立的 outbox，以后可以迁移到 004 的共享 OutboxEvent 表）和 `docs/deploy.md`（web 与 worker 必须同机并共享 `/data/incoming`；COS 香港 bucket 设为私有；密钥管理；替身必须在上线前替换）
 - [ ] T062 001/002 落地后，替换 `SessionResolver`、`StoreBindingLookup`、`AllowAllQuotaChecker`、`AdminAuth` 四个替身，并补充对应的集成测试（上线前必须完成）
 - [ ] T063 按 `specs/003-report-ingest/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾
 - [ ] T064 运行 `/code-review high` 和 `/security-review`（本功能涉及上传、个人信息和租户数据），修复发现的问题；如果口径有变化，同步更新 003 的 spec、data-model、research，以及 005 data-model 第 A 节和 `docs/PRD.md`

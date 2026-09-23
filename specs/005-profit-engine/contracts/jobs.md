@@ -5,6 +5,8 @@
 
 ## 入站事件（由其他功能发出）
 
+事件通过 `shared/events.ts` 分发（见 003 contracts/events-and-jobs.md「事件分发机制」）；005 在自己的队列 `profit-events` 上接收。
+
 | 事件 | 发出方 | payload | 005 的响应 |
 |---|---|---|---|
 | `ingest.completed` | 003 | `{tenantId, storeId, kind: 'ORDER'\|'BILL'\|'PROMO'\|'PRODUCT', dateFrom, dateTo, ingestId}` | ORDER → `recalc-orders`（包括收货、退款状态变化 → `apply-refunds`）；BILL → `reconcile`；PROMO → `allocate-promo`；最后都会触发 `aggregate-daily` 和 `breakeven` |

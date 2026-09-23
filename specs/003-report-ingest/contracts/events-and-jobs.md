@@ -1,6 +1,15 @@
 # Contract: 事件与任务
 
-## 对外发出的事件（005 订阅）
+## 事件分发机制（003、004、005 共用）
+
+所有跨功能事件都通过 `server/src/shared/events.ts` 收发，任何功能都不直接往别的功能的队列里塞任务：
+
+- `subscribe(type, queueName, handler)`：接收方在 worker 启动时登记。每个接收方有自己的 BullMQ 队列，比如 005 用 `profit-events`，004 用 `cost-events`。
+- `publish(type, payload)`：把事件分别投递到每个已登记接收方的队列（fan-out），各接收方各自重试，互不影响。
+- 事件类型和接收方的对照表（`ingest.completed` → 005、004；`cost.changed` / `config.changed` → 005；`rebuild.requested` → 005）写在 `shared/events.ts` 中，并有单元测试校验。
+- 保证事件一定发出：003 在批次上记 `eventEmittedAt`，004 用共享的 OutboxEvent 表。两者最终都调用 `publish`。
+
+## 对外发出的事件（005、004 订阅）
 
 ### `ingest.completed`
 与 005 `contracts/jobs.md` 的入站事件定义一致：

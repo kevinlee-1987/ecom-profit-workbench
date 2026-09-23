@@ -1,6 +1,7 @@
 # Contract: 004 发出的事件
 
-所有事件都通过共享 outbox 发出（research R8）：在业务事务中写入 `OutboxEvent`，worker 发出成功后设置 `emittedAt`。
+所有事件都通过共享 outbox 发出（research R8）：在业务事务中写入 `OutboxEvent`，worker 通过 `shared/events.ts` 的 `publish` 发出后设置 `emittedAt`。
+004 接收 `ingest.completed` 时，在自己的队列 `cost-events` 上订阅（分发机制见 003 contracts/events-and-jobs.md）。
 
 ## `cost.changed`（005 订阅）
 

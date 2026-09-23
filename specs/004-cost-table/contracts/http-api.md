@@ -23,7 +23,7 @@
 | GET | `/api/costs/records?storeId=&q=&keyType=&page=` | 列表：显示当前店铺用得到的成本，也就是本店记录加上共用记录，每条都标明是本店还是共用 |
 | GET | `/api/costs/records/:id/history` | 这条记录所在的键 + 范围下的全部记录和变更历史 |
 | POST | `/api/costs/records/reprice` | 调价：`{keyType, keyValue, storeId?, unitCost, effectiveFrom}` → 新建一条记录；同键、同范围、同日期已有记录时返回 409 DUPLICATE |
-| PATCH | `/api/costs/records/:id` | 修正：`{unitCost?, effectiveFrom?, expectedVersion}`；版本不一致返回 409 CONFLICT |
+| PATCH | `/api/costs/records/:id` | 修正：`{unitCost?, effectiveFrom?, expectedVersion}`；版本不一致返回 409 CONFLICT；改后的生效日期与同键、同范围的另一条记录重复时返回 409 DUPLICATE |
 | GET | `/api/costs/records/:id/impact` | 删除前预估影响：`{affectedOrders, dateFrom, dateTo, fallback: "PREVIOUS_RECORD" \| "COST_MISSING"}`（FR-012） |
 | DELETE | `/api/costs/records/:id?expectedVersion=` | 删除 |
 
