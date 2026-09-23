@@ -71,6 +71,7 @@ RECEIVED ─▶ SCANNING ─┬─▶ REJECTED_PII
 | tenantId, storeId, platform, orderNo | 唯一键 (storeId, orderNo) |
 | orderedAt, paidAt, shippedAt?, receivedAt? | |
 | productId, skuId, merchantCode?, categoryId? | categoryId 供 005 FeeRule 按类目覆盖使用；报表中没有时为空（M0 确认） |
+| productName?, skuSpec? | 商品名称和规格，供 004 生成模板和 SkuCatalog（004 research R6）；报表中没有时为空 |
 | quantity | int ≥ 1 |
 | sellerIncome | Money；口径见 005 A1（M0 校准来源列） |
 | province | 只保留省份 |

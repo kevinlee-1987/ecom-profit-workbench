@@ -55,7 +55,6 @@ Query: `storeIds`、`window=1|7|14|30`（默认 7）。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET/PUT | `/api/profit/config/seller-fee?storeId=` | 面单、包材、可回收比例（店铺默认值和商品覆盖）；PUT 会发出 `config.changed` |
 | GET/PUT | `/api/profit/config/fee-rules?storeId=` | GET 返回生效规则，并标明每条来自适配器默认值还是租户覆盖；PUT 只写覆盖值 |
 | POST | `/api/profit/rebuild` | body `{storeId, from, to, reason}`；先校验配额，超额返回 `429`；已有重建在跑返回 `409` |
 

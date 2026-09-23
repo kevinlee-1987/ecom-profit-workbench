@@ -155,7 +155,7 @@ description: "Task list for 003-report-ingest"
 - [ ] T030 [P] [US1] 在 `server/tests/fixtures/ingest/pdd/` 中准备合成订单报表：`order-normal.csv`、`order-refund-only.csv`（退款成功，仅退款）、`order-refund-pending.csv`（退款申请中）、`order-refund-revoked.csv`（退款撤销）、`order-older-overlap.csv`（导出时间更早的重叠报表）、`order-missing-cols.csv`
 - [ ] T031 [P] [US1] 编写 `server/tests/unit/adapters/pdd/order-spec.test.ts`：
   - 必需列齐全
-  - 每行都能映射出 005 A1 的全部字段，categoryId 可以为空
+  - 每行都能映射出 005 A1 的全部字段，categoryId、productName、skuSpec 可以为空
   - refundType 只在退款完成时有值
   - 未识别的退款状态得到 `refundType = null` 且 `refundStatusUnrecognized = true`
 - [ ] T032 [P] [US1] 实现 `server/src/adapters/pdd/order-status-map.ts` 和 `server/src/adapters/pdd/refund-type-map.ts`（M0 校准）：
@@ -166,7 +166,7 @@ description: "Task list for 003-report-ingest"
 
   005 T065 直接复用这个文件
 - [ ] T033 [US1] 实现 `server/src/adapters/pdd/reports/order.ts` 的 ReportSpec，依赖 T032：ruleVersion 为 `pdd.order@2026-09.1`；idColumns 为订单号、商品 ID、SKU ID、商家编码；`bizDateOf` 取下单日；从说明行中提取导出时间。让 T031 通过
-- [ ] T034 [US1] 在 `server/prisma/schema.prisma` 中新增 Order，字段与 data-model §2 一致：唯一键 (storeId, orderNo)，「quantity int ≥ 1」，只保留省份，带来源字段 `sourceBatchId`、`sourceExportedAt`、`ruleVersion`。执行 `prisma migrate dev --name ingest_order`
+- [ ] T034 [US1] 在 `server/prisma/schema.prisma` 中新增 Order，字段与 data-model §2 一致：唯一键 (storeId, orderNo)，「quantity int ≥ 1」，只保留省份，带来源字段 `sourceBatchId`、`sourceExportedAt`、`ruleVersion`；包含可选字段 `productName`、`skuSpec`；另建索引 (tenantId, merchantCode, orderedAt)、(storeId, skuId, orderedAt)、(storeId, productId, orderedAt)，供 004 和 005 使用。执行 `prisma migrate dev --name ingest_order`
 - [ ] T035 [US1] 实现 `server/src/ingest/repo/order.sql.ts` 的 `upsertOrders(scope, rows, batch)`：用 UNNEST 批量写入，`ON CONFLICT (store_id, order_no) DO UPDATE ... WHERE excluded.source_exported_at >= orders.source_exported_at RETURNING biz_date`；所有语句都带 `tenant_id = $1`
 - [ ] T036 [US1] 在 `server/src/ingest/jobs/writers.ts` 中注册 ORDER 写入器；批次中有 `refundStatusUnrecognized` 的行时，发出 `UNRECOGNIZED_ENUM` 告警
 - [ ] T037 [US1] 编写 `server/tests/integration/ingest/us1-order.test.ts`：

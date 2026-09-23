@@ -75,14 +75,14 @@
 
 > 取值优先级：租户的店铺 + 类目覆盖 > 店铺覆盖 > 类目覆盖 > 适配器默认值。默认值随代码版本管理，校准后改代码并补 fixture。
 
-### B2. SellerFeeConfig — 卖家费用配置（FR-005）
+### B2. SellerFeeConfig — 卖家费用配置（FR-005，**由 004 维护**，schema 与读写见 004 data-model §4）
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | tenantId, storeId | | |
 | productId? | | 为空表示店铺默认值 |
-| waybillPerOrder | Money | 快递面单，每单一票 |
-| packagingPerUnit | Money | 包材 + 赠品，按件计 |
-| returnRecoveryRatio | Ratio [0,1] | 退货可回收比例，默认 1 |
+| waybillPerOrder | Money? | 快递面单，每单一票；店铺默认行必须有值，商品覆盖行为空时沿用店铺默认值 |
+| packagingPerUnit | Money? | 包材 + 赠品，按件计；规则同上 |
+| returnRecoveryRatio | Ratio [0,1]? | 退货可回收比例；规则同上。店铺没有任何配置时，按 1 处理并在结果中标记 |
 | effectiveFrom | timestamp | |
 
 ### B3. BillTypeMapping（R9，由适配器提供）

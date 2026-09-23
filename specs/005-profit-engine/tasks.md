@@ -104,6 +104,7 @@ description: "Task list for 005-profit-engine"
   - US1-1：每个费用项都有 source 和 params
   - US1-3：成本缺失时 `costMissing = true`，不出现 GOODS_COST 项，其他项照常计算
   - quantity = 3 时成本和包材按 3 件计算，面单只算 1 票
+  - 商品覆盖行只填了面单时，包材和可回收比例逐字段回退到店铺默认值（B2）
   - 0 元订单不报错
   - 商品样本 ≥ 30 单时用商品退款率，少于 30 单时用店铺退款率（FR-006）
   - 预估售后损耗 = 退款率 × (成交收入 − 可退还平台费)，不重复扣成本
@@ -124,14 +125,14 @@ description: "Task list for 005-profit-engine"
 
 ### 接入（依赖 Phase 2B）
 
-- [ ] T035 [US1] 在 `server/prisma/schema.prisma` 中新增 FeeRule（B1，只存租户覆盖）、SellerFeeConfig（B2，「returnRecoveryRatio Ratio [0,1]，默认 1」）、UnallocatedPromo（C7）、ProfitDaily（C8，`dateBasis ORDER_DATE / SETTLEMENT_DATE`），然后执行 `prisma migrate dev --name profit_us1`
+- [ ] T035 [US1] 在 `server/prisma/schema.prisma` 中新增 FeeRule（B1，只存租户覆盖）、UnallocatedPromo（C7）、ProfitDaily（C8，`dateBasis ORDER_DATE / SETTLEMENT_DATE`），然后执行 `prisma migrate dev --name profit_us1`。SellerFeeConfig 由 004 创建，这里只读取
 - [ ] T036 [P] [US1] 实现 `server/src/profit/repo/fee-config.repo.ts`（FeeRule、SellerFeeConfig 读写）和 `server/src/profit/repo/profit-daily.repo.ts`（按 (runId, storeId, bizDate, dateBasis) 替换写入）
 - [ ] T037 [US1] 实现 `server/src/profit/jobs/recalc-orders.ts`：读取受影响订单的全部输入（订单、成本、费率、卖家配置、退款率、推广份额、账单流水）→ 调用 computeOrder → 保存。不按当前状态分支；新旧结果不同时由 repo 写事件（新旧状态不同时 reason 为 `recalc`）
 - [ ] T038 [US1] 实现 `server/src/profit/jobs/allocate-promo.ts`：按 (商品, 日期) 汇总 PromoDaily 的 spend，调用 allocatePromo，写入 UnallocatedPromo，并对该店铺该日的全部订单（包括当日没有推广记录的商品）用新的推广份额调用 computeOrder，从而清除 `promoPending`（没有推广的商品份额为 0）
 - [ ] T039 [US1] 实现 `server/src/profit/jobs/aggregate-daily.ts` 的 ORDER_DATE 口径：`costMissing = true` 的订单不计入利润合计，但计入 orderCount 和 costMissingCount；计算 costCoverage = 有成本订单成交额 ÷ 总成交额；店铺级行（productId 为空）包含 UnallocatedPromo
 - [ ] T040 [US1] 实现 `server/src/profit/jobs/events.ts`：订阅 `ingest.completed`（ORDER、PROMO）和 `config.changed`，按 contracts/jobs.md 的链式顺序入队 recalc-orders → allocate-promo → aggregate-daily
 - [ ] T041 [P] [US1] 实现 `server/src/profit/services/profit-query.service.ts` 的 summary、products、orders 查询，按 contracts/profit-api.md 的格式返回，金额以字符串输出，按 activeRunId 过滤，并返回 missingCostProducts 列表（SC-006）
-- [ ] T042 [P] [US1] 实现 `server/src/profit/services/config.service.ts`：seller-fee 和 fee-rules 的 GET/PUT；GET 标明每条规则来自适配器默认值还是租户覆盖；PUT 后发出 `config.changed`
+- [ ] T042 [P] [US1] 实现 `server/src/profit/services/config.service.ts`：fee-rules 的 GET/PUT（seller-fee 已移到 004）；GET 标明每条规则来自适配器默认值还是租户覆盖；PUT 后发出 `config.changed`（what = FEE_RULE）
 - [ ] T043 [US1] 编写 `server/tests/integration/profit/us1-estimate.test.ts`：灌入合成数据 → 发出 ingest.completed → ProfitDaily 和订单利润都正确；从发出事件到 ProfitDaily 写入完成 ≤ 60 秒（SC-003 在测试环境下的代理指标），并在 worker 日志中输出 `profit.freshness_ms`；同一份报表灌两次合计不变（FR-022）
 - [ ] T044 [US1] 编写 `server/tests/integration/profit/tenant-isolation.test.ts`：租户 B 的 scope 读不到租户 A 的数据；伪造 tenantId 的任务执行失败且没有写入任何行；repo 调用漏写 tenantId 时被 guard 拦下
 
@@ -250,7 +251,7 @@ description: "Task list for 005-profit-engine"
   - 修改某店铺的 FeeRule 覆盖值（effectiveFrom = D）后，只有该店铺 D 之后的订单被重算；修改某商品的 returnRecoveryRatio 后，只有该商品的退货退款订单被重算（FR-020）
   - US5-2：重建期间 summary 返回 `rebuilding: true` 且数值不变，重建完成后切换到新结果
 - [ ] T070 [P] [US5] 编写 `server/tests/integration/profit/perf-rebuild.test.ts`：3 万笔合成订单的 full-rebuild ≤ 10 分钟（SC-004）；用环境变量 `RUN_PERF=1` 开启
-- [ ] T071 [US5] 实现 `server/src/profit/jobs/cost-changed.ts`：根据 `cost.changed` 的 keys（merchantCode / skuId）和 effectiveFrom 找出受影响的订单，入队 recalc-orders 时带上 orderIds；在 `server/src/profit/jobs/events.ts` 中订阅该事件
+- [ ] T071 [US5] 实现 `server/src/profit/jobs/cost-changed.ts`：根据 `cost.changed` 的 keys（`{keyType, keyValue, storeId?}`，分别按商家编码、SKU ID、商品 ID 查找，storeId 为空时查找该租户下的所有店铺）和 effectiveFrom 找出受影响的订单，入队 recalc-orders 时带上 orderIds；在 `server/src/profit/jobs/events.ts` 中订阅该事件
 - [ ] T072 [US5] 实现 `server/src/profit/jobs/full-rebuild.ts`：
   - 创建 ProfitRun（RUNNING），设置 `StoreProfitState.rebuildingRunId`，按批次写入新 run
   - 完成后在一个事务里切换 activeRunId，并把旧 run 标记为 SUPERSEDED
