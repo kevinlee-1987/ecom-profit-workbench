@@ -22,7 +22,8 @@
 ## R2. 每次请求都校验成员关系
 
 - **Decision**: `SessionResolver.resolve(request)` 查 Session，再 join Membership（tenantId = activeTenantId、userId、未删除），
-  返回 `{userId, tenantId, role}`。找不到成员关系时，返回 401 `TENANT_ACCESS_REVOKED`，并清空 activeTenantId。**不做缓存。**
+  返回 `{userId, tenantId, role}`。找不到成员关系时，返回 401 `TENANT_ACCESS_REVOKED`，并清空 activeTenantId；
+  用户状态不是 ACTIVE（已被停用或删除）时，返回 401 `USER_DISABLED`。**不做缓存。**
 - **Rationale**: 成员被移除后，下一次请求就要被拒绝（US3-3、SC-003）；这是一次主键 join，开销可以忽略。
 
 ## R3. 插件设备令牌
@@ -60,7 +61,8 @@
 
 - **Decision**: 运营方在后台为某个手机号生成 32 字节的随机令牌，数据库只存哈希，24 小时有效，只能使用一次；
   登录入口是 `/login/link?t=`。
-  - 使用后建立正常会话；如果这个手机号还没有账号，就先创建用户和租户（运营方已经勾选「已线下取得用户同意」，并写入审计日志）
+  - 打开链接后先显示协议页，**用户本人勾选同意**后才建立会话；如果这个手机号还没有账号，按 FR-002 创建用户（有邀请就加入，没有就建租户）。
+    运营方发放链接时勾选的「已线下沟通」只作为补充记录，写入审计日志，不代替用户本人的同意
   - 功能开关 `AUTH_ONE_TIME_LINK_ENABLED` 在资质就绪后关闭
 - **Rationale**: 内测只有 5 个种子用户，这个办法不会被资质审批卡住；单次使用、绑定手机号、写审计日志，把风险控制住。
 
@@ -117,6 +119,8 @@
 - **Decision**:
   - OperatorAccount 与 User 完全分开：用户名 + 密码（argon2id）+ TOTP 二次验证（FR-026）
   - 使用独立的 Cookie `op_sid` 和独立的 Session 表，后台路由都在 `/admin/**` 下，页面在 `web/app/(admin)`
+  - Next.js 的 `middleware.ts` 跑在边缘运行时，不能访问数据库，所以只做粗筛：按路由检查带的是哪种 Cookie、拒绝混用、校验请求来源。
+    **真正的会话解析和校验在各个 Route Handler 中调用 SessionResolver 或 OperatorAuth 完成**
   - 租户的业务接口只接受用户会话；运营方会话访问这些接口一律返回 401。这样从机制上保证运营方看不到经营数据（FR-027）
   - `AdminAuth` 的正式实现就是运营方会话，替换 003 T057 中的 ADMIN_TOKEN 替身
   - 003 的重新解析接口改为要求运营方会话

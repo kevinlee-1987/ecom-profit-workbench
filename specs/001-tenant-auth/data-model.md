@@ -49,7 +49,7 @@ User、OperatorAccount、Plan 这类全局身份和配置表没有 tenantId，�
 
 ### Membership
 `id, tenantId, userId, role: OWNER | ADMIN | VIEWER, invitedBy?, joinedAt, storeScope: null`；
-唯一键 (tenantId, userId)；每个租户**恰好一个** OWNER（用部分唯一索引实现）；
+唯一键 (tenantId, userId)；每个租户**恰好一个** OWNER：部分唯一索引保证「最多一个」，「至少一个」由服务层保证（FR-030：所有者不能被移除，也不能改自己的角色，只能通过转让所有权变更）；
 `storeScope` 字段预留，本期始终为 null，表示可以看到全部店铺（FR-011）。
 
 ### Invitation
@@ -81,6 +81,10 @@ ACTIVE ─────┼──▶ UNBOUND ──(重新绑定：新建 ACTIVE �
             └──▶ PENDING_DELETE ──(30 天内撤销)──▶ UNBOUND
                         └──(到期)──▶ purgedAt 有值（各模块的数据已删除）
 ```
+
+### PurgeAck（research R10）
+`tenantId, storeId?（tenant.purge 时为空）, module: ingest | costs | profit, ackedAt`；唯一键 (tenantId, storeId, module)。
+三个模块都确认后，才设置 Store.purgedAt（或完成租户的删除）。
 
 ### StoreTransferAudit
 `id, platform, platformStoreId, fromTenantId, fromStoreId, toTenantId, toStoreId, actorUserId?, approvedByOperatorId?, reason, at`；
@@ -119,8 +123,8 @@ action 包括：
 - 店铺：`store.bind`、`store.transfer`、`store.unbind`、`store.delete_request`、`store.delete_cancel`、`store.purged`
 - 成员：`member.invite`、`member.remove`、`member.role_change`、`owner.transfer`
 - 套餐：`plan.set`
-- 运营：`login_link.issue`、`operator.reparse`
-- 租户：`tenant.delete_request`、`tenant.purged`
+- 运营：`login_link.issue`、`operator.reparse`、`user.disable`、`user.enable`
+- 租户：`tenant.create`、`tenant.delete_request`、`tenant.purged`
 
 before 和 after 中**不能出现手机号明文**，只能用 phoneMasked。
 

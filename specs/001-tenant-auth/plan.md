@@ -89,7 +89,7 @@ server/
 │   └── ...
 └── tests/{unit,integration}/{auth,tenancy}/
 web/
-├── middleware.ts                   # 按路由分组解析会话；/admin/** 只接受 op_sid
+├── middleware.ts                   # 边缘运行时，只做粗筛：Cookie 类型与路由是否匹配、请求来源；真正的会话校验在 Route Handler 中（R12）
 ├── app/(auth)/login/**, app/(auth)/login/bind-phone, app/login/link
 ├── app/(app)/layout.tsx            # 替换 004 T003 的最简外壳：租户切换、通知、导航
 ├── app/(app)/settings/{members,stores,devices,plan,account}/

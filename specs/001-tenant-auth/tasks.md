@@ -57,14 +57,16 @@ description: "Task list for 001-tenant-auth"
   - `assertSameOrigin(request)`：写请求校验 Origin 或 Referer
 
   同时编写 `server/tests/unit/auth/session.test.ts`，覆盖滑动过期和撤销
-- [ ] T010 实现 `server/src/auth/session-resolver.ts`（research R2），实现 003 的 `SessionResolver` 接口：由 `sid` 查出 Session，join Membership，返回 `{userId, tenantId, role}`；成员关系不存在时，清空 activeTenantId 并抛 401 `TENANT_ACCESS_REVOKED`；**不做缓存**
+- [ ] T010 实现 `server/src/auth/session-resolver.ts`（research R2），实现 003 的 `SessionResolver` 接口：由 `sid` 查出 Session，join Membership 和 User，返回 `{userId, tenantId, role}`；成员关系不存在时，清空 activeTenantId 并抛 401 `TENANT_ACCESS_REVOKED`；User.status 不是 ACTIVE 时抛 401 `USER_DISABLED`；**不做缓存**
 - [ ] T011 创建 `server/src/shared/providers.ts`：集中登记各个接口使用哪个实现（SessionResolver、DeviceTokenResolver、StoreBindingLookup、QuotaChecker、AdminAuth、PermissionChecker）。生产环境只能使用正式实现；替身只能在测试中显式注入。同时修改 003 T008 的 `assertNoStubsInProduction()`，让它读取这张登记表
 - [ ] T012 [P] 实现 `server/src/shared/permissions.ts`：权限矩阵和 action 列表与 contracts/permissions.md 完全一致，`PermissionChecker.can(scope, userId, action)` 按矩阵判断（`canManageCosts` 映射为 `cost.write`）；同时编写 `server/tests/unit/shared/permissions.test.ts`，每一格都有断言
 - [ ] T013 [P] 实现 `server/src/tenancy/plans.ts` 和 `server/prisma/seed.ts`：写入 Plan 种子数据 BETA、FREE、PAID_1、PAID_2、PAID_3，额度与 data-model §5 的表一致（FREE 为「maxStores 1、visibleDays 7、aiDiagnosisPerMonth 3」）；实现 `getCurrentPlan(scope)`
-- [ ] T014 实现 `web/middleware.ts`（research R12）：
-  - `(app)` 下的页面和业务 `/api/**` 要求 `sid`，并拒绝 `op_sid`
+- [ ] T014 实现 `web/middleware.ts`（research R12）。它跑在边缘运行时、不能访问数据库，所以只做粗筛：
+  - `(app)` 下的页面和业务 `/api/**` 必须带 `sid` 且不能带 `op_sid`
   - `/admin/**` 和 `/api/admin/**` 只接受 `op_sid`
-  - 所有写请求调用 `assertSameOrigin`
+  - 所有写请求校验 Origin 或 Referer
+
+  真正的会话解析和校验由各个 Route Handler 调用 `SessionResolver` 或 `OperatorAuth` 完成：在 `web/lib/route-context.ts` 中提供 `withUser(handler)` 和 `withOperator(handler)` 两个包装函数，所有 Route Handler 都必须通过它们
 - [ ] T015 编写 `server/tests/integration/tenancy/isolation.test.ts`（这是基础用例，后面各故事都往里补充）：用户 A 的会话切换到不属于自己的租户返回 404；会话中的 activeTenantId 被篡改后，SessionResolver 拒绝；运营方会话访问业务接口返回 401
 
 **Checkpoint**: 各故事可以开始
@@ -75,7 +77,7 @@ description: "Task list for 001-tenant-auth"
 
 **Goal**: 用验证码注册和登录；新用户自动获得租户并成为 OWNER；可以切换租户
 
-**Independent Test**: quickstart 2.1、2.2；US1-1 到 US1-5
+**Independent Test**: quickstart 2.1、2.2；US1-1 到 US1-7
 
 - [ ] T016 [P] [US1] 编写 `server/tests/unit/auth/otp.test.ts`：验证码 5 分钟后失效；输错 5 次后作废；同一手机号 60 秒冷却、每小时 5 次；同一 IP 每天 20 次，超过后返回 CAPTCHA_REQUIRED
 - [ ] T017 [US1] 实现 `server/src/auth/otp.ts`（research R5）：Redis 键 `otp:{phoneHash}`（保存 codeHash 和 attempts，TTL 300 秒），以及 `otp:cooldown:{phoneHash}`、`otp:hour:{phoneHash}`、`otp:ip:{ip}:{yyyymmdd}` 三个限频键；让 T016 通过
@@ -83,15 +85,18 @@ description: "Task list for 001-tenant-auth"
 - [ ] T019 [P] [US1] 实现 `server/src/auth/captcha/`：`CaptchaVerifier` 接口，以及 `AllowCaptchaVerifier`（开发用）和 `TencentCaptchaVerifier`
 - [ ] T020 [US1] 实现 `server/src/auth/signup.ts` 的 `loginWithOtp(phone, code, acceptTerms?)`：
   - 新用户：必须带 acceptTerms，版本要与 `TERMS_VERSION` 和 `PRIVACY_VERSION` 一致，否则返回 TERMS_REQUIRED
-  - 在一个事务中创建 User、2 条 ConsentRecord、Tenant（名称为「{手机号后 4 位}的店铺」）、OWNER 类型的 Membership、TenantPlan（取 `DEFAULT_PLAN`），并写 AuditLog
+  - 在一个事务中创建 User 和 2 条 ConsentRecord；**然后先查这个手机号有没有待接受的邀请**（T029 的 `acceptPendingInvitations`）：
+    有邀请就加入邀请的租户，不新建租户（US1-6、FR-002）；
+    没有邀请才创建 Tenant（名称为「{手机号后 4 位}的店铺」）、OWNER 类型的 Membership、TenantPlan（取 `DEFAULT_PLAN`）；最后写 AuditLog
+  - T029 完成之前，邀请查询返回空列表，先保证没有邀请时的路径正确
   - 老用户：进入 lastTenantId 对应的租户
   - 最后创建 Session
-  - 预留 `onUserLoggedIn` 钩子，T029 会在这里接入「接受待处理的邀请」
-- [ ] T021 [US1] 实现 Route Handler：`web/app/api/auth/otp/send/route.ts`、`otp/verify/route.ts`、`logout/route.ts`、`logout-all/route.ts`、`switch-tenant/route.ts`，行为与 contracts/http-api.md 一致
+  - 老用户每次登录时，也调用一次 `acceptPendingInvitations`，这样后来收到的邀请也能自动加入
+- [ ] T021 [US1] 实现 Route Handler：`web/app/api/auth/otp/send/route.ts`、`otp/verify/route.ts`、`logout/route.ts`、`logout-all/route.ts`、`switch-tenant/route.ts`，以及另建租户的 `web/app/api/tenants/route.ts`（POST，本人已拥有 5 个租户时返回 409 `TENANT_LIMIT`，FR-029），行为与 contracts/http-api.md 一致；在布局的租户切换菜单中加入「新建租户」
 - [ ] T022 [US1] 实现页面：
   - `web/app/(auth)/login/page.tsx`：手机号、验证码、服务端返回 428 时弹出人机验证、协议勾选和链接
   - 替换 004 T003 的最简外壳，实现真正的 `web/app/(app)/layout.tsx`：租户切换、通知入口、导航
-- [ ] T023 [US1] 编写 `server/tests/integration/auth/us1-otp-login.test.ts`：quickstart 2.1、2.2；属于多个租户的用户登录后进入上次使用的租户，并且可以切换
+- [ ] T023 [US1] 编写 `server/tests/integration/auth/us1-otp-login.test.ts`：quickstart 2.1、2.2；属于多个租户的用户登录后进入上次使用的租户，并且可以切换；另建租户，以及拥有 5 个租户后返回 TENANT_LIMIT（US1-7）。US1-6（被邀请的新人不会得到空租户）在 T028 中验证
 
 ---
 
@@ -116,12 +121,14 @@ description: "Task list for 001-tenant-auth"
 - [ ] T027 [US3] 在 `server/prisma/schema.prisma` 中新增 Invitation（「7 天有效」，status 为 `PENDING, ACCEPTED, REVOKED, EXPIRED`）和 OwnershipTransfer（status 为 `PENDING, ACCEPTED, CANCELLED`），执行 `prisma migrate dev --name auth_members`
 - [ ] T028 [P] [US3] 编写 `server/tests/integration/tenancy/us3-members.test.ts`：
   - US3-1 到 US3-4
+  - US1-6：被邀请的新手机号第一次登录后，只属于邀请他的租户，没有多出一个空租户
+  - FR-030：移除 OWNER、修改 OWNER 自己的角色都被拒绝
   - ADMIN 不能移除 OWNER 或其他 ADMIN
   - 被移除的成员，下一次请求返回 401，他在这个租户的设备令牌也失效（SC-003）
   - US3-5：VIEWER 能看到全部店铺
 - [ ] T029 [US3] 实现 `server/src/tenancy/membership.ts`：
-  - `invite`、`revokeInvitation`、`acceptPendingInvitations(userId, phoneHash)`，并接入 T020 的 `onUserLoggedIn`
-  - `changeRole`
+  - `invite`、`revokeInvitation`、`acceptPendingInvitations(tx, userId, phoneHash)`：返回加入的租户列表，由 T020 在注册和每次登录时调用
+  - `changeRole`：不能修改 OWNER 的角色；OWNER 不能被移除（FR-030）
   - `removeMember`：在一个事务中删除 Membership，清空这个用户在该租户下所有会话的 activeTenantId，撤销他在该租户的全部 DeviceToken（T041 实现 DeviceToken 之前先预留调用位置），并写 AuditLog
   - `requestOwnershipTransfer`、`acceptOwnershipTransfer`：在一个事务中交换角色、更新 Tenant.ownerUserId，并写 AuditLog
 
@@ -154,7 +161,7 @@ description: "Task list for 001-tenant-auth"
   - 超过 24 小时仍有模块没有确认时告警
   - 在 `server/src/worker.ts` 中注册
 - [ ] T037 [US4] 实现 Route Handler `web/app/api/stores/**`（按 contracts/http-api.md 的「店铺」一节，同时支持会话和设备令牌两种身份），以及页面 `web/app/(app)/settings/stores/page.tsx`：店铺列表、解绑（可选择是否删除数据，并写明 30 天内可以撤销）、撤销删除
-- [ ] T038 [US4] 编写 `server/tests/integration/tenancy/us4-stores.test.ts`：quickstart 2.6、2.7；把 003、004、005 的 purge 处理替换为桩，检查三个模块都 ack 之后才设置 purgedAt；重复投递同一个 purge 事件时幂等
+- [ ] T038 [US4] 编写 `server/tests/integration/tenancy/us4-stores.test.ts`：quickstart 2.6、2.7；转移后 1 分钟内原租户的 Notification 已写入、`store.transferred` 已发出（SC-004）；把 003、004、005 的 purge 处理替换为桩，检查三个模块都 ack 之后才设置 purgedAt；重复投递同一个 purge 事件时幂等
 
 ---
 
@@ -224,10 +231,10 @@ description: "Task list for 001-tenant-auth"
 - [ ] T052 [US7] 实现 `server/src/auth/operator-auth.ts`（密码使用 argon2id，二次验证使用 TOTP，会话 Cookie 为 `op_sid`），这是 003 `AdminAuth` 的正式实现，在 T011 的登记表中注册；另写一个命令行脚本 `server/scripts/create-operator.ts`，用于创建运营方账号并生成 TOTP 密钥（只打印一次）
 - [ ] T053 [US7] 实现 `server/src/auth/one-time-link.ts`（research R7）：
   - `issue(operator, phone, tenantName?, consentConfirmed)`：必须确认 consentConfirmed，否则拒绝；写 AuditLog `login_link.issue`
-  - `consume(token)`：只能使用一次；手机号还没有账号时，创建用户、租户和 OWNER，同意记录中注明「运营方线下确认」
+  - `consume(token, acceptTerms)`：只能使用一次；**必须带上用户本人的 acceptTerms**，否则返回 TERMS_REQUIRED；手机号还没有账号时，按 T020 的规则创建用户（有邀请就加入，没有就建租户）
 
-  实现页面 `web/app/login/link/page.tsx`
-- [ ] T054 [US7] 实现运营方的 Route Handler `web/app/api/admin/{auth,tenants,login-links,store-transfers,audit-logs}/**`，行为与 contracts/http-api.md 的「运营方后台」一节一致；设置套餐调用 T047，批准转移调用 T034 的 `approveTransferByOperator`；租户列表中只显示脱敏手机号，不包含任何经营数据
+  实现页面 `web/app/login/link/page.tsx`（先显示协议，用户勾选同意后才调用 `POST /api/auth/link/consume`），以及对应的 Route Handler
+- [ ] T054 [US7] 实现运营方的 Route Handler `web/app/api/admin/{auth,tenants,login-links,store-transfers,audit-logs,users}/**`（其中 `users/:userId/disable` 和 `enable`：停用时在一个事务中删除该用户的全部会话、撤销全部设备令牌，并写 AuditLog），行为与 contracts/http-api.md 的「运营方后台」一节一致；设置套餐调用 T047，批准转移调用 T034 的 `approveTransferByOperator`；租户列表中只显示脱敏手机号，不包含任何经营数据
 - [ ] T055 [US7] 实现运营后台页面 `web/app/(admin)/admin/`：登录和 TOTP、租户列表和套餐设置、发放一次性链接、冷却期内的转移、审计日志查询
 
 ---
@@ -239,7 +246,9 @@ description: "Task list for 001-tenant-auth"
 - [ ] T058 按 contracts/stub-replacements.md 逐项替换替身：在 T011 的登记表中切换为正式实现，连接真实服务端重跑 002–005 的集成测试和端到端测试；把 002 T042、003 T062、004 T045、005 T077 标记为完成；在生产配置下启动 web 和 worker，确认 `assertNoStubsInProduction` 没有报错（SC-006）
 - [ ] T059 [P] 编写 `server/src/auth/README.md` 和 `server/src/tenancy/README.md`：说明身份的来源（会话、设备令牌、运营方会话）、权限矩阵的维护方式、店铺状态机、删除流程和 purge 确认、套餐额度的配置方式；在 `docs/deploy.md` 中补充短信签名、微信开放平台、运营方账号的初始化步骤
 - [ ] T060 按 `specs/001-tenant-auth/quickstart.md` 的第 1–2 节逐项验证，把结果记录到本文件末尾；资质就绪后，按第 3 节完成人工验收（SC-001）
-- [ ] T061 运行 `/code-review high` 和 `/security-review`（本功能是身份和租户隔离的根基），修复发现的问题；如果行为有变化，同步更新 contracts 和 002–005 中相关的描述
+- [ ] T061 [P] 编写 `server/tests/integration/auth/write-endpoints-guarded.test.ts`（research R8）：枚举 `web/app/api/**` 下所有带 POST、PUT、PATCH、DELETE 的 Route Handler，用 VIEWER 身份逐个调用，断言都返回 403，只有 permissions.md 中允许 VIEWER 的 action 例外；另外，没有经过 `withUser` 或 `withOperator` 包装的 Route Handler 直接判为测试失败
+- [ ] T062 [P] 编写 `server/tests/integration/auth/audit-coverage.test.ts`（SC-005）：对 data-model §6 列出的每个 AuditLog action 执行一次对应操作，断言都恰好写入一条 AuditLog，并且 before 和 after 中没有手机号明文
+- [ ] T063 运行 `/code-review high` 和 `/security-review`（本功能是身份和租户隔离的根基），修复发现的问题；如果行为有变化，同步更新 contracts 和 002–005 中相关的描述
 
 ---
 
@@ -276,6 +285,6 @@ US2（T024–T026） | US3（T027–T031） | US4（T032–T038）
 
 ## Notes
 
-- 共 61 个任务
+- 共 63 个任务
 - 所有写操作都在一个事务中完成，同时写 AuditLog（以及需要时的 outbox 事件）
 - 日志、AuditLog、运营后台中只出现脱敏手机号

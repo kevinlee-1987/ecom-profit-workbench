@@ -13,10 +13,11 @@
 | GET | `/api/auth/wechat/start` | 302 跳转到微信授权页（带 state）；`AUTH_WECHAT_ENABLED = false` 时返回 404 |
 | GET | `/api/auth/wechat/callback` | 已绑定手机号 → 登录并跳转首页；没有绑定 → 跳转到 `/login/bind-phone`（暂存 unionid，10 分钟内有效） |
 | POST | `/api/auth/wechat/bind-phone` | `{phone, code, acceptTerms?}` → 登录；这个手机号已经注册过时，把微信绑到已有账号（US2-1） |
-| GET | `/login/link?t=` | 一次性登录链接（FR-004）；已使用或已过期时显示「链接已失效，请联系客服」；`AUTH_ONE_TIME_LINK_ENABLED = false` 时返回 404 |
+| GET | `/login/link?t=` | 一次性登录链接（FR-004）：先显示协议页，用户勾选同意后调用 `POST /api/auth/link/consume {t, acceptTerms}` 建立会话；已使用或已过期时显示「链接已失效，请联系客服」；`AUTH_ONE_TIME_LINK_ENABLED = false` 时返回 404 |
 | POST | `/api/auth/logout` | 删除当前会话 |
 | POST | `/api/auth/logout-all` | 删除当前用户的全部会话 |
 | POST | `/api/auth/switch-tenant` | `{tenantId}`，必须是本人所属的租户，否则 404 |
+| POST | `/api/tenants` | `{name}` → 新建租户，本人成为 OWNER，并切换过去；本人已经拥有 5 个租户时返回 409 `TENANT_LIMIT`（FR-029） |
 
 ## 账号（/api/me）
 
@@ -32,7 +33,7 @@
 | GET | `/api/tenants/current/members` | 所有角色 | 成员列表，手机号脱敏显示 |
 | POST | `/api/tenants/current/invitations` | OWNER/ADMIN | `{phone, role: ADMIN \| VIEWER}`；ADMIN 不能邀请 OWNER |
 | DELETE | `/api/tenants/current/invitations/:id` | OWNER/ADMIN | |
-| PATCH | `/api/tenants/current/members/:userId` | OWNER | `{role}` |
+| PATCH | `/api/tenants/current/members/:userId` | OWNER | `{role}`；不能修改 OWNER 自己的角色（FR-030） |
 | DELETE | `/api/tenants/current/members/:userId` | OWNER/ADMIN | ADMIN 不能移除 OWNER 和其他 ADMIN；移除后，该成员在本租户的会话和设备令牌立即失效 |
 | POST | `/api/tenants/current/ownership-transfer` | OWNER | `{toUserId}`（对方必须是 ADMIN）；对方通过 `POST .../accept` 接受 |
 | POST | `/api/tenants/current/delete` | OWNER | 标记为待删除（FR-017） |
@@ -72,6 +73,7 @@
 | POST | `/api/admin/login-links` | `{phone, tenantName?, consentConfirmed: true}` → `{url}`；只在 `AUTH_ONE_TIME_LINK_ENABLED = true` 时可用 |
 | POST | `/api/admin/store-transfers` | `{platform, platformStoreId, toTenantId, reason}`：冷却期内的转移由运营方批准 |
 | GET | `/api/admin/audit-logs?tenantId=&action=&from=&to=` | |
+| POST | `/api/admin/users/:userId/disable` 和 `/enable` | `{reason}`；停用后立即删除该用户的全部会话、撤销全部设备令牌，并写 AuditLog `user.disable` / `user.enable`（FR-027） |
 | POST | `/api/admin/ingest/reparse` | 003 已定义的接口，鉴权改为运营方会话 |
 
 **机制约束**：`/api/admin/**` 以外的业务接口一律不接受 `op_sid`（FR-027）。
