@@ -28,7 +28,7 @@
 - Prisma + PostgreSQL（多租户、多店铺、按日时间序列）
 - BullMQ + Redis（报表解析、利润计算、AI 体检一律走队列）
 - 登录：自建手机验证码 + 微信扫码；多租户自建（租户 + 成员 + 角色）
-- 原始报表存 S3 兼容对象存储（R2 或 COS 待定），路径前缀 `tenants/{tenantId}/stores/{storeId}/raw/`，口径修正后可重算
+- 原始报表存腾讯云 COS 香港（ap-hongkong），代码只走 S3 兼容接口，可切换 R2；保存 13 个月；路径前缀 `tenants/{tenantId}/stores/{storeId}/raw/`，口径修正后可重算
 - 浏览器扩展：Manifest V3，按平台分适配器，只申请必要的 host_permissions
 - 部署：香港 VPS，Docker + PM2
 

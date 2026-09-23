@@ -190,7 +190,7 @@ description: "Task list for 005-profit-engine"
 
 ### 核心 — 实现
 
-- [ ] T055 [P] [US3] 实现 `server/src/adapters/pdd/bill-type-map.ts`：`(rawType) → FeeKind`，映射表在 M0 校准，未知类型返回 `{feeKind: 'OTHER', unmapped: true}`
+- [ ] T055 [US3] 复用 003 已实现的 `server/src/adapters/pdd/bill-type-map.ts`（003 先落地，见 003 plan「跨功能影响」）：补充 `(rawType) → FeeKind` 的映射，未知类型返回 `{feeKind: 'OTHER', unmapped: true}`，让 T054 通过；如 003 尚未实现，则按本条描述新建
 - [ ] T056 [US3] 实现 `server/src/profit/core/reconcile.ts` 的 `reconcileOrder()` 和 `server/src/profit/core/variance.ts` 的 `varianceByFeeKind()`，让 T053 通过；并在 `server/src/profit/core/compute-order.ts` 中接入 reconcileOrder 作为最后一步
 - [ ] T057 [US3] 在 `server/tests/golden/m0.test.ts` 中补充 SC-002 断言：平台结算净额与账单逐单一致，一致率 100%
 
@@ -226,7 +226,7 @@ description: "Task list for 005-profit-engine"
 
 ### 核心 — 实现
 
-- [ ] T065 [P] [US4] 实现 `server/src/adapters/pdd/refund-type-map.ts`（M0 校准）
+- [ ] T065 [US4] 复用 003 已实现的 `server/src/adapters/pdd/refund-type-map.ts`（M0 校准），确认输出与 RefundType 枚举一致，让 T064 通过；如 003 尚未实现，则按 research R10 新建
 - [ ] T066 [US4] 实现 `server/src/profit/core/refund.ts` 的 `applyRefund()`：PARTIAL 不改变状态，其他类型通过 `transition()` 迁移到 REVERSED；并在 `server/src/profit/core/compute-order.ts` 中接入 applyRefund（位于加推广份额之后、对账之前），让 T063 通过
 
 ### 接入

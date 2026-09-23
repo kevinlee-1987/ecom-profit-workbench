@@ -1,0 +1,107 @@
+# Data Model: 报表上传与解析入库
+
+**Feature**: 003-report-ingest | **Date**: 2026-09-23
+
+通用约定与 005 data-model 一致：所有表都有 `tenantId`，建以 tenantId 开头的复合索引；金额为 `Decimal(18,4)`；
+时间存 UTC；`bizDate` 按 Asia/Shanghai 切分。
+
+---
+
+## 1. 批次与状态
+
+### IngestBatch
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id, tenantId, storeId, platform | | |
+| kind | `ORDER` \| `BILL` \| `PROMO` \| `PRODUCT` | 与 `ingest.completed.kind` 一致 |
+| subKind | string? | BILL：`FUND_DETAIL` / `RECONCILIATION`；PROMO：`FULL_SITE` / `SEARCH` / `SCENE` |
+| status | IngestStatus | 见状态机 |
+| triggeredBy | `PLUGIN` \| `REPARSE` | |
+| parentBatchId | string? | 重新解析时指向原批次 |
+| fileName, fileSize, fileSha256 | | 部分唯一索引：(tenantId, storeId, kind, fileSha256)，仅约束 status ∈ {SUCCEEDED, PARTIAL} 且 triggeredBy = PLUGIN |
+| exportedAt, exportedAtSource | timestamp, `FILE` \| `PLUGIN` | 「较新者为准」的比较依据（R6） |
+| coverageFrom, coverageTo | date? | 由报表内容推出，解析后回填 |
+| rawObjectKey | string? | 只有通过检查后才有值 |
+| rawPurgedAt | timestamp? | 超过保存期、原始文件已删除（R10） |
+| ruleVersion | string? | 如 `pdd.order@2026-09.1` |
+| rowCount, okCount, errorCount | int | |
+| unknownColumns | string[] | FR-008 |
+| storeIdInReport | string? | 报表中的店铺标识；为空表示报表中没有（FR-005） |
+| pluginVersion, platformStoreIdReported | string | 插件上报 |
+| failure | JSON? | `{code, message, details}`；details 中不得包含个人信息原文 |
+| receivedAt, finishedAt | timestamp | |
+| eventEmittedAt | timestamp? | `ingest.completed` 发出的时间；为空且状态成功时，启动时补发（outbox） |
+
+### IngestStatus 状态机
+
+```text
+RECEIVED ─▶ SCANNING ─┬─▶ REJECTED_PII
+                      ├─▶ REJECTED_STORE_MISMATCH
+                      ├─▶ UNREADABLE
+                      └─▶ PARSING ─┬─▶ SUCCEEDED
+                                   ├─▶ PARTIAL          （错误行 ≤ 1%）
+                                   ├─▶ FORMAT_MISMATCH  （缺必需列，或错误行 > 1%）
+                                   └─▶ FAILED           （系统错误，已回滚，可重试）
+（请求线程）DUPLICATE：命中已成功批次的指纹，不入队
+（请求线程）REJECTED_QUOTA：配额不足，不落盘
+```
+
+- 以下状态不保存原始文件（rawObjectKey 为空）：REJECTED_*、UNREADABLE、DUPLICATE。FORMAT_MISMATCH 会保存（已通过个人信息检查），可以在规则修正后重新解析。
+- 只有 SUCCEEDED 和 PARTIAL 会发出 `ingest.completed`。
+- FAILED 可以自动重试 3 次；重试时 incoming 文件还在，因为只有到终态才删除。
+
+### IngestRowError
+`id, tenantId, batchId, rowNumber, field, rawValue(截断到 200 字符), reason`。
+一个批次最多保存 1,000 条，超出部分只计数。rawValue 在个人信息检查通过之后才会写入，所以不含个人信息。
+
+### SyncStatus（每个店铺、每类报表一行）
+`tenantId, storeId, kind, lastSuccessAt?, lastSuccessBatchId?, lastBatchId, lastResult(IngestStatus), lastCount, lastFailure?`；
+唯一键 (tenantId, storeId, kind)。
+
+---
+
+## 2. 结构化记录（下游契约，对应 005 data-model 第 A 节）
+
+每张表都带来源字段：`sourceBatchId`、`sourceExportedAt`、`ruleVersion`（FR-022）。
+写入规则：`ON CONFLICT (唯一键) DO UPDATE ... WHERE excluded.sourceExportedAt >= 现有.sourceExportedAt`（R6）。
+
+### Order（满足 005 A1）
+| 字段 | 说明 |
+|---|---|
+| tenantId, storeId, platform, orderNo | 唯一键 (storeId, orderNo) |
+| orderedAt, paidAt, shippedAt?, receivedAt? | |
+| productId, skuId, merchantCode?, categoryId? | categoryId 供 005 FeeRule 按类目覆盖使用；报表中没有时为空（M0 确认） |
+| quantity | int ≥ 1 |
+| sellerIncome | Money；口径见 005 A1（M0 校准来源列） |
+| province | 只保留省份 |
+| rawStatus | 原始订单状态 |
+| rawRefundStatus?, refundType?, refundAmount?, refundedAt?, goodsReturned? | refundType 只在退款完成后有值（FR-014） |
+| refundStatusUnrecognized | boolean；为 true 时 refundType 为空并告警（R8） |
+| bizDate | 下单日，用于计算事件的日期范围 |
+
+### BillFlow（满足 005 A2）
+| 字段 | 说明 |
+|---|---|
+| tenantId, storeId, platform, flowNo | 唯一键 (storeId, flowNo) |
+| orderNo? | |
+| rawType, rawTypeUnrecognized | FeeKind 在 005 中映射（R8） |
+| amount | 收入为正、扣费为负 |
+| occurredAt, bizDate | bizDate 取 occurredAt 所在日 |
+
+### PromoDaily（满足 005 A3）
+`tenantId, storeId, planId, planName, planType, productId, bizDate, spend, gmv`；
+唯一键 (storeId, planId, productId, bizDate)。
+
+### ProductDaily（FR-017，供 006 使用）
+`tenantId, storeId, productId, bizDate, visitors, orderBuyers, paidBuyers, paidUnits, paidAmount`；
+唯一键 (storeId, productId, bizDate)；计数类字段为 int ≥ 0。
+
+---
+
+## 3. 校验规则（ReportSpec 中的 rowSchema）
+
+- 必需列缺失 → 整份 FORMAT_MISMATCH（FR-007）。
+- 行级：必需值为空、`quantity < 1`、金额无法解析、日期无法解析 → 写入 IngestRowError（FR-012）。
+- 金额解析：去掉千分位和「元」，`(12.30)` 视为 `-12.30`，全角数字转成半角；结果必须能精确表示为 Decimal，否则算行级错误（FR-010）。
+- 错误率 = errorCount ÷ rowCount；> 0.01 时整份 FORMAT_MISMATCH，≤ 0.01 且 > 0 时为 PARTIAL。
+- 空报表：rowCount = 0 → SUCCEEDED，coverage 取插件上报的日期范围，照常发出事件。

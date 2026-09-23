@@ -145,14 +145,14 @@ stateDiagram-v2
 
 ## 技术架构
 
-香港 VPS 上跑 Node.js 服务和 PostgreSQL，原始报表存 S3 兼容对象存储，AI 默认调用国内模型。
+香港 VPS 上跑 Node.js 服务和 PostgreSQL，原始报表存腾讯云 COS 香港（S3 兼容接口），AI 默认调用国内模型。
 
 | 层 | 选型 | 备注 |
 | --- | --- | --- |
 | 部署 | 香港 VPS，Docker + PM2 | 免 ICP 备案 |
 | 前端 / 后端 | Next.js + TypeScript，BullMQ/Redis worker | 报表解析、利润计算、AI 体检走队列 |
 | 数据库 | PostgreSQL + Prisma | 多租户、多店铺、按日时间序列 |
-| 原始文件 | S3 兼容对象存储（R2 或 COS，M1 开工时定） | 解析规则或口径修正后可直接重算 |
+| 原始文件 | 腾讯云 COS 香港（S3 兼容接口，可切换 R2），保存 13 个月 | 解析规则或口径修正后可直接重算 |
 | 登录 | 自建：手机验证码 + 微信扫码 | 不用 Clerk；短信需公司主体和签名审核 |
 | 多租户 | 自建：租户 + 成员 + 角色，业务表按 tenantId 隔离 |  |
 | AI 模型 | 可插拔，默认 DeepSeek 或通义千问 | OpenAI、Gemini 不对香港开放 |

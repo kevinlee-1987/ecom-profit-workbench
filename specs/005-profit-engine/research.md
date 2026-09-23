@@ -10,7 +10,8 @@ Technical Context 中没有遗留的 NEEDS CLARIFICATION。以下是方案中需
 ## R1. 仓库结构：server 包 + web 应用
 
 - **Decision**: 使用 pnpm workspace。`server/` 放 Prisma schema、领域模块和 BullMQ worker；
-  `web/`（M2）是 Next.js 应用，Route Handler 作为 HTTP 层，直接引用 `server` 包的领域服务。
+  `web/` 是 Next.js 应用，Route Handler 作为 HTTP 层，直接引用 `server` 包的领域服务。
+  web 的 API 骨架由 003 在 M1 先建立（003 research R13），005 的读接口和 006 的页面之后加在这个骨架上。
   005 只写 `server/` 里的代码，外加 HTTP 契约（contracts/profit-api.md），由 web 实现。
 - **Rationale**: 利润计算必须在 worker 里跑（宪章：计算走队列），和 Next.js 进程分开部署。
   共用一个 TS 包可以避免维护两套类型；不需要额外的 API 服务。

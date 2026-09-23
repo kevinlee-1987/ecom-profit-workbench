@@ -99,7 +99,7 @@ server/
 │   ├── golden/                    # 读取 m0-validation/samples，没有样本时跳过
 │   └── integration/profit/
 └── docker-compose.test.yml
-web/                               # M2；005 只约定 contracts/profit-api.md，Route Handler 在 006 实现
+web/                               # API 骨架由 003 建立；005 只约定 contracts/profit-api.md，读接口的 Route Handler 在 006 实现
 ```
 
 **Structure Decision**: 采用 pnpm workspace，`server/` 与 `web/` 两个包（R1），符合 CLAUDE.md 的目录约定。

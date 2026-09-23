@@ -1,0 +1,35 @@
+# Contract: 事件与任务
+
+## 对外发出的事件（005 订阅）
+
+### `ingest.completed`
+与 005 `contracts/jobs.md` 的入站事件定义一致：
+
+```ts
+{ tenantId: string; storeId: string; kind: 'ORDER' | 'BILL' | 'PROMO' | 'PRODUCT';
+  dateFrom: string; dateTo: string;   // 本次实际发生变化的 bizDate 范围；空报表或没有变化时取 coverage 范围
+  ingestId: string }                  // = batchId
+```
+
+- 只在批次状态为 SUCCEEDED 或 PARTIAL 时发出，每个批次一条（FR-018）。
+- 发出时机：入库事务提交之后。如果进程在提交后、发出前崩溃，启动时会补发（outbox：`IngestBatch.eventEmittedAt` 为空且状态为成功的批次重新发出）。
+- 由 `triggeredBy = REPARSE` 产生的批次不发这个事件。
+
+### `rebuild.requested`
+按 005 的定义：`{tenantId, storeId, dateFrom, dateTo, reason: "reparse:<kind>:<ruleVersion>"}`。
+一次重新解析任务完成后发出一条（research R9）。
+
+## 内部任务（BullMQ 队列 `ingest`）
+
+| 任务 | payload | jobId | 说明 |
+|---|---|---|---|
+| `ingest.process` | `{tenantId, storeId, batchId}` | `process:{batchId}` | 个人信息检查 → 店铺一致性检查 → 保存原始文件 → 表头校验 → 解析 → 原子入库 → 更新 SyncStatus → 发出事件 → 删除 incoming 文件 |
+| `ingest.reparse` | `{tenantId, storeId, kind, from, to, reason}` | `reparse:{storeId}:{kind}` | 按 R9 执行 |
+| `ingest.purge` | `{}` | `purge:{yyyy-mm-dd}` | 每天运行；删除超过 13 个月的原始文件（R10） |
+| `ingest.sweep-incoming` | `{}` | `sweep:{yyyy-mm-dd-hh}` | 每小时运行；删除超过 24 小时的 incoming 残留文件（R2） |
+
+- worker 执行前按 005 T020 的 guard 校验 storeId 属于 tenantId。
+- 同一店铺的 `ingest.process` 可以并发执行：R6 的「较新者为准」保证结果与执行顺序无关。
+  同一店铺的 `ingest.reparse` 与 `ingest.process` 用 Redis 锁 `lock:ingest:{storeId}:{kind}` 互斥。
+- 失败策略：数据类问题（个人信息、店铺不一致、格式不符、无法读取）进入终态，不重试；系统错误指数退避重试 3 次，全部失败后记为 FAILED 并告警。
+- 结构化日志：`{job, tenantId, storeId, batchId, kind, rowCount, errorCount, status, durationMs}`，不记录任何单元格内容。

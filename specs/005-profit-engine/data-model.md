@@ -23,6 +23,7 @@
 | orderedAt, paidAt | timestamp | paidAt 为空的订单不计算利润 |
 | shippedAt, receivedAt | timestamp? | 用于判断是否待结算、退款类型 |
 | productId, skuId, merchantCode | string / string / string? | 商品、SKU 与商家编码 |
+| categoryId | string? | 类目，供 FeeRule 按类目覆盖；报表中没有时为空，按类目的覆盖规则不生效（M0 确认来源） |
 | quantity | int ≥ 1 | |
 | sellerIncome | Money | 卖家实际收入口径：已扣商家承担优惠，含平台补贴（M0 校准字段来源） |
 | province | string | 仅保留省份（宪章原则 I） |
