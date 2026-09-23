@@ -281,7 +281,7 @@ description: "Task list for 003-report-ingest"
 
 ## Phase 9: Polish & Cross-Cutting
 
-- [ ] T059 [P] 实现 `server/src/ingest/jobs/purge.ts`（每天删除 coverageTo 早于 13 个月前的原始文件，并设置 rawPurgedAt），以及 `server/src/ingest/services/store-data.service.ts` 的 `deleteStoreRawFiles(scope, storeId)`（解绑店铺并确认删除时调用 `deleteStorePrefix`）；同时编写 `server/tests/integration/ingest/purge.test.ts`
+- [ ] T059 [P] 实现 `server/src/ingest/jobs/purge.ts`（每天删除 coverageTo 早于 13 个月前的原始文件，并设置 rawPurgedAt），以及 `server/src/ingest/services/store-data.service.ts` 的 `deleteStoreRawFiles(scope, storeId)`（由 T070 的 `store.purge` 处理调用 `deleteStorePrefix`，不在解绑时立即删除）；同时编写 `server/tests/integration/ingest/purge.test.ts`
 - [ ] T060 [P] 实现 `server/tests/golden/ingest.test.ts`：读取 `m0-validation/samples/*/reports/` 和 `report-totals.json`，断言 SC-002（行数和金额合计 100% 一致）；没有样本时打印 `SKIPPED` 并通过
 - [ ] T061 [P] 编写 `server/src/ingest/README.md`（新增或修改报表规格的步骤、ruleVersion 的升级规则、M0 校准点，并注明：批次上的 eventEmittedAt 是一套独立的 outbox，以后可以迁移到 004 的共享 OutboxEvent 表）和 `docs/deploy.md`（web 与 worker 必须同机并共享 `/data/incoming`；COS 香港 bucket 设为私有；密钥管理；替身必须在上线前替换）
 - [ ] T062 001/002 落地后，替换 `SessionResolver`、`StoreBindingLookup`、`AllowAllQuotaChecker`、`AdminAuth` 四个替身，并补充对应的集成测试（上线前必须完成）
@@ -304,6 +304,13 @@ description: "Task list for 003-report-ingest"
   - 按 (tenantId, storeId, planId, bizDate) 写入，只有 capturedAt 比已有值更新时才覆盖；不发出 `ingest.completed`
 - [ ] T068 [P] 实现 `server/src/ingest/services/collect-errors.service.ts` 和 `web/app/api/extension/collect-errors/route.ts`：pageMarker 长度超过 200，或者包含路径以外的字符时，直接丢弃这条上报；按 (tenantId, kind, step, code, pluginVersion) 在 1 小时内合并计数，并调用 `shared/alert.ts`（告警码 `COLLECT_FAILED`）。在同一个 service 中实现 `POST /api/extension/sync-rounds`（`web/app/api/extension/sync-rounds/route.ts`）：校验 outcome 和 code 都是已定义的值，按 roundId 幂等写入 SyncRoundSummary；并提供运营统计函数 `syncSuccessRate(storeId?, from, to)`，计算方式为 DONE ÷ (全部 − SKIPPED_LOGIN)（002 SC-002）
 - [ ] T069 编写 `server/tests/integration/ingest/extension-endpoints.test.ts`：三个接口的正常流程；capturedAt 更早的快照不会覆盖已有值；不合法的 pageMarker 被丢弃；1 小时内同一错误合并为一条告警；sync-rounds 重复上报同一个 roundId 时只保留一条，成功率计算正确；跨租户用例（租户 B 写入租户 A 的店铺返回 404）
+
+---
+
+## Phase 11: 来自 001 的配套任务
+
+- [ ] T070 实现 `server/src/ingest/jobs/purge-handler.ts`：在 `shared/events.ts` 中登记订阅 `store.purge` 和 `tenant.purge`（队列 `ingest-events`）。收到 `store.purge {tenantId, storeId}` 时，删除该店铺的 Order、BillFlow、PromoDaily、ProductDaily、PromoRealtimeSnapshot、IngestBatch、IngestRowError、SyncStatus，以及原始文件（`deleteStoreRawFiles`）；`tenant.purge` 时再删除 ExtensionErrorReport、SyncRoundSummary。删除必须幂等，完成后调用 001 的 `purgeAck(tenantId, storeId, 'ingest')`；同时编写 `server/tests/integration/ingest/purge-handler.test.ts`，覆盖重复投递和跨租户不误删
+- [ ] T071 001 落地后，把 T057 的 AdminAuditLog 迁移到 001 的 AuditLog：编写数据迁移脚本，并把 `reparse.service.ts` 改为写 AuditLog（action = `operator.reparse`）；`reparse` 接口的鉴权改为 001 的运营方会话（001 contracts/stub-replacements.md）
 
 ---
 
@@ -342,6 +349,6 @@ T030 T031 T032 (US1) | T038 T039 (US2) | T042 T043 T045 (US3) | T049 (US4) | T05
 
 ## Notes
 
-- 共 69 个任务（其中 T065–T069 是为 002 插件新增的配套接口）
+- 共 71 个任务（其中 T065–T069 是为 002 插件新增的配套接口，T070–T071 是为 001 新增的配套任务）
 - 所有 schema 变更都用 `prisma migrate dev`；所有 raw SQL 都必须带 `tenant_id = $1`，并由 T029 覆盖
 - 禁止在日志、错误详情、告警中写入单元格原文

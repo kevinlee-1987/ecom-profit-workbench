@@ -278,6 +278,13 @@ description: "Task list for 005-profit-engine"
 
 ---
 
+## Phase 9: 来自 001 的配套任务
+
+- [ ] T082 实现 `server/src/profit/jobs/purge-handler.ts`：通过 `shared/events.ts` 在队列 `profit-events` 上订阅 `store.purge` 和 `tenant.purge`，删除该店铺（或该租户）的 OrderProfit、OrderProfitComponent、OrderProfitEvent、ProfitDaily、ProductBreakeven、PlanProfitability、UnmatchedBillFlow、UnallocatedPromo、ProfitRun、StoreProfitState；`tenant.purge` 时再删除 FeeRule。删除必须幂等，完成后调用 `purgeAck(tenantId, storeId, 'profit')`；同时编写 `server/tests/integration/profit/purge-handler.test.ts`
+- [ ] T083 在 `server/src/profit/services/profit-query.service.ts` 的所有查询中，按 001 的 `visibleFrom(scope)` 截取日期范围：`from = max(from, visibleFrom)`，并在响应中返回 `visibleFrom`，供看板提示「升级后可以查看更早的数据」（001 FR-023）；同时补充测试：FREE 套餐的租户查询 8 天前的数据时，结果被截取
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -342,7 +349,7 @@ T036 repo | T041 query service | T042 config service
 
 ## Notes
 
-- 共 81 个任务。[P] 表示改的是不同文件且没有未完成的依赖
+- 共 83 个任务（T082–T083 是为 001 新增的配套任务）。[P] 表示改的是不同文件且没有未完成的依赖
 - 每完成一个任务或一组逻辑任务就提交一次
 - 所有 schema 变更都用 `prisma migrate dev`
 - 禁止出现 `any`，禁止用 float 表示金额

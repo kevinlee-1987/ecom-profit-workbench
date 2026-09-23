@@ -238,6 +238,12 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 ---
 
+## Phase 9: 来自 001 的配套任务
+
+- [ ] T048 实现 `server/src/costs/jobs/purge-handler.ts`：通过 `shared/events.ts` 在队列 `cost-events` 上订阅 `store.purge` 和 `tenant.purge`。`store.purge` 时删除该店铺的店铺级 CostRecord、SellerFeeConfig、SkuCatalog、CostImportBatch 和 CostImportRow；`tenant.purge` 时再删除共用成本（storeId 为空的 CostRecord）和 CostChangeLog。删除必须幂等，完成后调用 `purgeAck(tenantId, storeId, 'costs')`；同时编写 `server/tests/integration/costs/purge-handler.test.ts`
+
+---
+
 ## Dependencies & Execution Order
 
 ```text
@@ -272,6 +278,6 @@ US2（T028–T031） | US4（T035–T040）
 
 ## Notes
 
-- 共 47 个任务
+- 共 48 个任务（T048 是为 001 新增的配套任务）
 - 所有写操作都在同一个事务中写入 CostChangeLog 和 outbox
 - 金额用 Decimal，接口中以字符串传递

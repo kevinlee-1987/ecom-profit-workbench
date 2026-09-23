@@ -231,6 +231,12 @@ description: "Task list for 002-pdd-extension"
 
 ---
 
+## Phase 10: 来自 001 的配套任务
+
+- [ ] T045 在 `extension/src/core/uploader.ts` 和 `extension/src/core/binding.ts` 中处理 001 的 403 `FORBIDDEN_ROLE`：连接插件的是只读成员时，暂停全部同步，并在弹出面板中提示「当前账号是只读成员，请让管理员连接插件」；在 `extension/tests/e2e/us1-bind.spec.ts` 中补充这个用例（001 contracts/permissions.md）
+
+---
+
 ## Dependencies & Execution Order
 
 ```text
@@ -262,6 +268,6 @@ T026 scheduler 测试 | T034 backfill 测试 | T028 realtime 适配器
 
 ## Notes
 
-- 共 44 个任务
+- 共 45 个任务（T045 是为 001 新增的配套任务）
 - 适配器只允许调用读取类接口和「发起导出」；任何新接口都必须先登记到 allowlist，再通过 T039 的检查
 - 日志、错误上报、IndexedDB 中都不能出现未脱敏的报表内容
