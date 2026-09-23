@@ -43,7 +43,7 @@ RECEIVED ─▶ SCANNING ─┬─▶ REJECTED_PII
                                    ├─▶ FORMAT_MISMATCH  （缺必需列，或错误行 > 1%）
                                    └─▶ FAILED           （系统错误，已回滚，可重试）
 （请求线程）DUPLICATE：命中已成功批次的指纹，不入队
-（请求线程）REJECTED_QUOTA：配额不足，不落盘
+（请求线程）REJECTED_QUOTA：配额不足，只建批次记录并更新 SyncStatus，不保存文件
 ```
 
 - 以下状态不保存原始文件（rawObjectKey 为空）：REJECTED_*、UNREADABLE、DUPLICATE。FORMAT_MISMATCH 会保存（已通过个人信息检查），可以在规则修正后重新解析。
@@ -74,7 +74,8 @@ RECEIVED ─▶ SCANNING ─┬─▶ REJECTED_PII
 | quantity | int ≥ 1 |
 | sellerIncome | Money；口径见 005 A1（M0 校准来源列） |
 | province | 只保留省份 |
-| rawStatus | 原始订单状态 |
+| rawStatus, orderStatusUnrecognized | 原始订单状态；无法识别时 orderStatusUnrecognized = true 并告警（FR-009） |
+| receivedAtSource | `COLUMN` \| `STATUS`；报表没有收货时间列时，由状态推出（M0 确认） |
 | rawRefundStatus?, refundType?, refundAmount?, refundedAt?, goodsReturned? | refundType 只在退款完成后有值（FR-014） |
 | refundStatusUnrecognized | boolean；为 true 时 refundType 为空并告警（R8） |
 | bizDate | 下单日，用于计算事件的日期范围 |

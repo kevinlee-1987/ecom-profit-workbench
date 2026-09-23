@@ -24,7 +24,8 @@ R14（M1 开工时锁定版本）。下面是 003 自己需要定下的问题。
      - 与已成功的批次重复时直接返回 DUPLICATE
      - 否则把文件写入 VPS 本地共享卷 `/data/incoming/{tenantId}/{storeId}/{batchId}`，创建 IngestBatch（RECEIVED），
        入队 `ingest.process`，返回 `202 {batchId}`
-  2. worker 先做个人信息检查和店铺一致性检查：
+  2. worker 先定位表头（R3，只读取不保存），再做个人信息检查和店铺一致性检查。个人信息检查需要用表头来识别编号列；
+     找不到表头时，前 20 行全部参与列名黑名单检查，所有列都按非编号列做内容检测：
      - 两项都通过：上传到对象存储 `tenants/{tenantId}/stores/{storeId}/raw/{kind}/{yyyy-mm}/{batchId}.{ext}`，再做表头校验和解析入库。
        「格式不符」的文件也会保存，供适配新格式时参考，规则修好后可以直接重新解析，不必让卖家重新上传
      - 任一项不通过：立即删除 incoming 文件，不保存
@@ -44,7 +45,8 @@ R14（M1 开工时锁定版本）。下面是 003 自己需要定下的问题。
 - **Decision**: 同时支持 CSV 和 XLSX。
   - CSV 流式读取，通过 BOM 和 GBK 探测识别 UTF-8 / GBK 编码
   - XLSX 用流式读取器，只读第一个工作表
-  - 允许报表在表头前有若干说明行：在前 20 行里找「包含全部必需列」的那一行作为表头
+  - 允许报表在表头前有若干说明行：在前 20 行里选**命中必需列最多、且命中数 ≥ 必需列数一半**的那一行作为表头；
+    这样即使报表缺列也能定位到表头，并准确报告缺了哪几列。没有一行达到一半时，视为「找不到表头」
 
   各类报表实际是什么格式，在 M0 样本中确认。
 - **Rationale**: 拼多多各后台导出的格式不统一，常见 GBK 编码的 CSV，且带说明行。流式读取可以支撑 10 万行的文件而不占满内存。
@@ -106,11 +108,16 @@ R14（M1 开工时锁定版本）。下面是 003 自己需要定下的问题。
 ## R9. 重新解析
 
 - **Decision**: 运营方调用 `POST /api/admin/ingest/reparse` → 入队 `ingest.reparse`。
-  worker 找出该店铺、该类报表在日期范围内状态为 SUCCEEDED / PARTIAL / FORMAT_MISMATCH 且原始文件仍在保存期内的批次，
+  worker 找出该店铺、该类报表中覆盖日期与所选范围**有交集**、状态为 SUCCEEDED / PARTIAL / FORMAT_MISMATCH 且原始文件仍在保存期内的批次
+  （按交集选，是为了让跨越范围边界的较新报表也被重放，避免边界附近残留旧规则解析出的结果），
   **按 exportedAt 从早到晚**逐个用当前 ruleVersion 重新解析，每个批次生成一条 `triggeredBy = REPARSE` 的子批次记录。
   全部完成后发出一次 `rebuild.requested`（005 contracts/jobs.md），逐批次的 `ingest.completed` 不再发出。
 - **Rationale**: 按导出时间顺序重放，并沿用 R6 的「较新者为准」，结果与重新上传同一批文件完全一致（FR-021）。
   只发一次重建请求，避免对 005 连续触发大量增量任务。
+- **Quota**: 重新解析和它触发的重建都是运营方为修正口径发起的操作，不计入租户配额；每次都写审计日志
+  （005 contracts/jobs.md 中已写明 `reason` 以 `reparse:` 开头的重建不校验配额）。
+- **Concurrency**: 重新解析期间设置 Redis 标记 `reparsing:{storeId}:{kind}` 并持有锁 `lock:ingest:{storeId}:{kind}`；
+  同一店铺、同一类报表的 `ingest.process` 只检查这个标记，标记存在时延迟 30–60 秒重试，彼此之间仍然可以并发。
 
 ## R10. 保存期限
 

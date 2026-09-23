@@ -23,13 +23,13 @@
 
 | 任务 | payload | jobId | 说明 |
 |---|---|---|---|
-| `ingest.process` | `{tenantId, storeId, batchId}` | `process:{batchId}` | 个人信息检查 → 店铺一致性检查 → 保存原始文件 → 表头校验 → 解析 → 原子入库 → 更新 SyncStatus → 发出事件 → 删除 incoming 文件 |
+| `ingest.process` | `{tenantId, storeId, batchId}` | `process:{batchId}` | 定位表头 → 个人信息检查 → 店铺一致性检查 → 保存原始文件 → 缺列判断 → 解析 → 原子入库 → 更新 SyncStatus → 发出事件 → 删除 incoming 文件 |
 | `ingest.reparse` | `{tenantId, storeId, kind, from, to, reason}` | `reparse:{storeId}:{kind}` | 按 R9 执行 |
 | `ingest.purge` | `{}` | `purge:{yyyy-mm-dd}` | 每天运行；删除超过 13 个月的原始文件（R10） |
 | `ingest.sweep-incoming` | `{}` | `sweep:{yyyy-mm-dd-hh}` | 每小时运行；删除超过 24 小时的 incoming 残留文件（R2） |
 
 - worker 执行前按 005 T020 的 guard 校验 storeId 属于 tenantId。
 - 同一店铺的 `ingest.process` 可以并发执行：R6 的「较新者为准」保证结果与执行顺序无关。
-  同一店铺的 `ingest.reparse` 与 `ingest.process` 用 Redis 锁 `lock:ingest:{storeId}:{kind}` 互斥。
+  重新解析期间持有 `lock:ingest:{storeId}:{kind}` 并设置标记 `reparsing:{storeId}:{kind}`；`ingest.process` 看到这个标记时延迟 30–60 秒重试，不抢锁（research R9）。
 - 失败策略：数据类问题（个人信息、店铺不一致、格式不符、无法读取）进入终态，不重试；系统错误指数退避重试 3 次，全部失败后记为 FAILED 并告警。
 - 结构化日志：`{job, tenantId, storeId, batchId, kind, rowCount, errorCount, status, durationMs}`，不记录任何单元格内容。

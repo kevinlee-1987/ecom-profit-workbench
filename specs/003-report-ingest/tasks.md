@@ -47,7 +47,7 @@ description: "Task list for 003-report-ingest"
 
 ## Phase 2: Foundational（上传管道和解析引擎，各故事都依赖）
 
-**Purpose**: 做出一条完整、安全的上传管道：鉴权 → 个人信息检查 → 保存原始文件 → 表头校验 → 解析 → 原子入库 → 发出事件。
+**Purpose**: 做出一条完整、安全的上传管道：鉴权 → 定位表头 → 个人信息检查 → 店铺核对 → 保存原始文件 → 缺列判断 → 解析 → 原子入库 → 发出事件。
 各类报表的「写入器」由各故事分别注册。个人信息检查放在这里而不是 US5，是因为从第一份上传开始就必须拦截个人信息（宪章原则 I）。
 
 ### 基础设施
@@ -82,7 +82,7 @@ description: "Task list for 003-report-ingest"
 - [ ] T012 [P] 在 `server/src/ingest/core/types.ts` 中定义 ReportKind、ColumnDef、ReportSpec、PiiRules、ParsedRowError 类型，与 contracts/report-spec.md 完全一致
 - [ ] T013 [P] 实现 `server/src/ingest/core/money.ts` 的 `parseMoney`：去掉千分位和「元」，`(12.30)` 视为 `-12.30`，全角数字转半角，结果用 Decimal 表示；无法精确解析时抛错，不能返回 0。同时编写 `server/tests/unit/ingest/money.test.ts`，覆盖不变量 4
 - [ ] T014 [P] 实现 `server/src/ingest/core/readers.ts`：CSV 流式读取，按 BOM 和 GBK 探测识别编码；XLSX 流式读取第一个工作表；统一输出 `AsyncIterable<string[]>`；读不了时抛 `UnreadableFileError`。同时准备 fixtures `server/tests/fixtures/ingest/{utf8-bom.csv, gbk.csv, preamble.csv, sample.xlsx, corrupt.xlsx}`，并编写 `server/tests/unit/ingest/readers.test.ts`
-- [ ] T015 [P] 实现 `server/src/ingest/core/header.ts` 的 `detectHeader`：在前 20 行中查找表头；比较列名前先去掉首尾空格、统一全角括号；返回 missing 和 unknown。同时编写 `server/tests/unit/ingest/header.test.ts`，覆盖不变量 1
+- [ ] T015 [P] 实现 `server/src/ingest/core/header.ts` 的 `detectHeader`：在前 20 行中选命中必需列最多、且命中数 ≥ 必需列数一半的那一行作为表头，都达不到时返回 `{found: false}`；比较列名前先去掉首尾空格、统一全角括号；返回 missing 和 unknown。同时编写 `server/tests/unit/ingest/header.test.ts`，覆盖不变量 1
 - [ ] T016 [P] 实现 `server/src/ingest/core/decide.ts` 的 `decide(total, errorCount)`，规则为「> 0.01 → FORMAT_MISMATCH，≤ 0.01 且 > 0 → PARTIAL，0 → SUCCEEDED」。同时编写 `server/tests/unit/ingest/decide.test.ts`，覆盖不变量 3
 - [ ] T017 实现 `server/src/ingest/core/parse-rows.ts` 的 `parseRows`，依赖 T012、T013：用 spec.rowSchema 逐行校验，错误记为 `{rowNumber, field, rawValue（截断到 200 字符）, reason}`，不填任何默认值。同时编写 `server/tests/unit/ingest/parse-rows.test.ts`，覆盖不变量 5，并验证空值和不合法值会进入 errors
 - [ ] T018 [P] 实现 `server/src/adapters/pdd/pii-rules.ts`（research R5）：
@@ -97,32 +97,33 @@ description: "Task list for 003-report-ingest"
   - 用 zod 校验字段
   - storeId 不属于当前租户 → 404
   - platformStoreId 与绑定的平台店铺不一致 → 409；通过 `StoreBindingLookup` 接口查询，001/002 实现前用替身
-  - 配额不足 → 429
+  - 配额不足 → 429，同时创建一条 REJECTED_QUOTA 批次记录（不保存文件）并更新 SyncStatus，让页面能看到「被拒收」
   - 文件超过 MAX_UPLOAD_MB → 413
   - 以流式方式写入 incoming，同时计算 sha256
   - 与已成功批次重复 → 200 DUPLICATE，并删除 incoming 文件
   - 否则创建 RECEIVED 批次，入队 `ingest.process`，返回 202
-- [ ] T022 实现 `web/app/api/ingest/uploads/route.ts`：通过 `SessionResolver` 接口从会话得到 TenantScope（001 实现前用替身，替身同样受 `assertNoStubsInProduction` 约束）；以流式方式读取 multipart，不整份缓冲；错误统一返回 `{error:{code,message}}`
+- [ ] T022 实现 `web/app/api/ingest/uploads/route.ts`：通过 `SessionResolver` 接口从会话得到 TenantScope（001 实现前用替身，替身同样受 `assertNoStubsInProduction` 约束）；以流式方式读取 multipart，不整份缓冲；错误统一返回 `{error:{code,message}}`；在 `web/instrumentation.ts` 的 `register()` 中调用 `assertNoStubsInProduction()`，生产环境一旦发现替身，web 直接启动失败
 - [ ] T023 实现 `server/src/ingest/jobs/queue.ts`：
   - 创建队列 `ingest`
   - 用 zod 定义 contracts/events-and-jobs.md 中四个任务的 payload，并按其中的格式生成 jobId
   - 失败策略：数据类问题直接进入终态，不重试；系统错误指数退避重试 3 次，之后记为 FAILED 并告警
 - [ ] T024 实现 `server/src/ingest/jobs/process.ts` 和 `server/src/ingest/jobs/writers.ts`，依赖 T005–T023。`writers.ts` 是按 kind 注册的写入器表，各故事分别注册自己的写入器。process 按以下顺序执行：
   1. 005 的 guard 校验店铺归属，批次进入 SCANNING
-  2. 读取文件，无法读取 → UNREADABLE，删除 incoming，不保存原始文件
-  3. `scanPii` 命中 → REJECTED_PII，删除 incoming 并告警
-  4. 报表中有店铺标识且与绑定店铺不一致 → REJECTED_STORE_MISMATCH，删除 incoming
-  5. `putRaw` 保存原始文件
-  6. `detectHeader` 发现缺列 → FORMAT_MISMATCH，记录缺失列和未知列，并告警
-  7. `parseRows` → `decide`
-  8. 在**一个事务**中完成：调用 `writers[kind]`、写入行错误、更新批次状态和 SyncStatus
-  9. 发出 `ingest.completed`，并设置 eventEmittedAt
-  10. 删除 incoming 文件
+  2. 读取文件，无法读取 → UNREADABLE，删除 incoming，不保存原始文件；同一店铺、同一类报表存在 `reparsing` 标记时延迟 30–60 秒重试
+  3. `detectHeader` 定位表头（只读取，不保存任何内容）
+  4. `scanPii`：用第 3 步的表头识别编号列；找不到表头时，前 20 行全部参与列名黑名单检查，所有列都做内容检测。命中 → REJECTED_PII，删除 incoming 并告警
+  5. 报表中有店铺标识且与绑定店铺不一致 → REJECTED_STORE_MISMATCH，删除 incoming
+  6. `putRaw` 保存原始文件
+  7. 找不到表头，或 `missing` 不为空 → FORMAT_MISMATCH，记录缺失列和未知列，并告警
+  8. `parseRows` → `decide`
+  9. 在**一个事务**中完成：调用 `writers[kind]`、写入行错误、更新批次状态和 SyncStatus
+  10. 发出 `ingest.completed`，并设置 eventEmittedAt
+  11. 删除 incoming 文件
 
   日志只包含 `{job, tenantId, storeId, batchId, kind, rowCount, errorCount, status, durationMs}`
 - [ ] T025 实现 `server/src/ingest/jobs/outbox.ts`：`emitIngestCompleted`，payload 与 005 contracts/jobs.md 一致，dateFrom/dateTo 取实际发生变化的日期范围，没有变化时取 coverage 范围；worker 启动时，对状态为 SUCCEEDED/PARTIAL 但 eventEmittedAt 为空的批次补发
-- [ ] T026 实现 `server/src/ingest/jobs/sweep-incoming.ts`（每小时删除超过 24 小时的 incoming 文件），并在 `server/src/worker.ts` 中注册 `ingest.process`、`ingest.sweep-incoming` 和 outbox 的启动补发
-- [ ] T027 [P] 实现 `server/src/ingest/services/status.service.ts`，以及三个 Route Handler：`web/app/api/ingest/status/route.ts`、`web/app/api/ingest/batches/[batchId]/route.ts`、`web/app/api/ingest/batches/[batchId]/errors/route.ts`。返回格式与 contracts/http-api.md 一致，包含 sellerMessage；其他租户的店铺或批次返回 404
+- [ ] T026 实现 `server/src/ingest/jobs/sweep-incoming.ts`（每小时删除超过 24 小时的 incoming 文件），并在 `server/src/worker.ts` 中注册 `ingest.process`、`ingest.sweep-incoming` 和 outbox 的启动补发；`worker.ts` 启动时第一步调用 `assertNoStubsInProduction()`
+- [ ] T027 实现 `server/src/ingest/services/status.service.ts`（依赖 T011、T020），以及三个 Route Handler：`web/app/api/ingest/status/route.ts`、`web/app/api/ingest/batches/[batchId]/route.ts`、`web/app/api/ingest/batches/[batchId]/errors/route.ts`。返回格式与 contracts/http-api.md 一致，包含 sellerMessage；其他租户的店铺或批次返回 404
 - [ ] T028 编写 `server/tests/integration/ingest/pipeline.test.ts`，使用仅供测试的 ReportSpec（`server/tests/fixtures/ingest/test-spec.ts`），覆盖：
   - 上传返回 202，批次最终为 SUCCEEDED
   - 重复上传返回 DUPLICATE
@@ -131,6 +132,10 @@ description: "Task list for 003-report-ingest"
   - 店铺不一致 → REJECTED_STORE_MISMATCH
   - 注入异常后事务回滚，0 行写入
   - 提交后、发出事件前崩溃，重启后补发事件
+  - 空报表（0 行）→ SUCCEEDED，照常发出 `ingest.completed`，日期范围取插件上报的 rangeFrom/rangeTo（FR-018）
+  - 配额不足 → 429，有 REJECTED_QUOTA 批次记录，没有保存任何文件（FR-002）
+  - 定位表头：缺少部分必需列时仍能定位，并且订单号列不会被误判为手机号（验证第 3、4 步的顺序）
+  - 状态接口返回的上次同步时间、结果和 sellerMessage 与批次一致（FR-019）
 - [ ] T029 编写 `server/tests/integration/ingest/tenant-isolation.test.ts`：
   - 租户 B 读取租户 A 的批次或状态 → 404
   - 伪造 tenantId 的任务执行失败，没有写入任何数据
@@ -157,6 +162,7 @@ description: "Task list for 003-report-ingest"
   - 退款成功类状态映射为 `BEFORE_SHIP`、`REFUND_ONLY`、`RETURN_REFUND`、`PARTIAL`
   - 申请中、已撤销、已驳回映射为 null
   - 未知状态返回 `{refundType: null, unrecognized: true}`
+  - 订单状态：未知状态返回 `unrecognized: true`（写入 `orderStatusUnrecognized` 并告警）；报表中没有收货时间列时，由「已收货 / 已完成」类状态推出 receivedAt（取报表中的状态更新时间，M0 确认），并在记录中标注来源
 
   005 T065 直接复用这个文件
 - [ ] T033 [US1] 实现 `server/src/adapters/pdd/reports/order.ts` 的 ReportSpec，依赖 T032：ruleVersion 为 `pdd.order@2026-09.1`；idColumns 为订单号、商品 ID、SKU ID、商家编码；`bizDateOf` 取下单日；从说明行中提取导出时间。让 T031 通过
@@ -261,8 +267,8 @@ description: "Task list for 003-report-ingest"
   - 只发出 1 条 `rebuild.requested`，没有发出 `ingest.completed`
   - 子批次的 `triggeredBy = REPARSE`，并带 parentBatchId
 - [ ] T056 [US6] 实现 `server/src/ingest/jobs/reparse.ts`（research R9）：
-  - 获取 `lock:ingest:{storeId}:{kind}` 锁；`process.ts` 在处理同一店铺、同一类报表时也获取这把锁
-  - 选出状态为 SUCCEEDED、PARTIAL 或 FORMAT_MISMATCH，且 `rawPurgedAt` 为空的批次，按 exportedAt 从早到晚处理
+  - 获取 `lock:ingest:{storeId}:{kind}` 锁，并设置标记 `reparsing:{storeId}:{kind}`，完成或失败时都要清除；`process.ts` 只检查这个标记，不抢锁（research R9）
+  - 选出覆盖日期与所选范围**有交集**、状态为 SUCCEEDED、PARTIAL 或 FORMAT_MISMATCH，且 `rawPurgedAt` 为空的批次，按 exportedAt 从早到晚处理
   - 从对象存储流式读取原始文件，为每个批次创建子批次，调用各自的写入器
   - 全部完成后发出 `rebuild.requested {tenantId, storeId, dateFrom, dateTo, reason: "reparse:<kind>:<ruleVersion>"}`
 - [ ] T057 [US6] 实现 `server/src/ingest/services/reparse.service.ts` 和 `web/app/api/admin/ingest/reparse/route.ts`：

@@ -10,7 +10,7 @@
 | `ingest.completed` | 003 | `{tenantId, storeId, kind: 'ORDER'\|'BILL'\|'PROMO'\|'PRODUCT', dateFrom, dateTo, ingestId}` | ORDER → `recalc-orders`（包括收货、退款状态变化 → `apply-refunds`）；BILL → `reconcile`；PROMO → `allocate-promo`；最后都会触发 `aggregate-daily` 和 `breakeven` |
 | `cost.changed` | 004 | `{tenantId, storeId?, keys: {merchantCode?, skuId?}[], effectiveFrom}` | 对受影响的订单 `recalc-orders`（FR-020） |
 | `config.changed` | 005 配置 API | `{tenantId, storeId, what: 'FEE_RULE'\|'SELLER_FEE', productId?, effectiveFrom}` | 同上 |
-| `rebuild.requested` | 005 API | `{tenantId, storeId, dateFrom, dateTo, reason}` | 入队前校验配额，然后执行 `full-rebuild` |
+| `rebuild.requested` | 005 API、003 重新解析 | `{tenantId, storeId, dateFrom, dateTo, reason}` | 卖家发起：入队前校验配额，然后执行 `full-rebuild`。`reason` 以 `reparse:` 开头时属于运营方修正口径的操作，不校验配额，只写审计日志（003 research R9） |
 
 ## 任务
 

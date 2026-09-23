@@ -32,7 +32,8 @@ interface PiiRules {                       // 放在适配器中：adapters/pdd/
 
 // ---- 引擎（纯函数 + 流式读取）----
 function detectHeader(firstRows: string[][], spec: ReportSpec<unknown>):
-  { headerIndex: number; columnMap: Map<string, number>; missing: string[]; unknown: string[] };
+  { found: true; headerIndex: number; columnMap: Map<string, number>; missing: string[]; unknown: string[] }
+  | { found: false };   // 选命中必需列最多、且命中数 ≥ 一半的行；缺列时仍能 found，missing 列出缺失列
 
 function scanPii(rows: AsyncIterable<string[]>, header: string[], idColumnIdx: Set<number>, rules: PiiRules):
   Promise<{ hit: false } | { hit: true; columns: string[]; rules: string[] }>;   // 不返回命中的具体内容
@@ -47,7 +48,8 @@ function parseMoney(raw: string): Decimal;   // 千分位、「元」、括号�
 
 ## 不变量（每条都要有测试覆盖）
 
-1. `detectHeader` 能在前 20 行中找到表头，缺必需列时 `missing` 不为空。
+1. `detectHeader` 能在前 20 行中找到表头；缺少部分必需列（但命中至少一半）时仍然 `found: true`，且 `missing` 列出缺失列；命中不足一半时 `found: false`。
+   处理流程中，`detectHeader` 必须在 `scanPii` 之前调用，因为 `scanPii` 需要表头来识别编号列。
 2. `scanPii` 对 ID 列中形似手机号的长数字不报命中；对备注中的手机号必定报命中。
 3. `decide(1000, 10) = PARTIAL`，`decide(1000, 11) = FORMAT_MISMATCH`，`decide(0, 0) = SUCCEEDED`。
 4. `parseMoney("1,234.50元") = 1234.50`，`parseMoney("(12.30)") = -12.30`；解析失败时抛错，不会返回 0。
