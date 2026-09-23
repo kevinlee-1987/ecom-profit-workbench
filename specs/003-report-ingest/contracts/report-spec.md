@@ -25,7 +25,7 @@ interface ReportSpec<Row> {
   bizDateOf: (row: Row) => string;        // YYYY-MM-DD，按 Asia/Shanghai
 }
 
-interface PiiRules {                       // 放在适配器中：adapters/pdd/pii-rules.ts
+interface PiiRules {                       // 放在共享规则包中：packages/pdd-rules/src/pii.ts（插件与服务端共用）
   bannedHeaders: string[];
   contentPatterns: { name: string; regex: RegExp }[];
 }

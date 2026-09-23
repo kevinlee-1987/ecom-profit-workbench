@@ -81,6 +81,11 @@ body：`{ "storeId", "kind", "from", "to", "reason" }`。请求里不带 tenantI
 
 响应：`202 { "reparseJobId": "..." }`
 
+## 插件配套接口（来自 002）
+
+`GET /api/extension/config`、`POST /api/ingest/promo-realtime`、`POST /api/extension/collect-errors` 的完整定义见 002 contracts/server-api.md；
+由本功能实现（tasks Phase 10）。
+
 ## 明确不提供
 
 网页手动上传（spec 已定 MVP 不做）；删除单个批次的接口。

@@ -1,0 +1,69 @@
+# Contract: 插件调用的服务端接口
+
+所有请求都带 `Authorization: Bearer <deviceToken>`。服务端只根据令牌确定租户和用户（宪章原则 II）。
+令牌无效时返回 401，插件清空 AuthState 并提示重新登录。
+
+| 接口 | 归属 | 用途 |
+|---|---|---|
+| `GET /extension/connect`（web 页面） | 001 | 登录后通过 `chrome.runtime.sendMessage(extensionId, {type: 'DEVICE_TOKEN', token})` 把令牌交给插件（research R9） |
+| `GET /api/stores` | 001 | 当前租户的店铺和绑定列表，用于刷新 StoreBindingCache |
+| `POST /api/stores/bind` | 001 | 见下 |
+| `POST /api/stores/transfer` | 001 | 见下 |
+| `GET /api/extension/config` | 003（新增） | 远程配置 |
+| `POST /api/ingest/uploads` | 003（已有） | 上传脱敏后的报表 |
+| `GET /api/ingest/batches/:id` | 003（已有） | 轮询批次结果 |
+| `GET /api/ingest/status?storeId=` | 003（已有） | 服务端视角的同步状态 |
+| `POST /api/ingest/promo-realtime` | 003（新增） | 实时推广快照 |
+| `POST /api/extension/collect-errors` | 003（新增） | 采集错误上报 |
+
+## 绑定与转移（001 实现）
+
+`POST /api/stores/bind` body `{platform: 'PDD', platformStoreId, storeName}`：
+
+| 响应 | 含义 |
+|---|---|
+| `200 {storeId, status: 'BOUND'}` | 新绑定成功；已经绑定在本租户下时同样返回 200（幂等） |
+| `409 {code: 'BOUND_TO_OTHER_TENANT', canTransfer: true}` | 插件显示转移确认（US1-4） |
+| `409 {code: 'TRANSFER_COOLDOWN', retryAfter}` | 7 天内已经转移过，请联系客服（research R10） |
+| `403 {code: 'PLAN_LIMIT'}` | 店铺数达到套餐上限（US1-3） |
+| `429` | 绑定尝试过于频繁 |
+
+`POST /api/stores/transfer` body `{platform, platformStoreId, confirm: true}` → `200 {storeId}`。
+服务端写 StoreTransferAudit，并通知原租户。
+
+## 远程配置（003 新增）
+
+`GET /api/extension/config` →
+```json
+{ "minVersion": "0.3.0",
+  "disabledKinds": ["PROMO:SCENE"],
+  "intervals": { "regularMinMinutes": 120, "regularMaxMinutes": 240, "promoMinutes": 60, "realtimeMinutes": 15 } }
+```
+插件每 6 小时拉取一次，每轮同步开始前也会用上一次的结果。版本低于 `minVersion` 时停止所有上传，并提示升级（FR-022）。
+
+## 实时推广快照（003 新增）
+
+`POST /api/ingest/promo-realtime` body：
+```json
+{ "storeId": "...", "platformStoreId": "...", "capturedAt": "2026-09-23T10:15:00+08:00", "date": "2026-09-23",
+  "plans": [{ "planId": "...", "planName": "...", "planType": "SEARCH", "spend": "123.45", "gmv": "456.00" }] }
+```
+→ `204`。platformStoreId 与绑定不一致时返回 `409 STORE_BINDING_MISMATCH`；请求体超过 1 MB 时返回 `413`。
+服务端只在 capturedAt 比已有值更新时才覆盖。
+
+## 采集错误上报（003 新增）
+
+`POST /api/extension/collect-errors` body `{storeId?, kind, step, code, pluginVersion, adapterVersion, pageMarker}` → `204`。
+服务端校验 pageMarker 的长度不超过 200、只能包含路径类字符，不符合的直接丢弃，防止误传报表内容。
+
+## 插件对上传结果的处理（003 状态 → 插件状态）
+
+| 003 批次状态 / 响应 | 插件状态 | 插件的动作 |
+|---|---|---|
+| SUCCEEDED / PARTIAL | DONE | 记录条数；PARTIAL 时面板提示有部分数据异常 |
+| DUPLICATE（200） | DONE | 视为成功 |
+| REJECTED_PII | REJECTED | **暂停这一类**，提示「请更新插件」，并上报错误（US2-5） |
+| REJECTED_STORE_MISMATCH / 409 STORE_BINDING_MISMATCH | REJECTED | 暂停这家店的同步，刷新绑定关系 |
+| FORMAT_MISMATCH | DONE（服务端视角） | 面板显示 003 返回的 sellerMessage |
+| 429 QUOTA_EXCEEDED | FAILED | 在 `retryAfterSec` 之后重试 |
+| FAILED / 5xx | FAILED | 逐步加大间隔后重试 |

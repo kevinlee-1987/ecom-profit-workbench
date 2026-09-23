@@ -1,0 +1,256 @@
+---
+description: "Task list for 002-pdd-extension"
+---
+
+# Tasks: 拼多多浏览器插件（采集、脱敏、同步）
+
+**Input**: Design documents from `/specs/002-pdd-extension/`
+
+**Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/
+
+**Tests**: 需要写测试。宪章原则 I 要求买家信息在本地剥离且服务端永不接收（SC-003 要求 100% 通过），原则 II 要求不能串店；
+每个故事都**先写测试，确认失败，再实现**。
+
+**⛔ 执行门控**：M0 判断点通过前，不执行本文件中的任何任务（宪章原则 VI）。
+标【M0】的任务，要先用真实店铺确认后才能填写适配器细节；在那之前，只能对着 mock-pdd 开发。
+
+**前置依赖**：
+- 005 T001（pnpm workspace）
+- 003 T018、T019（`packages/pdd-rules` 的列名和个人信息规则）
+- 003 T021–T027（上传和状态接口）
+- 003 Phase 10 T065–T069（远程配置、实时推广快照、错误上报）
+- 001（设备令牌、店铺绑定和转移）：尚未编写 spec，本文件先用 fake-001 替身开发
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: 可以并行（改的是不同文件，且不依赖未完成的任务）
+- **[Story]**: US1–US6，与 spec.md 对应
+
+---
+
+## Phase 1: Setup
+
+- [ ] T001 创建 `extension/` 包，在 `pnpm-workspace.yaml` 中登记。使用 WXT、React、TypeScript（`strict`、`noUncheckedIndexedAccess`），脚本包括 `dev`、`build`、`zip`（Chrome、Edge 和离线包）、`test`、`test:e2e`。版本先用 Context7 核对后锁定（research R1）
+- [ ] T002 [P] 编写 `extension/wxt.config.ts` 中的 manifest（research R12）：
+  - `permissions` 只有 `["storage", "alarms", "scripting"]`
+  - `host_permissions` 来自 `extension/src/adapters/pdd/hosts.ts`【M0 确认具体子域名】，另加 API 域名（环境变量 `VITE_API_ORIGIN`）
+  - `externally_connectable.matches` 只包含 web 的域名
+  - `minimum_chrome_version: "116"`
+  - 不包含 `downloads`、`tabs`、`cookies`、`notifications`、`<all_urls>`
+
+  同时编写 `extension/tests/unit/manifest.test.ts`，读取构建出的 manifest，断言权限集合与上面完全一致（FR-020）
+- [ ] T003 [P] 创建 `extension/vitest.config.ts` 和 `extension/playwright.config.ts`（加载 `build/chrome-mv3` 这个未打包的插件；启动 mock-pdd、fake-001 和 003 测试服务端作为 webServer）
+- [ ] T004 [P] 在 `extension/eslint.config.js` 中配置规则：禁止 `any`；禁止使用 `chrome.downloads`；只允许 `src/core/transport.ts` 调用 `fetch`（适配器必须通过 transport 发请求，这样才能统一核对允许调用的接口清单）
+
+---
+
+## Phase 2: Foundational
+
+**Purpose**: 共享规则包中的脱敏部分、本地存储、适配器接口、任务状态机、请求方式、脱敏与自检、API 客户端、远程配置、错误上报，以及测试用的模拟后台。
+
+- [ ] T005 [P] 实现 `packages/pdd-rules/src/province.ts` 的 `extractProvince`，并编写 `packages/pdd-rules/tests/province.test.ts`，覆盖 contracts/pdd-rules.md 的约束 2：34 个省级行政区，带或不带后缀、直辖市、自治区全称和简称都能识别，乱写的地址返回 '未知'，不会抛错
+- [ ] T006 [P] 在 `packages/pdd-rules/src/strip.ts` 中定义各类报表的 STRIP 规则（`dropHeaders`、`addressHeader`、`provinceHeader: '省份'`）【M0 确认列名】，并编写 `packages/pdd-rules/tests/strip.test.ts`，覆盖约束 1：对 fixture 应用 STRIP 规则后，`scanPii` 不会命中列名黑名单。依赖 003 T018、T019
+- [ ] T007 [P] 实现 `extension/src/storage/`：
+  - 对 `chrome.storage.local` 做类型化封装：AuthState、StoreBindingCache、SyncJob 表、SchedulerState、BackfillProgress
+  - 对 `chrome.storage.session` 做类型化封装：StoreLock
+  - IndexedDB `pdd-profit-temp` 的 TempFile 存取，以及「超过 24 小时删除」的清理函数
+
+  字段与 data-model §A 一致
+- [ ] T008 [P] 实现 `extension/src/core/adapter.ts`：PlatformAdapter 接口、ReportTarget、Transport、`AdapterError`，错误码包括 `LOGIN_EXPIRED, RATE_LIMITED, EXPORT_TIMEOUT, ENTRY_CHANGED, TRANSPORT_REJECTED, NETWORK`，与 contracts/platform-adapter.md 完全一致
+- [ ] T009 实现 `extension/src/core/jobs.ts`，依赖 T007：
+  - SyncJob 状态机，状态原文照写：`QUEUED, EXPORT_REQUESTED, WAITING_EXPORT, DOWNLOADING, STRIPPING, UPLOADING, WAITING_SERVER, DONE, FAILED, PAUSED_FORMAT, ABORTED_STORE_CHANGED, SKIPPED_LOGIN, REJECTED`
+  - 每次迁移都先写入 storage 再返回；同一个 jobId 有未完成的任务时不重复创建；已结束的任务保留 7 天后清理
+  - 同时编写 `extension/tests/unit/jobs.test.ts`：覆盖每个合法迁移和非法迁移；在任意一步模拟 Service Worker 重启，都能从保存的状态继续
+- [ ] T010 实现 `extension/src/core/transport.ts`（research R3）：
+  - `BackgroundTransport`：`fetch(url, {credentials: 'include'})`
+  - `PageTransport`：`chrome.tabs.create({url, active: false})` → 等待页面加载 → `chrome.scripting.executeScript({world: 'MAIN'})` 在页面中发起同一个请求 → 关闭标签页；超时 60 秒
+  - 两者都要先核对目标 URL 是否在适配器的允许调用清单中，不在就直接抛错
+  - 同时编写 `extension/tests/unit/transport.test.ts`（用模拟的 chrome API）
+- [ ] T011 实现 `extension/src/core/strip.ts`（research R5），依赖 T005、T006：
+  - 解析：CSV 用 TextDecoder 按 BOM、UTF-8、GBK 依次尝试；XLSX 只读第一个工作表，保留表头前的说明行
+  - 去掉 dropHeaders 中的列，用 `extractProvince` 从地址列生成「省份」列
+  - 自检：调用 `pdd-rules.scanPii`，命中，或者找不到预期的列，都抛 `StripSelfCheckError`
+  - 输出：CSV 为带 BOM 的 UTF-8，XLSX 为单工作表，列顺序和说明行保持不变
+  - 同时编写 `extension/tests/unit/strip.test.ts`：合成的订单报表脱敏后，个人信息列不见了、多了「省份」、其余不变；故意漏掉一列时自检能拦下；10 万行在 30 秒内完成
+- [ ] T012 [P] 实现 `extension/src/core/api-client.ts`：从 `VITE_API_ORIGIN` 读取服务端地址，所有请求带 `Authorization: Bearer <deviceToken>`；收到 401 时清空 AuthState；按 contracts/server-api.md 提供各个接口的类型化调用
+- [ ] T013 [P] 实现 `extension/src/core/remote-config.ts`：每 6 小时调用一次 `GET /api/extension/config`，结果写入 SchedulerState；`isUploadBlocked()`（当前版本低于 minVersion 时返回 true）；`isKindDisabled(kind, subKind)`
+- [ ] T014 [P] 实现 `extension/src/core/errors-report.ts`：`report({storeId?, kind, step, code, pageMarker})`，自动附上 pluginVersion 和 adapterVersion；在客户端先校验 pageMarker 不超过 200 个字符且只含路径类字符，不符合就改为 `invalid`；同时编写单元测试，断言上报的内容中不会出现任何报表字段
+- [ ] T015 实现 `extension/tests/mock-pdd/server.ts`（模拟的拼多多后台）：
+  - 登录 Cookie、店铺信息接口
+  - 四类报表的「发起导出 → 查询是否生成 → 下载」，fixture 中包含个人信息列
+  - 实时推广接口
+  - 可以切换的故障模式：`rateLimit`、`exportTimeout`、`loginExpired`、`switchStore`、`requireAntiParam`（后台请求被拒，只有页面请求能成功，用来测试 PageTransport）
+
+  同时实现 `extension/tests/e2e/fake-001.ts`：`/extension/connect` 页面、`GET /api/stores`、`POST /api/stores/bind`、`POST /api/stores/transfer`，用于 001 落地之前
+
+**Checkpoint**: 各故事可以开始
+
+---
+
+## Phase 3: User Story 1 - 安装插件并绑定店铺 (Priority: P1) 🎯 MVP
+
+**Goal**: 登录产品账号 → 识别当前登录的拼多多店铺 → 绑定，或在确认后转移
+
+**Independent Test**: quickstart 2.1；US1-1 到 US1-4
+
+- [ ] T016 [P] [US1] 编写 `extension/tests/e2e/us1-bind.spec.ts`：
+  - US1-1：登录 → 识别店铺 → 绑定
+  - US1-2：拼多多未登录时不提供绑定
+  - US1-3：PLAN_LIMIT
+  - US1-4：店铺已被其他租户绑定 → 确认后转移；TRANSFER_COOLDOWN 时提示联系客服
+  - 来自非本产品域名的 DEVICE_TOKEN 消息被忽略
+- [ ] T017 [US1] 实现 `extension/src/core/auth.ts`（research R9）：打开 web 的 `/extension/connect`；在 `chrome.runtime.onMessageExternal` 中只接受来自 `externally_connectable` 域名的 `DEVICE_TOKEN` 消息；写入 AuthState；提供退出登录。001 实现前，可以通过环境变量 `VITE_DEV_DEVICE_TOKEN` 注入开发令牌，这个变量只在 dev 构建中生效
+- [ ] T018 [US1] 实现 `extension/src/adapters/pdd/`：
+  - `hosts.ts`（host 清单）
+  - `endpoints.ts`（真实地址【M0】，测试构建时指向 mock-pdd）
+  - `allowlist.ts`：允许调用的接口清单，只包含读取和发起导出这两类
+  - `store.ts`：`detectStore()` 和 `checkLogin()`【M0 确认取店铺 ID 的接口或页面】，detectStore 的结果缓存不超过 1 分钟
+  - `index.ts`：注册 PlatformAdapter
+- [ ] T019 [US1] 实现 `extension/src/core/binding.ts`：
+  - 用 `GET /api/stores` 刷新 StoreBindingCache
+  - `bind()` 调用 `POST /api/stores/bind`，处理 200 / 409 `BOUND_TO_OTHER_TENANT` / 409 `TRANSFER_COOLDOWN` / 403 `PLAN_LIMIT` / 429
+  - 转移时调用 `POST /api/stores/transfer`
+  - 绑定成功后触发回填（US5，由 T036 接入）
+- [ ] T020 [US1] 实现弹出面板 `extension/src/entrypoints/popup/`：登录入口、识别到的店铺卡片、绑定按钮、转移确认对话框（写明「原账号的历史数据不会转给你」）、各种错误提示
+
+**Checkpoint**: 可以装插件、绑店铺
+
+---
+
+## Phase 4: User Story 2 - 手动同步四类报表 (Priority: P2)
+
+**Goal**: 立即同步：导出 → 下载 → 脱敏和自检 → 上传 → 按结果更新状态
+
+**Independent Test**: quickstart 2.2–2.5；US2-1 到 US2-5
+
+- [ ] T021 [P] [US2] 编写 `extension/tests/e2e/us2-manual-sync.spec.ts`：
+  - 四类报表都得到 SUCCEEDED 批次
+  - 读取 003 测试服务端保存的原始文件，表头中没有任何个人信息列，并且有「省份」列（SC-003）
+  - rateLimit 下逐步加大间隔重试；exportTimeout 时报 EXPORT_TIMEOUT
+  - switchStore 时任务变为 ABORTED_STORE_CHANGED，服务端没有收到文件
+  - 服务端返回 REJECTED_PII 时，暂停这一类并上报错误
+  - requireAntiParam 时自动改用 PageTransport，最终成功
+- [ ] T022 [US2] 实现 `extension/src/adapters/pdd/reports/{order,bill,promo,product}.ts`：每类的 `requestExport`、`pollExport`、`download`，并声明 `targets()` 中的 transport 和 maxRangeDays【M0】；把用到的接口登记到 allowlist。同时编写 `extension/tests/unit/adapters/pdd/*.test.ts`：读取 `m0-validation/samples/pdd-responses/`（M0 录制并脱敏，不进 git），没有时打印 SKIPPED 并跳过
+- [ ] T023 [US2] 实现 `extension/src/core/uploader.ts`：用 multipart 调用 `POST /api/ingest/uploads`，字段包括 kind、subKind、rangeFrom、rangeTo、downloadedAt、platformStoreId、pluginVersion；然后轮询批次状态，直到进入终态；按 contracts/server-api.md 中「插件对上传结果的处理」的表更新任务状态；`isUploadBlocked()` 为 true 时不上传
+- [ ] T024 [US2] 实现 `extension/src/core/sync-runner.ts`，由它推动 SyncJob 往下走：
+  - 在发起导出前、下载完成后、上传前三个时间点核对当前登录的店铺，不一致就进入 ABORTED_STORE_CHANGED 并丢弃内存中的文件（research R8）
+  - 拼多多登录过期时进入 SKIPPED_LOGIN
+  - 脱敏完成之后，才可以把文件写入 TempFile
+  - 重试间隔为 1、2、4…分钟，上限 60 分钟；超过 10 分钟仍未生成记为 EXPORT_TIMEOUT
+  - 收到 TRANSPORT_REJECTED 时，如果这一类允许用 PAGE 方式就改用一次
+  - 发生 AdapterError 时调用 errors-report
+- [ ] T025 [US2] 在弹出面板中加入「立即同步」按钮和按类别显示的进度（等待中 / 进行中 / ✓ 条数 / 失败原因）
+
+---
+
+## Phase 5: User Story 3 - 自动同步 (Priority: P3)
+
+**Goal**: 按照随机间隔、推广每小时、实时每 15 分钟的节奏在后台静默同步；错过的闹钟只执行一次；每家店同时只有一轮同步；多个浏览器环境之间不串店
+
+**Independent Test**: quickstart 2.3、2.9；US3-1 到 US3-4
+
+- [ ] T026 [P] [US3] 编写 `extension/tests/unit/scheduler.test.ts`：
+  - 下一次日常同步时间落在 2–4 小时之间，并使用远程配置的间隔
+  - 错过 3 次闹钟只执行 1 次
+  - 同一店铺同时只能拿到一把锁
+  - 自动同步进行中点手动同步，会合并成一轮
+  - 拼多多未登录时不入队
+  - 被 disabledKinds 停用的类别不入队
+- [ ] T027 [US3] 实现 `extension/src/core/scheduler.ts`（research R7）：
+  - 四个闹钟：`sync-regular`（每次执行后按随机间隔重新设置）、`sync-promo`（60 分钟）、`promo-realtime`（15 分钟）、`tick`（有进行中的任务时每 1 分钟）
+  - StoreLock
+  - 插件启动或电脑唤醒时，如果已经过了应同步的时间，5 分钟内补一次
+  - 在 `extension/src/entrypoints/background.ts` 中注册
+- [ ] T028 [P] [US3] 实现 `extension/src/adapters/pdd/realtime.ts` 的 `fetchRealtimePromo()`【M0】，只读，接口登记到 allowlist
+- [ ] T029 [US3] 实现 `extension/src/core/realtime.ts`：每 15 分钟调用 `fetchRealtimePromo` → `POST /api/ingest/promo-realtime`；失败只记录并上报，不影响报表同步（FR-011）
+- [ ] T030 [US3] 编写 `extension/tests/e2e/us3-auto.spec.ts`：
+  - 用模拟时钟推进 8 小时：日常同步至少 2 次，推广每小时一次，实时快照有更新
+  - loginExpired 期间不发起任何导出
+  - 两个浏览器上下文分别登录不同的模拟店铺，服务端的数据不串店（US3-4、US6 的自动化部分）
+
+---
+
+## Phase 6: User Story 4 - 同步状态与登录过期提醒 (Priority: P4)
+
+**Goal**: 每类报表的上次同步时间、条数和结果都能看到；登录过期、连续失败、需要升级时有明确提醒
+
+**Independent Test**: quickstart 2.6、2.7；US4-1 到 US4-4
+
+- [ ] T031 [US4] 实现 `extension/src/core/status.ts`：
+  - 从 SyncJob 和 SchedulerState 推导出 StatusView
+  - 角标规则：有提醒显示「!」，同步中显示「…」，其他情况为空
+  - 同一类连续失败 3 次时，给出卖家能读懂的原因和「重试」动作
+  - 发现登录恢复后清除提醒，并在 5 分钟内补一次同步
+- [ ] T032 [US4] 在弹出面板中加入状态区：每类报表的上次同步时间、条数、结果；登录过期时提示并提供跳转链接（loginUrl）；提示升级；PAUSED_FORMAT 时显示「报表格式变化，已暂停该类同步」和「重试」按钮
+- [ ] T033 [US4] 编写 `extension/tests/e2e/us4-status.spec.ts`：US4-1 到 US4-4；远程配置中 minVersion 高于当前版本时，停止上传并提示升级（FR-022）
+
+---
+
+## Phase 7: User Story 5 - 首次绑定后回填历史数据 (Priority: P5)
+
+**Goal**: 绑定后自动回填 90 天，从近到远，可以断点续传，不和日常同步同时进行
+
+**Independent Test**: quickstart 2.8；US5-1、US5-2
+
+- [ ] T034 [P] [US5] 编写 `extension/tests/unit/backfill.test.ts`：按 maxRangeDays 分段；从近到远；类别按订单 → 资金明细 → 推广 → 商品的顺序；从 doneRanges 断点继续；有日常同步时不执行
+- [ ] T035 [US5] 实现 `extension/src/core/backfill.ts`（research R13）：生成回填任务；每段之间随机间隔 20–60 秒；进度写入 BackfillProgress；在面板上显示「历史数据回填 x/90 天」
+- [ ] T036 [US5] 在 `extension/src/core/binding.ts` 中接入：绑定或转移成功后启动回填；编写 `extension/tests/e2e/us5-backfill.spec.ts`：中途重启浏览器，从中断处继续，已完成的日期段不重复上传
+
+---
+
+## Phase 8: User Story 6 - 在指纹浏览器中使用 (Priority: P6)
+
+**Goal**: 在 Chrome、Edge、紫鸟、AdsPower 中都能安装、绑定和同步
+
+**Independent Test**: quickstart 3（人工）
+
+- [ ] T037 [US6] 编写 `extension/docs/install-fingerprint.md`：紫鸟和 AdsPower 的离线安装步骤；确认两者的内核版本 ≥ 116【M0】；在 `pnpm zip` 的产物中附上离线安装包
+- [ ] T038 [US6] 编写 `extension/docs/acceptance-checklist.md`：四种浏览器 × 安装、绑定、立即同步、8 小时自动同步、登录过期提醒；在测试店铺中人工执行，并记录耗时和结果（SC-001、SC-004、SC-006）
+
+---
+
+## Phase 9: Polish & Cross-Cutting
+
+- [ ] T039 [P] 编写 `extension/tests/unit/allowlist.test.ts`：静态扫描 `src/adapters/**` 中出现的所有 URL，断言每一个都在 allowlist 和 host_permissions 中，并且都不是写入类接口（FR-008、FR-020）
+- [ ] T040 [P] 编写 `extension/README.md`：列出全部【M0】待确认项（host 子域名、店铺 ID 的来源、各类报表的导出接口和 maxRangeDays、transport 能否后台请求、实时推广接口、STRIP 列名、内核版本）；说明怎样修改适配器；发布流程（改规则时必须升级 RULES_VERSION，并同时提高服务端的 minVersion）
+- [ ] T041 [P] 在 `extension/store/` 中准备 Edge 和 Chrome 商店的描述与隐私声明：写明只读、只采自己店铺的数据、「不碰你的买家数据」、每项权限的用途
+- [ ] T042 001 落地后，把 fake-001 替身和 `VITE_DEV_DEVICE_TOKEN` 替换为真实的令牌和绑定接口，并补充端到端测试（上线前必须完成）
+- [ ] T043 按 `specs/002-pdd-extension/quickstart.md` 的第 1–2 节逐项验证，把结果记录到本文件末尾
+- [ ] T044 运行 `/code-review high` 和 `/security-review`（本功能涉及个人信息、令牌和多店隔离），修复发现的问题；M0 确认后，同步更新 research 中所有标【M0】的项
+
+---
+
+## Dependencies & Execution Order
+
+```text
+003 T018–T027、Phase 10 ──▶ Phase 1 ──▶ Phase 2 ──▶ US1（MVP）──▶ US2 ──┬──▶ US3 ──▶ US4
+                                                                      ├──▶ US5
+                                                                      └──▶ US6（人工）──▶ Phase 9
+```
+
+- US2 依赖 US1 的适配器基础（T018）和绑定（T019）；US3、US4、US5 都依赖 US2 的 sync-runner（T024）。
+- 以下任务都会修改 `binding.ts`，必须依次执行：T019、T036。
+- 以下任务都会修改弹出面板，必须依次执行：T020、T025、T032（T035 中的进度显示也放在面板里，排在 T032 之后）。
+- 以下任务都会修改 `adapters/pdd/allowlist.ts`，必须依次执行：T018、T022、T028。
+
+## Parallel Examples
+
+```text
+# Phase 2：
+T005 province | T006 strip rules | T007 storage | T008 adapter | T012 api-client | T013 remote-config | T014 errors-report
+
+# US2 完成后：
+T026 scheduler 测试 | T034 backfill 测试 | T028 realtime 适配器
+```
+
+## Implementation Strategy
+
+1. **现在（M0）**：不执行任何任务。**这是整个项目风险最大的一环**，M0 期间优先用真实店铺摸清 T040 中列出的【M0】项，
+   尤其是「后台请求能否成功导出」（决定 US3 能不能静默同步），以及录制脱敏后的接口响应。
+2. **M0 通过后**：Phase 1–2（对着 mock-pdd）→ US1 → US2 → 用真实店铺跑通一次手动同步（**停下来验证**）→ US3 → US4 → US5 → US6 人工验收 → Phase 9。
+
+## Notes
+
+- 共 44 个任务
+- 适配器只允许调用读取类接口和「发起导出」；任何新接口都必须先登记到 allowlist，再通过 T039 的检查
+- 日志、错误上报、IndexedDB 中都不能出现未脱敏的报表内容

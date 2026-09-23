@@ -85,7 +85,7 @@ server/
 │   │   └── incoming.ts             # 本地 incoming 目录的读写与清理
 │   ├── adapters/pdd/
 │   │   ├── reports/                # order.ts, bill.ts, promo.ts, product.ts（ReportSpec）
-│   │   ├── pii-rules.ts
+│   │   ├── （个人信息规则和列名别名在 packages/pdd-rules，与插件共用）
 │   │   ├── order-status-map.ts
 │   │   ├── refund-type-map.ts      # 与 005 共用
 │   │   └── bill-type-map.ts        # 与 005 共用
@@ -106,7 +106,10 @@ web/
     ├── ingest/batches/[batchId]/route.ts
     ├── ingest/batches/[batchId]/errors/route.ts
     ├── ingest/status/route.ts
-    └── admin/ingest/reparse/route.ts
+    ├── admin/ingest/reparse/route.ts
+    ├── ingest/promo-realtime/route.ts   # 002 插件配套（Phase 10）
+    ├── extension/config/route.ts
+    └── extension/collect-errors/route.ts
 ```
 
 **Structure Decision**: 沿用 005 的 pnpm workspace（R1）。003 新增 `server/src/ingest` 和 `web/` 的 API 骨架（research R13）。

@@ -85,10 +85,10 @@ description: "Task list for 003-report-ingest"
 - [ ] T015 [P] 实现 `server/src/ingest/core/header.ts` 的 `detectHeader`：在前 20 行中选命中必需列最多、且命中数 ≥ 必需列数一半的那一行作为表头，都达不到时返回 `{found: false}`；比较列名前先去掉首尾空格、统一全角括号；返回 missing 和 unknown。同时编写 `server/tests/unit/ingest/header.test.ts`，覆盖不变量 1
 - [ ] T016 [P] 实现 `server/src/ingest/core/decide.ts` 的 `decide(total, errorCount)`，规则为「> 0.01 → FORMAT_MISMATCH，≤ 0.01 且 > 0 → PARTIAL，0 → SUCCEEDED」。同时编写 `server/tests/unit/ingest/decide.test.ts`，覆盖不变量 3
 - [ ] T017 实现 `server/src/ingest/core/parse-rows.ts` 的 `parseRows`，依赖 T012、T013：用 spec.rowSchema 逐行校验，错误记为 `{rowNumber, field, rawValue（截断到 200 字符）, reason}`，不填任何默认值。同时编写 `server/tests/unit/ingest/parse-rows.test.ts`，覆盖不变量 5，并验证空值和不合法值会进入 errors
-- [ ] T018 [P] 实现 `server/src/adapters/pdd/pii-rules.ts`（research R5）：
+- [ ] T018 [P] 创建共享规则包 `packages/pdd-rules`（接口见 002 contracts/pdd-rules.md），并在 `pnpm-workspace.yaml` 中加入 `packages/*`。四类报表的列名别名（COLUMNS）也放在这个包里，T033、T044、T045、T049 的 ReportSpec 都从这里导入列名，不在 server 中另写一份。个人信息规则写在 `packages/pdd-rules/src/pii.ts`（research R5；002 research R6）：
   - bannedHeaders：收货人、收件人、买家姓名、手机、电话、联系方式、收货地址、详细地址
   - contentPatterns：手机号 `(?<!\d)1[3-9]\d{9}(?!\d)`、脱敏手机号 `1[3-9]\d\*{4}\d{4}`，以及「省/市 + 区/县 + 路/街/号/弄/村」的地址规则
-- [ ] T019 实现 `server/src/ingest/core/pii.ts` 的 `scanPii`，依赖 T018：同时检查列名和内容，跳过 `isId` 列，返回结果中只包含命中的列名和规则名。同时编写 `server/tests/unit/ingest/pii.test.ts`，覆盖不变量 2，并包括脱敏手机号、地址，以及订单号、SKU ID 不误报的用例
+- [ ] T019 在 `packages/pdd-rules/src/pii.ts` 中实现 `scanPii`（插件的自检也调用它），依赖 T018：同时检查列名和内容，跳过 `isId` 列，返回结果中只包含命中的列名和规则名。`server/src/ingest/core/pii.ts` 只负责把流式读取的行交给它，不自己实现检测逻辑。测试放在 `packages/pdd-rules/tests/pii.test.ts`，覆盖不变量 2，并包括脱敏手机号、地址，以及订单号、SKU ID 不误报的用例
 
 ### 管道与接口
 
@@ -290,6 +290,23 @@ description: "Task list for 003-report-ingest"
 
 ---
 
+## Phase 10: 插件配套接口（来自 002 plan 的跨功能影响）
+
+**Goal**: 为 002 插件提供远程配置、实时推广快照、采集错误上报三个接口（002 contracts/server-api.md、002 data-model §B）
+
+**Independent Test**: 用 HTTP 客户端模拟插件调用这三个接口，检查写入结果、校验规则和跨租户隔离
+
+- [ ] T065 在 `server/prisma/schema.prisma` 中新增 PromoRealtimeSnapshot（唯一键 (tenantId, storeId, planId, bizDate)，金额为 Decimal）和 ExtensionErrorReport，字段与 002 data-model §B 一致；执行 `prisma migrate dev --name ingest_extension`
+- [ ] T066 [P] 实现 `server/src/ingest/services/extension-config.service.ts` 和 `web/app/api/extension/config/route.ts`：返回 `{minVersion, disabledKinds, intervals}`，取值来自环境变量 `EXTENSION_MIN_VERSION`、`EXTENSION_DISABLED_KINDS`、`EXTENSION_INTERVALS_JSON`，未设置时使用 002 research R7 的默认值
+- [ ] T067 实现 `server/src/ingest/services/promo-realtime.service.ts` 和 `web/app/api/ingest/promo-realtime/route.ts`：
+  - 用 zod 校验请求体，金额按字符串解析为 Decimal；请求体超过 1 MB 返回 413
+  - storeId 不属于当前租户返回 404；platformStoreId 与绑定不一致返回 409 STORE_BINDING_MISMATCH
+  - 按 (tenantId, storeId, planId, bizDate) 写入，只有 capturedAt 比已有值更新时才覆盖；不发出 `ingest.completed`
+- [ ] T068 [P] 实现 `server/src/ingest/services/collect-errors.service.ts` 和 `web/app/api/extension/collect-errors/route.ts`：pageMarker 长度超过 200，或者包含路径以外的字符时，直接丢弃这条上报；按 (tenantId, kind, step, code, pluginVersion) 在 1 小时内合并计数，并调用 `shared/alert.ts`（告警码 `COLLECT_FAILED`）
+- [ ] T069 编写 `server/tests/integration/ingest/extension-endpoints.test.ts`：三个接口的正常流程；capturedAt 更早的快照不会覆盖已有值；不合法的 pageMarker 被丢弃；1 小时内同一错误合并为一条告警；跨租户用例（租户 B 写入租户 A 的店铺返回 404）
+
+---
+
 ## Dependencies & Execution Order
 
 ```text
@@ -311,7 +328,7 @@ description: "Task list for 003-report-ingest"
 
 ```text
 # Phase 2 中可以同时进行：
-T005 storage | T007 incoming | T008 quota | T009 alert | T012 types | T013 money | T014 readers | T015 header | T016 decide | T018 pii-rules
+T005 storage | T007 incoming | T008 quota | T009 alert | T012 types | T013 money | T014 readers | T015 header | T016 decide | T018 pdd-rules
 
 # Phase 2 完成后，各故事的测试和适配器可以同时进行：
 T030 T031 T032 (US1) | T038 T039 (US2) | T042 T043 T045 (US3) | T049 (US4) | T052 (US5)
@@ -325,6 +342,6 @@ T030 T031 T032 (US1) | T038 T039 (US2) | T042 T043 T045 (US3) | T049 (US4) | T05
 
 ## Notes
 
-- 共 64 个任务
+- 共 69 个任务（其中 T065–T069 是为 002 插件新增的配套接口）
 - 所有 schema 变更都用 `prisma migrate dev`；所有 raw SQL 都必须带 `tenant_id = $1`，并由 T029 覆盖
 - 禁止在日志、错误详情、告警中写入单元格原文

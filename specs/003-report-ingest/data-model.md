@@ -107,3 +107,10 @@ RECEIVED ─▶ SCANNING ─┬─▶ REJECTED_PII
 - 金额解析：去掉千分位和「元」，`(12.30)` 视为 `-12.30`，全角数字转成半角；结果必须能精确表示为 Decimal，否则算行级错误（FR-010）。
 - 错误率 = errorCount ÷ rowCount；> 0.01 时整份 FORMAT_MISMATCH，≤ 0.01 且 > 0 时为 PARTIAL。
 - 空报表：rowCount = 0 → SUCCEEDED，coverage 取插件上报的日期范围，照常发出事件。
+
+---
+
+## 4. 插件配套实体（来自 002）
+
+PromoRealtimeSnapshot 和 ExtensionErrorReport 的字段见 002 data-model §B，由本功能建表（tasks T065）。
+实时推广快照只供看板展示，不发 `ingest.completed`，不进入 005 的计算。
