@@ -55,7 +55,7 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | tenantId, storeId? | | storeId 为空表示跨店通用；店铺级记录优先 |
-| merchantCode? / skuId? | | 至少有一个 |
+| keyType, keyValue | `MERCHANT_CODE` \| `SKU_ID` \| `PRODUCT_ID`, string | 匹配顺序 MERCHANT_CODE > SKU_ID > PRODUCT_ID；SKU_ID 和 PRODUCT_ID 必须有 storeId |
 | unitCost | Money | |
 | effectiveFrom | timestamp | 生效时间；取订单下单时刻之前最近的一条（FR-002） |
 

@@ -46,7 +46,7 @@ description: "Task list for 005-profit-engine"
 - [ ] T008 [P] 定义 `server/src/profit/core/types.ts` 中的枚举和结果类型，与 contracts/core.md 一致：FeeKind `INCOME, GOODS_COST, TECH_SERVICE, COMMISSION, SHIPPING_INSURANCE, WAYBILL, PACKAGING, PROMO, REFUND_LOSS_EST, REFUND_REVERSAL, OTHER`；RefundType `BEFORE_SHIP, REFUND_ONLY, RETURN_REFUND, PARTIAL`；ProfitStatus `ESTIMATED, PENDING_SETTLEMENT, ACTUAL, REVERSED`；Source `COST_TABLE, FEE_RULE, SELLER_CONFIG, PROMO_REPORT, HISTORICAL_RATE, BILL, REFUND`；PlanVerdict `PROFIT, NEAR_BREAKEVEN, LOSS, NO_SPEND, SPEND_NO_SALES, UNKNOWN`；BreakevenFlag `OK, LOSS_WITHOUT_PROMO, INSUFFICIENT_DATA`；以及 `ComponentResult`、`OrderProfitResult`
 - [ ] T009 实现 `server/src/profit/core/schemas.ts` 和 `server/src/profit/core/errors.ts`，依赖 T008：
   - 用 zod 定义 OrderInput、CostRecordInput、FeeRuleInput、SellerFeeInput、PromoDailyInput、BillFlowInput，字段与 data-model A1–A4、B1–B2 一致，金额字段为 string 并转成 Decimal
-  - 约束原文照写：「quantity ≥ 1；unitCost ≥ 0；returnRecoveryRatio ∈ [0,1]；FeeRule.value ≥ 0」，CostRecord 的「merchantCode? / skuId? 至少有一个」
+  - 约束原文照写：「quantity ≥ 1；unitCost ≥ 0；returnRecoveryRatio ∈ [0,1]；FeeRule.value ≥ 0」，CostRecord 的「keyType ∈ {MERCHANT_CODE, SKU_ID, PRODUCT_ID}；SKU_ID 和 PRODUCT_ID 必须有 storeId」
   - `ProfitInputError { entity, field, recordId }`，message 必须能读懂，例如「订单 {orderNo} 缺少字段 sellerIncome」
 - [ ] T010 编写 `server/tests/unit/profit/schemas.test.ts`：每个实体缺少必填字段时，抛出的 ProfitInputError 带正确的 entity 和 field
 - [ ] T011 实现 `server/src/profit/core/state-machine.ts` 的 `transition(from, to)`，依赖 T008，只允许以下迁移：ESTIMATED→PENDING_SETTLEMENT、PENDING_SETTLEMENT→ACTUAL、ESTIMATED/PENDING_SETTLEMENT/ACTUAL→REVERSED，其他迁移一律抛错（「不允许 ESTIMATED 直接变为 ACTUAL」）；同时编写 `server/tests/unit/profit/state-machine.test.ts`，覆盖所有合法和非法组合
@@ -96,8 +96,9 @@ description: "Task list for 005-profit-engine"
 - [ ] T022 [P] [US1] 编写 `server/tests/unit/profit/match-cost.test.ts`：
   - US1-2：成本 9/10 从 20 改为 22 时，9/5 的订单取 20，9/15 的订单取 22
   - US1-4：商家编码优先于 SKU ID
+  - SKU ID 优先于商品 ID；只有商品级成本时，该商品下所有 SKU 都匹配到它
   - 店铺级成本优先于跨店成本
-  - 两种编码都匹配不到时返回 null
+  - 三种键都匹配不到时返回 null
 - [ ] T023 [P] [US1] 编写 `server/tests/unit/profit/fee-rules.test.ts`：覆盖优先级「店铺 + 类目覆盖 > 店铺覆盖 > 类目覆盖 > 适配器默认值」，以及按 effectiveFrom 取值
 - [ ] T024 [P] [US1] 编写 `server/tests/unit/profit/estimate.test.ts`：
   - US1-1：每个费用项都有 source 和 params

@@ -32,8 +32,8 @@ function estimateOrder(o: OrderInput, ctx: {
   costs: CostRecordInput[]; feeRules: FeeRuleInput[]; sellerFee: SellerFeeInput; refundStats: RefundRateStats;
 }): OrderProfitResult;
 
-/** FR-002：按商家编码优先、SKU ID 其次匹配；店铺级优先于跨店级；取 at 时刻生效的成本 */
-function matchCost(o: Pick<OrderInput, 'storeId'|'merchantCode'|'skuId'|'orderedAt'>,
+/** FR-002：按 商家编码 > SKU ID > 商品 ID 匹配；同一个键下店铺级优先于共用；取 orderedAt 时刻生效的成本 */
+function matchCost(o: Pick<OrderInput, 'storeId'|'merchantCode'|'skuId'|'productId'|'orderedAt'>,
   costs: CostRecordInput[]): CostRecordInput | null;
 
 /** FR-007：把一个商品当日的推广花费按订单收入比例分摊，使用最大余数法，最小单位 0.0001 */
