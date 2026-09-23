@@ -29,6 +29,8 @@
 - 同一店铺的写任务通过 Redis 锁 `lock:profit:{storeId}` 串行；拿不到锁时延迟 5–30 秒重试（R7）。
 - 链式触发的顺序：`recalc-orders` → `allocate-promo` → `apply-refunds` → `reconcile` → `aggregate-daily` → `breakeven`。
   由前一个任务完成时入队下一个；jobId 去重保证不会重复执行。
+- 每个任务只负责找出受影响的订单（以及计算推广分摊份额），订单利润一律通过 `computeOrder` 从输入整体重新推导（research R15），
+  所以任务执行顺序不影响最终结果。
 - `full-rebuild` 在执行期间独占该店铺，排在它后面的增量任务等它完成后，在新 run 上执行。
 - 失败处理：`ProfitInputError` 属于数据问题，不重试，直接告警；其他错误按指数退避重试 3 次。
 - 可观测：每个任务记录 `{jobName, tenantId, storeId, durationMs, ordersTouched, outcome}` 的结构化日志。

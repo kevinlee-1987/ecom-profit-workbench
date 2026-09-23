@@ -26,7 +26,7 @@
 | quantity | int ≥ 1 | |
 | sellerIncome | Money | 卖家实际收入口径：已扣商家承担优惠，含平台补贴（M0 校准字段来源） |
 | province | string | 仅保留省份（宪章原则 I） |
-| refundType | RefundType? | 见枚举 |
+| refundType | RefundType? | 只表示**已完成**的退款；申请中不填，被撤销或驳回后清空（清空后重算会恢复利润） |
 | refundAmount | Money? | |
 | refundedAt | timestamp? | |
 | goodsReturned | boolean? | 退货退款时货物是否已退回 |
@@ -113,7 +113,7 @@
 | id, tenantId, storeId, runId, orderId | | 唯一键 (runId, orderId) |
 | status | ProfitStatus | 见状态机 |
 | costMissing | boolean | 为 true 时不计入合计（FR-003） |
-| promoPending | boolean | 推广数据尚未到达（边界情况） |
+| promoPending | boolean | 该订单下单日的推广报表尚未同步；该日推广报表同步完成后清除，即使商品当日没有推广记录 |
 | orderBizDate | date | 下单日视图的归属日期 |
 | income | Money | 当前口径的成交收入（冲回后会减少） |
 | estimatedProfit | Money | 预估口径 |
@@ -170,6 +170,7 @@
 | verdict | `PROFIT` / `NEAR_BREAKEVEN` / `LOSS` / `NO_SPEND` / `SPEND_NO_SALES` / `UNKNOWN` |
 | estimatedLoss? | 仅 LOSS 或 SPEND_NO_SALES 时有值 |
 | suggestedMinRoi? | 仅 LOSS 时有值 |
+| lossPer100? | 每花 100 元推广费的估算亏损 = estimatedLoss ÷ spend × 100；仅 LOSS 或 SPEND_NO_SALES 时有值 |
 
 ---
 
@@ -188,7 +189,10 @@ ESTIMATED ──确认收货──▶ PENDING_SETTLEMENT ──账单对账─�
 ```
 
 - 每次状态变化都写一条 OrderProfitEvent。
+- 不允许 ESTIMATED 直接变为 ACTUAL：账单先于确认收货到达时，对账依次经过 PENDING_SETTLEMENT → ACTUAL，写两条事件。
 - 部分退款（PARTIAL）不改变状态，只冲回金额，并记录事件。
+- 状态和金额都由 `computeOrder` 根据输入重新推导（research R15）。重算得到的状态与原状态不同时写事件，reason 记为 `recalc`；
+  这类由输入变化引起的状态回退（如退款撤销后 REVERSED → ACTUAL）不经过 `transition()` 校验。
 - 进入 REVERSED 后若再出现账单流水（如退款后的平台费用返还），只更新金额，状态不变。
 
 ## F. 计算规则摘要

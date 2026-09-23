@@ -55,9 +55,16 @@ function productBreakeven(rows: { skuId: string; income: Decimal; prePromoProfit
 function planVerdict(plan: { spend: Decimal; items: { productId: string; gmv: Decimal }[] },
   margins: Map<string, Decimal | null>): {
     actualRoi: Decimal | null; breakevenRoi: Decimal | null; verdict: PlanVerdict;
-    estimatedLoss: Decimal | null; suggestedMinRoi: Decimal | null };
+    estimatedLoss: Decimal | null; suggestedMinRoi: Decimal | null; lossPer100: Decimal | null };
 
-/** FR-018：校验状态迁移是否合法，非法迁移直接抛错 */
+/** R15：订单利润的唯一入口。从输入整体推导，依次执行 estimate → 加推广份额 → applyRefund → reconcileOrder */
+function computeOrder(input: {
+  order: OrderInput; costs: CostRecordInput[]; feeRules: FeeRuleInput[]; sellerFee: SellerFeeInput;
+  refundStats: RefundRateStats; promoShare: Decimal | null; /* null 表示当日推广报表尚未同步 */
+  billFlows: BillFlowInput[];
+}): OrderProfitResult;
+
+/** FR-018：校验状态迁移是否合法，非法迁移直接抛错（ESTIMATED → ACTUAL 不合法） */
 function transition(from: ProfitStatus, to: ProfitStatus): void;
 ```
 
@@ -68,4 +75,5 @@ function transition(from: ProfitStatus, to: ProfitStatus): void;
 3. `reconcileOrder` 之后，`platformSettlementNet = Σ flows.amount`（SC-002）。
 4. `costMissing = true` 时，结果中不会出现 GOODS_COST 项，但其他费用项照常计算。
 5. `planVerdict` 在 spend = 0 或 gmv = 0 时不做除法（US2 场景 4）。
-6. 同样的输入必须得到同样的输出（确定性），这是金样本测试可重复的前提。
+6. 同样的输入必须得到同样的输出（确定性），这是金样本测试可重复的前提。`computeOrder` 的结果与订单当前状态无关。
+7. 账单流水存在、但订单尚未确认收货时，`computeOrder` 的事件路径是 ESTIMATED → PENDING_SETTLEMENT → ACTUAL。

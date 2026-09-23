@@ -40,10 +40,11 @@ pnpm --filter server test:integration profit
 ```
 
 覆盖以下场景：
-1. 灌入合成的订单、推广、账单 → 触发 `ingest.completed` → 5 分钟内（测试中不设延迟，实际数秒）ProfitDaily 和 PlanProfitability 都有结果（SC-003）
+1. 灌入合成的订单、推广、账单 → 触发 `ingest.completed` → 60 秒内 ProfitDaily 和 PlanProfitability 都有结果（测试环境；生产目标是 5 分钟，SC-003），日志中有 `profit.freshness_ms`
 2. 修改一条成本 → 只有生效期内的订单 `calcVersion` 加 1（US5-1、FR-020）
 3. 对 3 万笔合成订单执行 `full-rebuild` → 10 分钟内完成；重建期间读接口返回旧结果且 `rebuilding: true`（SC-004、US5-2）
-4. **跨租户负向用例**：租户 B 的会话请求租户 A 的 storeId，所有读接口返回 404；伪造 payload 中 tenantId 的任务执行失败，不会写入任何数据
+4. **跨租户负向用例**（服务层与任务层）：租户 B 的 scope 查询租户 A 的 storeId 得到空结果或 NOT_FOUND；伪造 payload 中 tenantId 的任务执行失败，不会写入任何数据。
+   HTTP 层「读接口返回 404」的负向测试由 006 在实现 Route Handler 时负责
 5. 同一份报表灌入两次 → 利润合计不变（FR-022）
 
 ## 4. 手工验收（M2 看板上线后）

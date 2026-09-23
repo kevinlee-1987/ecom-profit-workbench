@@ -9,7 +9,7 @@
 为每笔订单计算预估利润，结算后按账单改为实际利润，退款时按退款类型冲回；按商品计算保本 ROI，并判定每个推广计划是否亏钱。
 
 技术上的核心是一个**纯函数计算核心**（decimal.js 精确计算，用 fixture 和 M0 金样本测试），
-外层由 BullMQ 任务按店铺串行编排：增量重算直接在当前结果上更新，全量重建写入新 run 后原子切换。
+每笔订单的利润都由 `computeOrder` 从输入整体推导（R15），与执行顺序无关；外层由 BullMQ 任务按店铺串行编排：增量重算在当前生效的 run 上按批次写入，全量重建写入新 run 后原子切换。
 结果写入 PostgreSQL 的订单利润明细、日汇总、保本 ROI 和计划盈亏表，通过只读 HTTP 接口提供给 006 看板和 007 AI 体检。
 
 ## Technical Context
@@ -39,7 +39,7 @@
 | 原则 | 检查 | 结论 |
 |---|---|---|
 | I 只读自有数据 / 隐私 | 只使用 003 已脱敏的自有店铺数据，Order 只保留省份；API 不提供写平台后台的接口；推广建议只作文字展示（FR-012） | ✅ |
-| II 多租户隔离 | 所有入库表都有 tenantId（平台默认费率放在适配器代码里，不入库，R9）；repo 层要求传 TenantScope，Prisma Extension 兜底（R12）；任务 payload 的 tenantId 由服务端写入，worker 再校验店铺归属；重建前校验配额；集成测试包含跨租户负向用例 | ✅ |
+| II 多租户隔离 | 所有入库表都有 tenantId（平台默认费率放在适配器代码里，不入库，R9）；repo 层要求传 TenantScope，Prisma Extension 兜底（R12）；任务 payload 的 tenantId 由服务端写入，worker 再校验店铺归属；重建前校验配额（001 落地前用替身，生产环境启动时拒绝替身，T077 负责替换）；集成测试包含跨租户负向用例 | ✅ |
 | III 钱的精度与口径可追溯 | decimal.js + Decimal 列；最大余数法分摊；预估和实际分开存储；每个费用项记录来源和参数；从原始报表全量重建；M0 金样本测试 | ✅ |
 | IV 报表解析防改版 | 引擎入口用 zod 校验输入，抛 `ProfitInputError`；未映射的账单类型和未识别的退款状态会告警（R9、R10） | ✅ |
 | V 平台适配器可扩展 | 核心只认 FeeKind / RefundType 枚举；平台默认费率、账单映射、退款映射都放在 `adapters/pdd/` | ✅ |
@@ -55,7 +55,7 @@
 ```text
 specs/005-profit-engine/
 ├── plan.md              # 本文件
-├── research.md          # Phase 0：R1–R14 决定
+├── research.md          # Phase 0：R1–R15 决定
 ├── data-model.md        # Phase 1：输入 / 配置 / 结果实体、状态机、计算规则
 ├── quickstart.md        # Phase 1：验证步骤
 ├── contracts/
@@ -86,8 +86,9 @@ server/
 │   │       ├── bill-type-map.ts   # rawType → FeeKind
 │   │       └── refund-type-map.ts # 原始退款状态 → RefundType
 │   ├── profit/
-│   │   ├── core/                  # 纯函数：estimate, matchCost, allocatePromo, reconcile,
-│   │   │                          #   refund, breakeven, planVerdict, transition, schemas(zod)
+│   │   ├── core/                  # 纯函数：computeOrder（唯一入口，R15）, estimate, matchCost,
+│   │   │                          #   allocatePromo, reconcile, refund, breakeven, planVerdict,
+│   │   │                          #   transition, schemas(zod)
 │   │   ├── repo/                  # Prisma 读写，第一个参数都是 TenantScope
 │   │   ├── services/              # 配置读写、配额校验、读接口查询（供 web 调用）
 │   │   └── jobs/                  # BullMQ processors、事件订阅、店铺锁

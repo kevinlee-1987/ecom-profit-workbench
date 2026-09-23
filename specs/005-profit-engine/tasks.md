@@ -31,7 +31,7 @@ description: "Task list for 005-profit-engine"
 
 - [ ] T001 创建 `pnpm-workspace.yaml`（包含 `server`、`web`）、根目录 `package.json`（脚本 `test`、`lint`、`typecheck` 转发到各包）和 `.nvmrc`（Node 22）
 - [ ] T002 创建 `server/package.json`，依赖 prisma、@prisma/client、bullmq、ioredis、decimal.js、zod、vitest。版本先用 Context7 核对当时最新的稳定版再锁定（research R14）；脚本包含 `test`、`test:golden`、`test:integration`、`prisma`
-- [ ] T003 [P] 创建 `server/tsconfig.json`，开启 `strict: true` 和 `noUncheckedIndexedAccess: true`；创建 `server/eslint.config.js`，把 `@typescript-eslint/no-explicit-any` 设为 error，并用 `no-restricted-syntax` 禁止在 `server/src/profit/**` 中对金额做 `parseFloat` / `Number(`
+- [ ] T003 [P] 创建 `server/tsconfig.json`，开启 `strict: true` 和 `noUncheckedIndexedAccess: true`；创建 `server/eslint.config.js`，把 `@typescript-eslint/no-explicit-any` 设为 error，并用 `no-restricted-syntax` 禁止在 `server/src/profit/**` 中把金额字段转成 number：只拦截参数标识符以 `Amount`、`Income`、`Cost`、`Spend`、`Gmv`、`Profit`、`Rate` 结尾的 `parseFloat(...)` / `Number(...)` 调用，`quantity`、`count` 等整数字段不受限制
 - [ ] T004 [P] 创建 `server/vitest.config.ts`，分 `unit`（`tests/unit/**`）、`golden`（`tests/golden/**`）、`integration`（`tests/integration/**`）三个 project；integration 使用 `DATABASE_URL_TEST` 和 `REDIS_URL_TEST`
 - [ ] T005 [P] 创建 `server/docker-compose.test.yml`（postgres:16、redis:7，端口与 `.env.example` 一致）和 `server/.env.example`
 
@@ -48,9 +48,9 @@ description: "Task list for 005-profit-engine"
   - 用 zod 定义 OrderInput、CostRecordInput、FeeRuleInput、SellerFeeInput、PromoDailyInput、BillFlowInput，字段与 data-model A1–A4、B1–B2 一致，金额字段为 string 并转成 Decimal
   - 约束原文照写：「quantity ≥ 1；unitCost ≥ 0；returnRecoveryRatio ∈ [0,1]；FeeRule.value ≥ 0」，CostRecord 的「merchantCode? / skuId? 至少有一个」
   - `ProfitInputError { entity, field, recordId }`，message 必须能读懂，例如「订单 {orderNo} 缺少字段 sellerIncome」
-- [ ] T010 [P] 编写 `server/tests/unit/profit/schemas.test.ts`：每个实体缺少必填字段时，抛出的 ProfitInputError 带正确的 entity 和 field
-- [ ] T011 [P] 实现 `server/src/profit/core/state-machine.ts` 的 `transition(from, to)`，只允许以下迁移：ESTIMATED→PENDING_SETTLEMENT、PENDING_SETTLEMENT→ACTUAL、ESTIMATED/PENDING_SETTLEMENT/ACTUAL→REVERSED，其他迁移一律抛错；同时编写 `server/tests/unit/profit/state-machine.test.ts`，覆盖所有合法和非法组合
-- [ ] T012 [P] 实现 `server/tests/fixtures/profit/builders.ts`：`order()`、`cost()`、`feeRule()`、`sellerFee()`、`promo()`、`billFlow()` 构造器，带合理默认值，金额一律用字符串
+- [ ] T010 编写 `server/tests/unit/profit/schemas.test.ts`：每个实体缺少必填字段时，抛出的 ProfitInputError 带正确的 entity 和 field
+- [ ] T011 实现 `server/src/profit/core/state-machine.ts` 的 `transition(from, to)`，依赖 T008，只允许以下迁移：ESTIMATED→PENDING_SETTLEMENT、PENDING_SETTLEMENT→ACTUAL、ESTIMATED/PENDING_SETTLEMENT/ACTUAL→REVERSED，其他迁移一律抛错（「不允许 ESTIMATED 直接变为 ACTUAL」）；同时编写 `server/tests/unit/profit/state-machine.test.ts`，覆盖所有合法和非法组合
+- [ ] T012 实现 `server/tests/fixtures/profit/builders.ts`（依赖 T008、T009）：`order()`、`cost()`、`feeRule()`、`sellerFee()`、`promo()`、`billFlow()` 构造器，带合理默认值，金额一律用字符串
 
 **Checkpoint**: 各故事的「核心」段可以开始，且可以并行
 
@@ -108,29 +108,31 @@ description: "Task list for 005-profit-engine"
   - 预估售后损耗 = 退款率 × (成交收入 − 可退还平台费)，不重复扣成本
   - 不变量 2：estimatedProfit 等于各 ESTIMATED 项之和，prePromoProfit 等于前者减去 PROMO 项
 - [ ] T025 [P] [US1] 编写 `server/tests/unit/profit/allocate-promo.test.ts`：按订单收入比例分摊；不变量 1（分摊之和加未分摊部分严格等于 spend）；商品当日没有订单时全部进入 unallocated
+- [ ] T026 [P] [US1] 编写 `server/tests/unit/profit/compute-order.test.ts`：同样的输入得到同样的输出（不变量 6）；对当前状态为 ACTUAL 或 REVERSED 的订单重新调用，结果只由输入决定、与当前状态无关；`promoShare = null` 时 `promoPending = true` 且不出现 PROMO 项
 
 ### 核心 — 实现
 
-- [ ] T026 [P] [US1] 实现 `server/src/adapters/pdd/fee-defaults.ts`：TECH_SERVICE `RATE_OF_INCOME 0.006`、COMMISSION `RATE_OF_INCOME 0`、SHIPPING_INSURANCE `FIXED_PER_ORDER`（先放占位值），每条带 effectiveFrom，文件头注明「M0 校准」
-- [ ] T027 [P] [US1] 实现 `server/src/profit/core/match-cost.ts` 的 `matchCost()`，让 T022 通过
-- [ ] T028 [P] [US1] 实现 `server/src/profit/core/fee-rules.ts` 的 `resolveFeeRules(order, overrides, defaults)`，让 T023 通过
-- [ ] T029 [P] [US1] 实现 `server/src/profit/core/refund-rate.ts`：根据近 30 天订单计算 RefundRateStats（productRate、productSample、storeRate）
-- [ ] T030 [US1] 实现 `server/src/profit/core/estimate.ts` 的 `estimateOrder()`，按 data-model F 节的预估列计算，依赖 T027–T029，让 T024 通过
-- [ ] T031 [P] [US1] 实现 `server/src/profit/core/allocate-promo.ts` 的 `allocatePromo()`，基于 `largestRemainder`，让 T025 通过
-- [ ] T032 [US1] 实现 `server/tests/golden/m0.test.ts`：读取 `m0-validation/samples/*/`（inputs 和 expected.json），断言 SC-001「店铺月合计差异 ≤ 1%，逐单差异 ≤ 0.01 元的订单占比 ≥ 99%」；目录不存在时打印 `SKIPPED: no M0 samples` 并通过
+- [ ] T027 [P] [US1] 实现 `server/src/adapters/pdd/fee-defaults.ts`：TECH_SERVICE `RATE_OF_INCOME 0.006`、COMMISSION `RATE_OF_INCOME 0`、SHIPPING_INSURANCE `FIXED_PER_ORDER`（先放占位值），每条带 effectiveFrom，文件头注明「M0 校准」
+- [ ] T028 [P] [US1] 实现 `server/src/profit/core/match-cost.ts` 的 `matchCost()`，让 T022 通过
+- [ ] T029 [P] [US1] 实现 `server/src/profit/core/fee-rules.ts` 的 `resolveFeeRules(order, overrides, defaults)`，让 T023 通过
+- [ ] T030 [P] [US1] 实现 `server/src/profit/core/refund-rate.ts`：根据近 30 天订单计算 RefundRateStats（productRate、productSample、storeRate）
+- [ ] T031 [US1] 实现 `server/src/profit/core/estimate.ts` 的 `estimateOrder()`，按 data-model F 节的预估列计算，依赖 T028–T030，让 T024 通过
+- [ ] T032 [P] [US1] 实现 `server/src/profit/core/allocate-promo.ts` 的 `allocatePromo()`，基于 `largestRemainder`，让 T025 通过
+- [ ] T033 [US1] 实现 `server/src/profit/core/compute-order.ts` 的 `computeOrder()`（contracts/core.md、research R15）：本阶段依次执行 estimateOrder → 加入 promoShare 作为 PROMO 项；预留退款与对账两步的调用位置（由 T066、T056 接入），让 T026 通过
+- [ ] T034 [US1] 实现 `server/tests/golden/m0.test.ts`：读取 `m0-validation/samples/*/`（inputs 和 expected.json），断言 SC-001「店铺月合计差异 ≤ 1%，逐单差异 ≤ 0.01 元的订单占比 ≥ 99%」；目录不存在时打印 `SKIPPED: no M0 samples` 并通过
 
 ### 接入（依赖 Phase 2B）
 
-- [ ] T033 [US1] 在 `server/prisma/schema.prisma` 中新增 FeeRule（B1，只存租户覆盖）、SellerFeeConfig（B2，「returnRecoveryRatio Ratio [0,1]，默认 1」）、UnallocatedPromo（C7）、ProfitDaily（C8，`dateBasis ORDER_DATE / SETTLEMENT_DATE`），然后执行 `prisma migrate dev --name profit_us1`
-- [ ] T034 [P] [US1] 实现 `server/src/profit/repo/fee-config.repo.ts`（FeeRule、SellerFeeConfig 读写）和 `server/src/profit/repo/profit-daily.repo.ts`（按 (runId, storeId, bizDate, dateBasis) 替换写入）
-- [ ] T035 [US1] 实现 `server/src/profit/jobs/recalc-orders.ts`：读取输入 → 调用 estimateOrder → 保存；订单已确认收货时状态设为 PENDING_SETTLEMENT；已是 ACTUAL 的订单只重算卖家侧成本项
-- [ ] T036 [US1] 实现 `server/src/profit/jobs/allocate-promo.ts`：按 (商品, 日期) 汇总 PromoDaily 的 spend，调用 allocatePromo，写入 PROMO 项和 UnallocatedPromo，并清除 `promoPending`
-- [ ] T037 [US1] 实现 `server/src/profit/jobs/aggregate-daily.ts` 的 ORDER_DATE 口径：`costMissing = true` 的订单不计入利润合计，但计入 orderCount 和 costMissingCount；计算 costCoverage = 有成本订单成交额 ÷ 总成交额；店铺级行（productId 为空）包含 UnallocatedPromo
-- [ ] T038 [US1] 实现 `server/src/profit/jobs/events.ts`：订阅 `ingest.completed`（ORDER、PROMO）和 `config.changed`，按 contracts/jobs.md 的链式顺序入队 recalc-orders → allocate-promo → aggregate-daily
-- [ ] T039 [P] [US1] 实现 `server/src/profit/services/profit-query.service.ts` 的 summary、products、orders 查询，按 contracts/profit-api.md 的格式返回，金额以字符串输出，按 activeRunId 过滤，并返回 missingCostProducts 列表（SC-006）
-- [ ] T040 [P] [US1] 实现 `server/src/profit/services/config.service.ts`：seller-fee 和 fee-rules 的 GET/PUT；GET 标明每条规则来自适配器默认值还是租户覆盖；PUT 后发出 `config.changed`
-- [ ] T041 [US1] 编写 `server/tests/integration/profit/us1-estimate.test.ts`：灌入合成数据 → 发出 ingest.completed → ProfitDaily 和订单利润都正确；同一份报表灌两次合计不变（FR-022）
-- [ ] T042 [US1] 编写 `server/tests/integration/profit/tenant-isolation.test.ts`：租户 B 的 scope 读不到租户 A 的数据；伪造 tenantId 的任务执行失败且没有写入任何行；repo 调用漏写 tenantId 时被 guard 拦下
+- [ ] T035 [US1] 在 `server/prisma/schema.prisma` 中新增 FeeRule（B1，只存租户覆盖）、SellerFeeConfig（B2，「returnRecoveryRatio Ratio [0,1]，默认 1」）、UnallocatedPromo（C7）、ProfitDaily（C8，`dateBasis ORDER_DATE / SETTLEMENT_DATE`），然后执行 `prisma migrate dev --name profit_us1`
+- [ ] T036 [P] [US1] 实现 `server/src/profit/repo/fee-config.repo.ts`（FeeRule、SellerFeeConfig 读写）和 `server/src/profit/repo/profit-daily.repo.ts`（按 (runId, storeId, bizDate, dateBasis) 替换写入）
+- [ ] T037 [US1] 实现 `server/src/profit/jobs/recalc-orders.ts`：读取受影响订单的全部输入（订单、成本、费率、卖家配置、退款率、推广份额、账单流水）→ 调用 computeOrder → 保存。不按当前状态分支；新旧结果不同时由 repo 写事件（新旧状态不同时 reason 为 `recalc`）
+- [ ] T038 [US1] 实现 `server/src/profit/jobs/allocate-promo.ts`：按 (商品, 日期) 汇总 PromoDaily 的 spend，调用 allocatePromo，写入 UnallocatedPromo，并对该店铺该日的全部订单（包括当日没有推广记录的商品）用新的推广份额调用 computeOrder，从而清除 `promoPending`（没有推广的商品份额为 0）
+- [ ] T039 [US1] 实现 `server/src/profit/jobs/aggregate-daily.ts` 的 ORDER_DATE 口径：`costMissing = true` 的订单不计入利润合计，但计入 orderCount 和 costMissingCount；计算 costCoverage = 有成本订单成交额 ÷ 总成交额；店铺级行（productId 为空）包含 UnallocatedPromo
+- [ ] T040 [US1] 实现 `server/src/profit/jobs/events.ts`：订阅 `ingest.completed`（ORDER、PROMO）和 `config.changed`，按 contracts/jobs.md 的链式顺序入队 recalc-orders → allocate-promo → aggregate-daily
+- [ ] T041 [P] [US1] 实现 `server/src/profit/services/profit-query.service.ts` 的 summary、products、orders 查询，按 contracts/profit-api.md 的格式返回，金额以字符串输出，按 activeRunId 过滤，并返回 missingCostProducts 列表（SC-006）
+- [ ] T042 [P] [US1] 实现 `server/src/profit/services/config.service.ts`：seller-fee 和 fee-rules 的 GET/PUT；GET 标明每条规则来自适配器默认值还是租户覆盖；PUT 后发出 `config.changed`
+- [ ] T043 [US1] 编写 `server/tests/integration/profit/us1-estimate.test.ts`：灌入合成数据 → 发出 ingest.completed → ProfitDaily 和订单利润都正确；从发出事件到 ProfitDaily 写入完成 ≤ 60 秒（SC-003 在测试环境下的代理指标），并在 worker 日志中输出 `profit.freshness_ms`；同一份报表灌两次合计不变（FR-022）
+- [ ] T044 [US1] 编写 `server/tests/integration/profit/tenant-isolation.test.ts`：租户 B 的 scope 读不到租户 A 的数据；伪造 tenantId 的任务执行失败且没有写入任何行；repo 调用漏写 tenantId 时被 guard 拦下
 
 **Checkpoint**: US1 可以独立验证，这就是 MVP
 
@@ -144,28 +146,28 @@ description: "Task list for 005-profit-engine"
 
 ### 核心 — 测试先行
 
-- [ ] T043 [P] [US2] 编写 `server/tests/unit/profit/breakeven.test.ts`：
+- [ ] T045 [P] [US2] 编写 `server/tests/unit/profit/breakeven.test.ts`：
   - US2-1：成交价 50、推广前利润 12.5 → 保本 ROI 4.00
   - US2-3：利润率 ≤ 0 → LOSS_WITHOUT_PROMO，breakevenRoi 为空
   - 两个 SKU 的利润率按成交额加权
   - 统计窗口内没有有成本的订单 → INSUFFICIENT_DATA
-- [ ] T044 [P] [US2] 编写 `server/tests/unit/profit/plan-verdict.test.ts`：
-  - US2-2：花费 1000、成交额 3000、利润率 25% → LOSS，estimatedLoss 250.00，suggestedMinRoi 4.00
+- [ ] T046 [P] [US2] 编写 `server/tests/unit/profit/plan-verdict.test.ts`：
+  - US2-2：花费 1000、成交额 3000、利润率 25% → LOSS，estimatedLoss 250.00，lossPer100 25.00，suggestedMinRoi 4.00
   - US2-4：spend = 0 → NO_SPEND；gmv = 0 → SPEND_NO_SALES，不做除法（不变量 5）
   - 与保本 ROI 相差 ±10% 以内 → NEAR_BREAKEVEN
   - 多商品计划按推广成交额加权（FR-013、research R8）；商品利润率未知 → UNKNOWN
 
 ### 核心 — 实现
 
-- [ ] T045 [P] [US2] 实现 `server/src/profit/core/breakeven.ts` 的 `productBreakeven()`：利润率 = Σ推广前利润 ÷ Σ收入，只统计有成本的订单，让 T043 通过
-- [ ] T046 [P] [US2] 实现 `server/src/profit/core/plan-verdict.ts` 的 `planVerdict()`：计划保本 ROI = Σgmv ÷ Σ(gmv × 利润率)；估算亏损 = spend − Σ(gmv × 利润率)；建议最低 ROI 向上取 2 位小数，让 T044 通过
+- [ ] T047 [P] [US2] 实现 `server/src/profit/core/breakeven.ts` 的 `productBreakeven()`：利润率 = Σ推广前利润 ÷ Σ收入，只统计有成本的订单，让 T045 通过
+- [ ] T048 [P] [US2] 实现 `server/src/profit/core/plan-verdict.ts` 的 `planVerdict()`：计划保本 ROI = Σgmv ÷ Σ(gmv × 利润率)；估算亏损 = spend − Σ(gmv × 利润率)；建议最低 ROI 向上取 2 位小数；lossPer100 = estimatedLoss ÷ spend × 100（仅 LOSS / SPEND_NO_SALES），让 T046 通过
 
-### 接入（依赖 Phase 2B 和 T033）
+### 接入（依赖 Phase 2B 和 T035）
 
-- [ ] T047 [US2] 在 `server/prisma/schema.prisma` 中新增 ProductBreakeven（C9）和 PlanProfitability（C10），然后执行 `prisma migrate dev --name profit_us2`
-- [ ] T048 [US2] 实现 `server/src/profit/repo/breakeven.repo.ts` 和 `server/src/profit/jobs/breakeven.ts`：按窗口 [1, 7, 14, 30] 天计算；窗口内没有数据时扩到 30 天，并记录 effectiveWindowDays；把 breakeven 接到 aggregate-daily 之后的链上（修改 `server/src/profit/jobs/events.ts`）
-- [ ] T049 [US2] 在 `server/src/profit/services/profit-query.service.ts` 中新增 breakeven 查询，返回格式与 contracts/profit-api.md 的 `GET /api/profit/breakeven` 一致
-- [ ] T050 [US2] 编写 `server/tests/integration/profit/us2-breakeven.test.ts`：灌入推广和订单数据后，PlanProfitability 的判定与单元测试的期望值一致
+- [ ] T049 [US2] 在 `server/prisma/schema.prisma` 中新增 ProductBreakeven（C9）和 PlanProfitability（C10），然后执行 `prisma migrate dev --name profit_us2`
+- [ ] T050 [US2] 实现 `server/src/profit/repo/breakeven.repo.ts` 和 `server/src/profit/jobs/breakeven.ts`：按窗口 [1, 7, 14, 30] 天计算；窗口内没有数据时扩到 30 天，并记录 effectiveWindowDays；把 breakeven 接到 aggregate-daily 之后的链上（修改 `server/src/profit/jobs/events.ts`）
+- [ ] T051 [US2] 在 `server/src/profit/services/profit-query.service.ts` 中新增 breakeven 查询，返回格式与 contracts/profit-api.md 的 `GET /api/profit/breakeven` 一致
+- [ ] T052 [US2] 编写 `server/tests/integration/profit/us2-breakeven.test.ts`：灌入推广和订单数据后，PlanProfitability 的判定与单元测试的期望值一致
 
 **Checkpoint**: US1 和 US2 都能独立验证
 
@@ -179,25 +181,26 @@ description: "Task list for 005-profit-engine"
 
 ### 核心 — 测试先行
 
-- [ ] T051 [P] [US3] 编写 `server/tests/unit/profit/reconcile.test.ts`：
+- [ ] T053 [P] [US3] 编写 `server/tests/unit/profit/reconcile.test.ts`：
   - US3-1：状态变为 ACTUAL，平台费取账单实扣，platformSettlementNet 等于各流水金额之和（不变量 3）
   - 账单金额与订单金额不一致时以账单为准
   - US3-3：预估技术服务费 3.00、实扣 3.60 → 差异 0.60
-- [ ] T052 [P] [US3] 编写 `server/tests/unit/adapters/pdd/bill-type-map.test.ts`：已知类型正确映射；未知 rawType 映射为 OTHER 并返回告警标记
+  - 账单先于确认收货到达：通过 computeOrder 得到 ACTUAL，事件路径为 ESTIMATED → PENDING_SETTLEMENT → ACTUAL（不变量 7）
+- [ ] T054 [P] [US3] 编写 `server/tests/unit/adapters/pdd/bill-type-map.test.ts`：已知类型正确映射；未知 rawType 映射为 OTHER 并返回告警标记
 
 ### 核心 — 实现
 
-- [ ] T053 [P] [US3] 实现 `server/src/adapters/pdd/bill-type-map.ts`：`(rawType) → FeeKind`，映射表在 M0 校准，未知类型返回 `{feeKind: 'OTHER', unmapped: true}`
-- [ ] T054 [US3] 实现 `server/src/profit/core/reconcile.ts` 的 `reconcileOrder()` 和 `server/src/profit/core/variance.ts` 的 `varianceByFeeKind()`，让 T051 通过
-- [ ] T055 [US3] 在 `server/tests/golden/m0.test.ts` 中补充 SC-002 断言：平台结算净额与账单逐单一致，一致率 100%
+- [ ] T055 [P] [US3] 实现 `server/src/adapters/pdd/bill-type-map.ts`：`(rawType) → FeeKind`，映射表在 M0 校准，未知类型返回 `{feeKind: 'OTHER', unmapped: true}`
+- [ ] T056 [US3] 实现 `server/src/profit/core/reconcile.ts` 的 `reconcileOrder()` 和 `server/src/profit/core/variance.ts` 的 `varianceByFeeKind()`，让 T053 通过；并在 `server/src/profit/core/compute-order.ts` 中接入 reconcileOrder 作为最后一步
+- [ ] T057 [US3] 在 `server/tests/golden/m0.test.ts` 中补充 SC-002 断言：平台结算净额与账单逐单一致，一致率 100%
 
 ### 接入
 
-- [ ] T056 [US3] 在 `server/prisma/schema.prisma` 中新增 UnmatchedBillFlow（C6），然后执行 `prisma migrate dev --name profit_us3`
-- [ ] T057 [US3] 实现 `server/src/profit/jobs/reconcile.ts`：按订单号匹配流水 → 调用 reconcileOrder → 保存（状态迁移写 Event）；匹配不到订单的流水写入 UnmatchedBillFlow；遇到 unmapped 类型时输出告警日志。同时在 `server/src/profit/jobs/events.ts` 中订阅 BILL 类型的 ingest
-- [ ] T058 [US3] 在 `server/src/profit/jobs/aggregate-daily.ts` 中补充 SETTLEMENT_DATE 口径（按流水 occurredAt 归日），并把 UnmatchedBillFlow 计入店铺级行（FR-016）
-- [ ] T059 [P] [US3] 在 `server/src/profit/services/profit-query.service.ts` 中新增 variance 和 order events 查询，对应 `GET /api/profit/variance` 和 `GET /api/profit/orders/:orderId/events`；summary 支持 `dateBasis` 参数
-- [ ] T060 [US3] 编写 `server/tests/integration/profit/us3-reconcile.test.ts`：对账后状态为 ACTUAL；出现未匹配流水；两种日期口径的月合计差额等于跨月结算的金额
+- [ ] T058 [US3] 在 `server/prisma/schema.prisma` 中新增 UnmatchedBillFlow（C6），然后执行 `prisma migrate dev --name profit_us3`
+- [ ] T059 [US3] 实现 `server/src/profit/jobs/reconcile.ts`：按订单号匹配流水，找出受影响的订单 → 调用 computeOrder → 保存（状态迁移写 Event）；匹配不到订单的流水写入 UnmatchedBillFlow；遇到 unmapped 类型时输出告警日志。同时在 `server/src/profit/jobs/events.ts` 中订阅 BILL 类型的 ingest
+- [ ] T060 [US3] 在 `server/src/profit/jobs/aggregate-daily.ts` 中补充 SETTLEMENT_DATE 口径（按流水 occurredAt 归日），并把 UnmatchedBillFlow 计入店铺级行（FR-016）
+- [ ] T061 [P] [US3] 在 `server/src/profit/services/profit-query.service.ts` 中新增 variance 和 order events 查询，对应 `GET /api/profit/variance` 和 `GET /api/profit/orders/:orderId/events`；summary 支持 `dateBasis` 参数
+- [ ] T062 [US3] 编写 `server/tests/integration/profit/us3-reconcile.test.ts`：对账后状态为 ACTUAL；出现未匹配流水；两种日期口径的月合计差额等于跨月结算的金额
 
 **Checkpoint**: US1–US3 都能独立验证
 
@@ -211,24 +214,25 @@ description: "Task list for 005-profit-engine"
 
 ### 核心 — 测试先行
 
-- [ ] T061 [P] [US4] 编写 `server/tests/unit/profit/refund.test.ts`：
+- [ ] T063 [P] [US4] 编写 `server/tests/unit/profit/refund.test.ts`：
   - US4-1 发货前退款：收入、成本、面单、包材全部冲回，推广费保留
   - US4-2 仅退款：只冲回收入
   - US4-3 退货退款且货已退回：成本按 returnRecoveryRatio 冲回（默认 1，测一个 0.8 的用例）
   - US4-4 部分退款 10 元：只冲回 10 元
   - US4-5：ACTUAL → REVERSED，冲回前的实际利润保留在 before 中
   - 订单有实际退款后移除 REFUND_LOSS_EST 项
-- [ ] T062 [P] [US4] 编写 `server/tests/unit/adapters/pdd/refund-type-map.test.ts`：未知退款状态映射为 REFUND_ONLY，并带 `unrecognized: true`（research R10）
+  - 退款撤销（refundType 被清空）后，computeOrder 的结果与从未退款时完全一致
+- [ ] T064 [P] [US4] 编写 `server/tests/unit/adapters/pdd/refund-type-map.test.ts`：未知退款状态映射为 REFUND_ONLY，并带 `unrecognized: true`（research R10）
 
 ### 核心 — 实现
 
-- [ ] T063 [P] [US4] 实现 `server/src/adapters/pdd/refund-type-map.ts`（M0 校准）
-- [ ] T064 [US4] 实现 `server/src/profit/core/refund.ts` 的 `applyRefund()`：PARTIAL 不改变状态，其他类型通过 `transition()` 迁移到 REVERSED，让 T061 通过
+- [ ] T065 [P] [US4] 实现 `server/src/adapters/pdd/refund-type-map.ts`（M0 校准）
+- [ ] T066 [US4] 实现 `server/src/profit/core/refund.ts` 的 `applyRefund()`：PARTIAL 不改变状态，其他类型通过 `transition()` 迁移到 REVERSED；并在 `server/src/profit/core/compute-order.ts` 中接入 applyRefund（位于加推广份额之后、对账之前），让 T063 通过
 
 ### 接入
 
-- [ ] T065 [US4] 实现 `server/src/profit/jobs/apply-refunds.ts`：从 ORDER 类型 ingest 中找出退款状态变化的订单，调用 applyRefund 后保存，遇到 unrecognized 状态时告警；并在 `server/src/profit/jobs/events.ts` 中把它接到 allocate-promo 之后
-- [ ] T066 [US4] 编写 `server/tests/integration/profit/us4-refund.test.ts`：已是 ACTUAL 的订单发生售后退款后状态为 REVERSED，事件历史可以查到
+- [ ] T067 [US4] 实现 `server/src/profit/jobs/apply-refunds.ts`：从 ORDER 类型 ingest 中找出退款状态变化的订单（包括退款被撤销的订单），调用 computeOrder 后保存，遇到 unrecognized 状态时告警；并在 `server/src/profit/jobs/events.ts` 中把它接到 allocate-promo 之后
+- [ ] T068 [US4] 编写 `server/tests/integration/profit/us4-refund.test.ts`：已是 ACTUAL 的订单发生售后退款后状态为 REVERSED，事件历史可以查到
 
 **Checkpoint**: US1–US4 都能独立验证
 
@@ -240,19 +244,20 @@ description: "Task list for 005-profit-engine"
 
 **Independent Test**: 修改一条成本，只有受影响订单的 calcVersion 变化；执行全量重建期间读接口返回旧结果
 
-- [ ] T067 [P] [US5] 编写 `server/tests/integration/profit/us5-recalc.test.ts`：
+- [ ] T069 [P] [US5] 编写 `server/tests/integration/profit/us5-recalc.test.ts`：
   - US5-1：补录缺失成本后，相关订单 costMissing 变为 false，其余订单的 calcVersion 不变
+  - 修改某店铺的 FeeRule 覆盖值（effectiveFrom = D）后，只有该店铺 D 之后的订单被重算；修改某商品的 returnRecoveryRatio 后，只有该商品的退货退款订单被重算（FR-020）
   - US5-2：重建期间 summary 返回 `rebuilding: true` 且数值不变，重建完成后切换到新结果
-- [ ] T068 [P] [US5] 编写 `server/tests/integration/profit/perf-rebuild.test.ts`：3 万笔合成订单的 full-rebuild ≤ 10 分钟（SC-004）；用环境变量 `RUN_PERF=1` 开启
-- [ ] T069 [US5] 实现 `server/src/profit/jobs/cost-changed.ts`：根据 `cost.changed` 的 keys（merchantCode / skuId）和 effectiveFrom 找出受影响的订单，入队 recalc-orders 时带上 orderIds；在 `server/src/profit/jobs/events.ts` 中订阅该事件
-- [ ] T070 [US5] 实现 `server/src/profit/jobs/full-rebuild.ts`：
+- [ ] T070 [P] [US5] 编写 `server/tests/integration/profit/perf-rebuild.test.ts`：3 万笔合成订单的 full-rebuild ≤ 10 分钟（SC-004）；用环境变量 `RUN_PERF=1` 开启
+- [ ] T071 [US5] 实现 `server/src/profit/jobs/cost-changed.ts`：根据 `cost.changed` 的 keys（merchantCode / skuId）和 effectiveFrom 找出受影响的订单，入队 recalc-orders 时带上 orderIds；在 `server/src/profit/jobs/events.ts` 中订阅该事件
+- [ ] T072 [US5] 实现 `server/src/profit/jobs/full-rebuild.ts`：
   - 创建 ProfitRun（RUNNING），设置 `StoreProfitState.rebuildingRunId`，按批次写入新 run
   - 完成后在一个事务里切换 activeRunId，并把旧 run 标记为 SUPERSEDED
   - 失败时标记 FAILED，并清除 rebuildingRunId
   - 执行期间排队的增量任务在切换之后，基于新 run 执行
   - 如需按新的解析规则重算，由 003 重新解析原始文件后再发出 `rebuild.requested`
-- [ ] T071 [US5] 实现 `server/src/profit/services/rebuild.service.ts`：通过 `QuotaChecker` 接口校验配额（001 实现前先用返回「允许」的桩），超额抛 QUOTA_EXCEEDED（429），已有重建在跑时抛 REBUILD_IN_PROGRESS（409）；然后发出 `rebuild.requested`
-- [ ] T072 [P] [US5] 实现 `server/src/profit/jobs/cleanup-runs.ts`：异步删除 SUPERSEDED 状态的 run 数据
+- [ ] T073 [US5] 实现 `server/src/profit/services/rebuild.service.ts`：通过 `QuotaChecker` 接口校验配额（001 实现前先用返回「允许」的替身 `AllowAllQuotaChecker`；`NODE_ENV=production` 时检测到替身必须在启动时直接报错退出），超额抛 QUOTA_EXCEEDED（429），已有重建在跑时抛 REBUILD_IN_PROGRESS（409）；然后发出 `rebuild.requested`
+- [ ] T074 [P] [US5] 实现 `server/src/profit/jobs/cleanup-runs.ts`：异步删除 SUPERSEDED 状态的 run 数据
 
 **Checkpoint**: 全部故事完成
 
@@ -260,11 +265,13 @@ description: "Task list for 005-profit-engine"
 
 ## Phase 8: Polish & Cross-Cutting
 
-- [ ] T073 [P] 实现 `server/src/shared/alert.ts`：统一收集告警，包括未映射的账单类型、未识别的退款状态、ProfitInputError 和任务最终失败；MVP 先写结构化日志，企业微信推送留给 007
-- [ ] T074 [P] 在 `server/src/profit/README.md` 中写明模块边界、M0 校准点（`adapters/pdd/` 的三个文件）以及金样本目录的格式
-- [ ] T075 按 `specs/005-profit-engine/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾
-- [ ] T076 运行 `/code-review high`；因为涉及租户数据，再运行 `/security-review`，修复发现的问题
-- [ ] T077 实现过程中如有口径或决定变化，同步更新 `specs/005-profit-engine/data-model.md`、`research.md` 和 `docs/PRD.md`「利润口径与成本模型」一节
+- [ ] T075 [P] 实现 `server/src/shared/alert.ts`：统一收集告警，包括未映射的账单类型、未识别的退款状态、ProfitInputError 和任务最终失败；MVP 先写结构化日志，企业微信推送留给 007
+- [ ] T076 [P] 在 `server/src/profit/README.md` 中写明模块边界、M0 校准点（`adapters/pdd/` 的三个文件）以及金样本目录的格式
+- [ ] T077 001 落地后，在 `server/src/profit/services/rebuild.service.ts` 中把 `AllowAllQuotaChecker` 替换为 001 的配额服务，并补充超额返回 429 的集成测试 `server/tests/integration/profit/quota.test.ts`（上线前必须完成）
+- [ ] T078 001 落地后，在 `server/prisma/schema.prisma` 中为 005 各表的 tenantId、storeId 补上指向 Tenant、Store 的外键，执行 `prisma migrate dev --name profit_fk`
+- [ ] T079 按 `specs/005-profit-engine/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾
+- [ ] T080 运行 `/code-review high`；因为涉及租户数据，再运行 `/security-review`，修复发现的问题
+- [ ] T081 实现过程中如有口径或决定变化，同步更新 `specs/005-profit-engine/data-model.md`、`research.md` 和 `docs/PRD.md`「利润口径与成本模型」一节
 
 ---
 
@@ -282,10 +289,10 @@ Phase 1 ──▶ Phase 2A ──▶ 各故事「核心」段（US1–US5 核心
 ### User Story Dependencies
 
 - **US1**：只依赖 Phase 2A 和 2B，是 MVP
-- **US2**：核心段独立；接入段用到 US1 的 ProfitDaily 和订单利润数据（T033、T037）
-- **US3**：核心段独立；接入段修改 US1 的 aggregate-daily（T058 依赖 T037）
+- **US2**：核心段独立；接入段用到 US1 的 ProfitDaily 和订单利润数据（T035、T039）
+- **US3**：核心段独立；接入段修改 US1 的 aggregate-daily（T060 依赖 T039）
 - **US4**：核心段依赖 T011（状态机）；接入段接在 US1 的事件链上
-- **US5**：依赖 US1 的 recalc-orders（T035）；全量重建会复用 US1–US4 的所有任务
+- **US5**：依赖 US1 的 recalc-orders（T037）；全量重建会复用 US1–US4 的所有任务
 
 ### Within Each Story
 
@@ -297,14 +304,14 @@ Phase 1 ──▶ Phase 2A ──▶ 各故事「核心」段（US1–US5 核心
 
 ```text
 # Phase 2A 完成后，五个故事的核心测试可以同时写：
-T022 T023 T024 T025 (US1) | T043 T044 (US2) | T051 T052 (US3) | T061 T062 (US4)
+T022 T023 T024 T025 T026 (US1) | T045 T046 (US2) | T053 T054 (US3) | T063 T064 (US4)
 
 # US1 核心实现中可以并行的任务：
-T026 fee-defaults | T027 match-cost | T028 fee-rules | T029 refund-rate | T031 allocate-promo
-# 然后是 T030 estimate（依赖 T027–T029）
+T027 fee-defaults | T028 match-cost | T029 fee-rules | T030 refund-rate | T032 allocate-promo
+# 然后是 T031 estimate（依赖 T028–T030）
 
 # US1 接入段中可以并行的任务：
-T034 repo | T039 query service | T040 config service
+T036 repo | T041 query service | T042 config service
 ```
 
 ---
@@ -313,13 +320,13 @@ T034 repo | T039 query service | T040 config service
 
 ### 现在（M0 期间）
 
-什么都不执行。M0 拿到样本后，先把期望值整理成 `m0-validation/samples/<seller>/expected.json`（不进 git），供 T032 使用。
+什么都不执行。M0 拿到样本后，先把期望值整理成 `m0-validation/samples/<seller>/expected.json`（不进 git），供 T034 使用。
 
 ### M0 通过后：先做核心，不等上游
 
 1. Phase 1 → Phase 2A
 2. 按 US1 → US2 → US3 → US4 的顺序完成核心段
-3. 跑 T032 金样本测试，**用真实账单校准 `adapters/pdd/` 下的三个文件**
+3. 跑 T034 金样本测试，**用真实账单校准 `adapters/pdd/` 下的三个文件**
 4. 这时利润口径已经可以离线验证，不需要插件和数据库
 
 ### 上游落地后：接入
@@ -332,7 +339,7 @@ T034 repo | T039 query service | T040 config service
 
 ## Notes
 
-- 共 77 个任务。[P] 表示改的是不同文件且没有未完成的依赖
+- 共 81 个任务。[P] 表示改的是不同文件且没有未完成的依赖
 - 每完成一个任务或一组逻辑任务就提交一次
 - 所有 schema 变更都用 `prisma migrate dev`
 - 禁止出现 `any`，禁止用 float 表示金额

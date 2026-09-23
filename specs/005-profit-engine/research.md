@@ -77,6 +77,7 @@ Technical Context 中没有遗留的 NEEDS CLARIFICATION。以下是方案中需
 - **Rationale**: SC-003 要求 5 分钟内更新，队列加去重就够了。按店铺串行可以避免推广分摊和重算并发时交叉写入。
   BullMQ 开源版没有分组并发，用锁实现最简单。
 - **Alternatives**: 每种任务一个队列（运维更复杂）；BullMQ Pro 分组（收费）。
+- **Note**: 各任务只负责找出「哪些订单要重算」，具体计算一律走 R15 的 `computeOrder`。
 
 ## R8. 保本 ROI 的加权计算
 
@@ -127,7 +128,10 @@ Technical Context 中没有遗留的 NEEDS CLARIFICATION。以下是方案中需
 
   任务 payload 里的 `tenantId` 由服务端在入队时写入（来自会话或 ingest 记录）。worker 执行前再校验 `storeId` 属于该租户。
   配额校验放在入队前的服务层（`full-rebuild` 计入配额；增量任务不计）。
+  001 实现前 `QuotaChecker` 用放行的替身，生产环境启动时检测到替身 MUST 直接拒绝启动。
 - **Rationale**: 满足宪章原则 II 和 FR-024；Extension 可以兜住 repo 层遗漏的过滤条件。
+  增量重算不单独计配额，因为它们只由同步（`ingest.completed`）或卖家修改成本与配置触发：
+  同步已经按宪章计过配额，成本与配置修改的频率受人工操作限制。只有卖家主动发起的全量重建才是独立的耗资源动作。
 
 ## R13. 测试策略
 
@@ -143,3 +147,14 @@ Technical Context 中没有遗留的 NEEDS CLARIFICATION。以下是方案中需
 - **Decision**: Node.js 22 LTS，TypeScript 严格模式（`strict`、`noUncheckedIndexedAccess`），
   Prisma、BullMQ、decimal.js、zod、Vitest 在 M1 开工时锁定当时最新的稳定版（用 Context7 核对）。
 - **Rationale**: 现在锁版本，到 M1 开工时可能已经过时。
+
+## R15. 订单利润按输入整体推导（确定性重算）
+
+- **Decision**: 核心提供 `computeOrder(inputs)`，每次都从输入出发，依次执行 预估 → 加推广分摊 → 退款冲回 → 账单对账，
+  得到这笔订单的完整结果（状态、金额、费用项）。输入包括订单、成本、费率、卖家配置、退款率、推广分摊份额和账单流水。
+  所有任务（增量重算、推广分摊、对账、退款、全量重建）都调用它，不在当前状态上打补丁。
+  新旧结果不同时由 repo 写事件（FR-018）。
+- **Rationale**: 按状态修补时，重算预估会覆盖掉已有的冲回和对账结果，而且结果依赖任务执行顺序。
+  整体推导保证同样的输入永远得到同样的结果（contracts/core.md 不变量 6），全量重建和增量重算的口径也完全一致。
+  退款撤销、账单早到、报表重复同步这些情况都能自然处理。
+- **Alternatives**: 按状态分支、增量修补（容易出错，结果依赖执行顺序）；事件溯源重放（MVP 过重）。
