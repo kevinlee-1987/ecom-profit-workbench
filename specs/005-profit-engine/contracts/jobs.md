@@ -1,0 +1,34 @@
+# Contract: 事件与任务（BullMQ 队列 `profit`）
+
+所有 payload 使用 zod 定义。`tenantId` 只能由服务端在入队时写入：来源是会话或 ingest 记录，
+不接受来自插件或客户端的值（宪章原则 II）。worker 执行前 MUST 校验 `storeId` 属于 `tenantId`，不属于就直接失败，不重试。
+
+## 入站事件（由其他功能发出）
+
+| 事件 | 发出方 | payload | 005 的响应 |
+|---|---|---|---|
+| `ingest.completed` | 003 | `{tenantId, storeId, kind: 'ORDER'\|'BILL'\|'PROMO'\|'PRODUCT', dateFrom, dateTo, ingestId}` | ORDER → `recalc-orders`（包括收货、退款状态变化 → `apply-refunds`）；BILL → `reconcile`；PROMO → `allocate-promo`；最后都会触发 `aggregate-daily` 和 `breakeven` |
+| `cost.changed` | 004 | `{tenantId, storeId?, keys: {merchantCode?, skuId?}[], effectiveFrom}` | 对受影响的订单 `recalc-orders`（FR-020） |
+| `config.changed` | 005 配置 API | `{tenantId, storeId, what: 'FEE_RULE'\|'SELLER_FEE', productId?, effectiveFrom}` | 同上 |
+| `rebuild.requested` | 005 API | `{tenantId, storeId, dateFrom, dateTo, reason}` | 入队前校验配额，然后执行 `full-rebuild` |
+
+## 任务
+
+| 任务 | payload | jobId（去重键） | 说明 |
+|---|---|---|---|
+| `recalc-orders` | `{tenantId, storeId, dateFrom, dateTo, orderIds?}` | `recalc:{storeId}:{dateFrom}:{dateTo}` | 重算预估；已是 ACTUAL 的订单只重算卖家侧成本 |
+| `allocate-promo` | `{tenantId, storeId, dates[]}` | `promo:{storeId}:{date}` | 按商品和日期分摊，写 PROMO 项和 UnallocatedPromo |
+| `reconcile` | `{tenantId, storeId, dateFrom, dateTo}` | `recon:{storeId}:{dateFrom}:{dateTo}` | 对账，写 UnmatchedBillFlow |
+| `apply-refunds` | `{tenantId, storeId, orderIds[]}` | `refund:{storeId}:{hash(orderIds)}` | 退款冲回 |
+| `aggregate-daily` | `{tenantId, storeId, dates[], dateBasis[]}` | `agg:{storeId}:{date}` | 写 ProfitDaily |
+| `breakeven` | `{tenantId, storeId, asOfDate, windows: [1,7,14,30]}` | `be:{storeId}:{asOfDate}` | 写 ProductBreakeven 和 PlanProfitability |
+| `full-rebuild` | `{tenantId, storeId, dateFrom, dateTo, runId}` | `rebuild:{storeId}` | 写入新 run 后原子切换（R6） |
+
+## 执行规则
+
+- 同一店铺的写任务通过 Redis 锁 `lock:profit:{storeId}` 串行；拿不到锁时延迟 5–30 秒重试（R7）。
+- 链式触发的顺序：`recalc-orders` → `allocate-promo` → `apply-refunds` → `reconcile` → `aggregate-daily` → `breakeven`。
+  由前一个任务完成时入队下一个；jobId 去重保证不会重复执行。
+- `full-rebuild` 在执行期间独占该店铺，排在它后面的增量任务等它完成后，在新 run 上执行。
+- 失败处理：`ProfitInputError` 属于数据问题，不重试，直接告警；其他错误按指数退避重试 3 次。
+- 可观测：每个任务记录 `{jobName, tenantId, storeId, durationMs, ordersTouched, outcome}` 的结构化日志。

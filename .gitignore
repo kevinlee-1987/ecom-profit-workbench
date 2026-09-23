@@ -1,0 +1,8 @@
+node_modules/
+.env
+.env.*
+!.env.example
+.next/
+dist/
+m0-validation/samples/*
+!m0-validation/samples/.gitkeep
