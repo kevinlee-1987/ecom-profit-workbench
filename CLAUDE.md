@@ -54,7 +54,7 @@
 - M0 判断点通过前只跑到 tasks，不执行 implement
 
 ## 目录
-- `docs/PRD.md`：需求文档（线上版为 Claude Docs 里的「pdd-profit PRD」）
+- `docs/PRD.md`：需求文档（线上版：https://claude.ai/artifact/73UrWVQZYQiUhY9pP5sELz，修改本地版时要同步线上版）
 - `m0-validation/`：M0 利润模板与卖家报表样本（样本须脱敏，不进 git）
 - `extension/`：浏览器插件（M1）
 - `server/`：后端与 worker（M1）

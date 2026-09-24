@@ -1,6 +1,6 @@
 # pdd-profit 多平台电商利润工作台 PRD
 
-2026-09-23 · kevinlee · 线上可编辑版：Claude Docs「pdd-profit PRD」
+2026-09-23 · kevinlee · 线上可编辑版：[Claude Docs「pdd-profit 多平台电商利润工作台 PRD」](https://claude.ai/artifact/73UrWVQZYQiUhY9pP5sELz)
 
 ## 产品概述
 
