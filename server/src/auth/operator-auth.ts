@@ -1,5 +1,6 @@
 import { hash as argonHash, verify as argonVerify } from '@node-rs/argon2';
 import type { Db } from '../shared/db.js';
+import { alert } from '../shared/alert.js';
 import { HttpError } from '../shared/http-error.js';
 import type { Redis } from '../shared/redis.js';
 import type { AuthConfig } from './config.js';
@@ -48,13 +49,28 @@ export async function operatorLogin(deps: OperatorDeps, username: string, passwo
   return { token };
 }
 
-/** 第二步：TOTP；同一个验证码不能重复使用 */
+/** 二次验证每个运营方账号 10 分钟内最多错 5 次（跨会话计数），超过后锁定并作废当前待验证的会话 */
+export const TOTP_FAILURES_PER_10_MIN = 5;
+
+/** 第二步：TOTP；同一个验证码不能重复使用；错误次数有上限，防止暴力猜测 */
 export async function operatorVerifyTotp(deps: OperatorDeps, token: string, code: string, now: Date = new Date()): Promise<void> {
   const s = await deps.db.operatorSession.findUnique({ where: { tokenHash: hashToken(token) } });
   if (!s || s.expiresAt.getTime() <= now.getTime()) throw fail();
   const op = await deps.db.operatorAccount.findUnique({ where: { id: s.operatorId } });
   if (!op || op.status !== 'ACTIVE') throw fail();
-  if (!verifyTotp(decryptPhone(op.totpSecretEnc, deps.cfg.phoneEncKey), code, now)) throw fail();
+  const failKey = `totp-fail:${op.id}`;
+  const locked = async () => {
+    await deps.db.operatorSession.deleteMany({ where: { id: s.id, totpVerifiedAt: null } });
+    await alert(deps.redis, { code: 'OPERATOR_TOTP_LOCKED', details: { operator: op.username } });
+    return new HttpError(429, 'TOTP_LOCKED', '动态码错误次数太多，请 10 分钟后重新登录');
+  };
+  if (Number((await deps.redis.get(failKey)) ?? '0') >= TOTP_FAILURES_PER_10_MIN) throw await locked();
+  if (!verifyTotp(decryptPhone(op.totpSecretEnc, deps.cfg.phoneEncKey), code, now)) {
+    const n = await deps.redis.incr(failKey);
+    if (n === 1) await deps.redis.expire(failKey, 600);
+    if (n >= TOTP_FAILURES_PER_10_MIN) throw await locked();
+    throw fail();
+  }
   if ((await deps.redis.set(`totp-used:${op.id}:${code}`, '1', 'EX', 120, 'NX')) !== 'OK') throw fail();
   await deps.db.operatorSession.update({ where: { id: s.id }, data: { totpVerifiedAt: now } });
 }

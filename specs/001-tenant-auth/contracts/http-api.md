@@ -45,8 +45,8 @@
 | 方法 | 路径 | 角色 | 说明 |
 |---|---|---|---|
 | GET | `/api/stores` | 所有角色 | 当前租户的 ACTIVE、UNBOUND、PENDING_DELETE 店铺（带 syncEnabled）；插件可以用设备令牌调用 |
-| POST | `/api/stores/bind` | OWNER/ADMIN | 行为同 002 contracts：200 / 409 `BOUND_TO_OTHER_TENANT` / 409 `TRANSFER_COOLDOWN` / 403 `PLAN_LIMIT` / 429 |
-| POST | `/api/stores/transfer` | OWNER/ADMIN | `{platform, platformStoreId, confirm: true}` |
+| POST | `/api/stores/bind` | OWNER/ADMIN | 只接受插件的设备令牌（网页会话 → 403 `DEVICE_REQUIRED`）；行为同 002 contracts：200 / 409 `BOUND_TO_OTHER_TENANT` / 409 `TRANSFER_COOLDOWN` / 403 `PLAN_LIMIT` / 429 |
+| POST | `/api/stores/transfer` | OWNER/ADMIN | `{platform, platformStoreId, confirm: true}`；只接受插件的设备令牌（网页会话 → 403 `DEVICE_REQUIRED`） |
 | POST | `/api/stores/:storeId/unbind` | OWNER/ADMIN | `{deleteData: boolean}` |
 | POST | `/api/stores/:storeId/delete/cancel` | OWNER/ADMIN | 30 天内撤销删除 |
 | POST | `/api/stores/sync-selection` | OWNER | `{storeIds}`：降级后选择保留同步的店铺（FR-024），数量不能超过上限 |
@@ -70,7 +70,7 @@
 | POST | `/api/admin/auth/totp` | `{code}` → 设置 `op_sid` Cookie |
 | GET | `/api/admin/tenants?q=&page=` | 租户列表：名称、所有者的脱敏手机号、套餐、店铺数、创建时间；**不包含任何经营数据** |
 | PUT | `/api/admin/tenants/:tenantId/plan` | `{planCode, effectiveFrom, reason}` → 写 AuditLog |
-| POST | `/api/admin/login-links` | `{phone, tenantName?, consentConfirmed: true}` → `{url}`；只在 `AUTH_ONE_TIME_LINK_ENABLED = true` 时可用 |
+| POST | `/api/admin/login-links` | `{phone, tenantName?, consentConfirmed: true}` → `{url}`；只在 `AUTH_ONE_TIME_LINK_ENABLED = true` 时可用；只发给还没有账号的手机号（已注册 → 409 `USER_EXISTS`，使用时已注册同样 409） |
 | POST | `/api/admin/store-transfers` | `{platform, platformStoreId, toTenantId, reason}`：冷却期内的转移由运营方批准 |
 | GET | `/api/admin/audit-logs?tenantId=&action=&from=&to=` | |
 | POST | `/api/admin/users/:userId/disable` 和 `/enable` | `{reason}`；停用后立即删除该用户的全部会话、撤销全部设备令牌，并写 AuditLog `user.disable` / `user.enable`（FR-027） |

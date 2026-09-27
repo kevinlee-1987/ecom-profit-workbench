@@ -34,6 +34,18 @@ describe('运营方后台（001 US7）', () => {
     await expect(operatorLogin(env.deps, op.username, 'wrong password!!', null)).rejects.toMatchObject({ status: 401, code: 'INVALID_CREDENTIALS' });
   });
 
+  it('二次验证 10 分钟内错 5 次锁定：待验证会话作废，正确的动态码也不再接受（跨会话计数）', async () => {
+    const env = await makeAuthEnv();
+    const op = await operator(env);
+    const wrong = () => ('000000' === totp(op.totpSecret) ? '111111' : '000000');
+    for (let i = 0; i < 4; i++) await expect(operatorVerifyTotp(env.deps, op.token, wrong())).rejects.toMatchObject({ status: 401 });
+    const second = await operatorLogin(env.deps, op.username, 'correct horse battery staple', null);
+    await expect(operatorVerifyTotp(env.deps, second.token, wrong())).rejects.toMatchObject({ status: 429, code: 'TOTP_LOCKED' });
+    await expect(operatorVerifyTotp(env.deps, second.token, totp(op.totpSecret))).rejects.toMatchObject({ status: 401 });
+    const third = await operatorLogin(env.deps, op.username, 'correct horse battery staple', null);
+    await expect(operatorVerifyTotp(env.deps, third.token, totp(op.totpSecret))).rejects.toMatchObject({ status: 429, code: 'TOTP_LOCKED' });
+  });
+
   it('US7-1：运营方修改租户套餐并写审计（操作人、前后值、原因）；租户列表只有脱敏手机号，没有经营数据', async () => {
     const env = await makeAuthEnv();
     const op = await operator(env);
@@ -87,6 +99,12 @@ describe('运营方后台（001 US7）', () => {
     await expect(consumeLoginLink(deps, { token: new URL(old.url).searchParams.get('t') ?? '', acceptTerms: TERMS, ip: null, userAgent: null })).rejects.toMatchObject({ status: 410 });
     await expect(issueLoginLink(deps, 'op-1', { phone: randomPhone() })).rejects.toMatchObject({ status: 400 });
     await expect(issueLoginLink(env.deps, 'op-1', { phone, consentConfirmed: true })).rejects.toMatchObject({ status: 404 });
+    // 已注册的手机号不能发链接；发放后才注册的，使用时也拒绝
+    await expect(issueLoginLink(deps, 'op-1', { phone, consentConfirmed: true })).rejects.toMatchObject({ status: 409, code: 'USER_EXISTS' });
+    const later = randomPhone();
+    const pending = await issueLoginLink(deps, 'op-1', { phone: later, consentConfirmed: true });
+    await login(env, later);
+    await expect(consumeLoginLink(deps, { token: new URL(pending.url).searchParams.get('t') ?? '', acceptTerms: TERMS, ip: null, userAgent: null })).rejects.toMatchObject({ status: 409, code: 'USER_EXISTS' });
 
     const logs = await listAuditLogs(env.deps.db, { action: 'login_link.issue' });
     expect(JSON.stringify(logs.items)).not.toContain(phone);
@@ -101,5 +119,11 @@ describe('运营方后台（001 US7）', () => {
     await setUserStatus(env.deps.db, 'op-1', r.user.id, true, { reason: '申诉通过' });
     const logs = await listAuditLogs(env.deps.db, { tenantId: r.activeTenantId ?? '' });
     expect(logs.items.map((l) => l.action).filter((a) => a.startsWith('user.'))).toEqual(['user.enable', 'user.disable']);
+    // 状态机只允许 ACTIVE ↔ DISABLED：重复启用、已注销账号 → 409，不写审计
+    await expect(setUserStatus(env.deps.db, 'op-1', r.user.id, true, { reason: '重复' })).rejects.toMatchObject({ status: 409, code: 'INVALID_STATE' });
+    await env.deps.db.user.update({ where: { id: r.user.id }, data: { status: 'DELETED' } });
+    await expect(setUserStatus(env.deps.db, 'op-1', r.user.id, true, { reason: '恢复' })).rejects.toMatchObject({ status: 409 });
+    await expect(setUserStatus(env.deps.db, 'op-1', r.user.id, false, { reason: '停用' })).rejects.toMatchObject({ status: 409 });
+    expect((await listAuditLogs(env.deps.db, { tenantId: r.activeTenantId ?? '' })).items.filter((l) => l.action.startsWith('user.'))).toHaveLength(2);
   });
 });

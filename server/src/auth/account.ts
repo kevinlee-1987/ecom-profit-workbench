@@ -4,6 +4,7 @@ import { HttpError, notFoundError } from '../shared/http-error.js';
 import { listUserTenants } from '../tenancy/tenants.js';
 import { sendOtp, verifyOtp } from './otp.js';
 import { decryptPhone, encryptPhone, maskPhone, normalizePhone, phoneHash } from './phone-crypto.js';
+import { revokeAllDevicesForUser } from './device-token.js';
 import { revokeAllForUser } from './session.js';
 import type { AuthDeps } from './signup.js';
 
@@ -66,7 +67,7 @@ export async function deleteAccount(db: Db, userId: string): Promise<void> {
   }
   await db.$transaction(async (tx) => {
     await tx.$executeRaw`DELETE FROM "Membership" WHERE "userId" = ${userId}`;
-    await tx.$executeRaw`UPDATE "DeviceToken" SET "revokedAt" = now(), "revokedReason" = 'USER_DELETED' WHERE "userId" = ${userId} AND "revokedAt" IS NULL`;
+    await revokeAllDevicesForUser(tx, userId, 'USER_DELETED');
     await revokeAllForUser(tx, userId);
     await tx.user.update({
       where: { id: userId },

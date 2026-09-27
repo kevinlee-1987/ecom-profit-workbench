@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { writeAudit } from '../shared/audit.js';
 import type { Db } from '../shared/db.js';
 import { HttpError, notFoundError } from '../shared/http-error.js';
+import { revokeAllDevicesForUser } from './device-token.js';
 import { revokeAllForUser } from './session.js';
 
 /**
@@ -52,11 +53,14 @@ export async function setUserStatus(db: Db, operatorId: string, userId: string, 
   if (!p.success) throw new HttpError(400, 'VALIDATION', '请填写原因');
   const user = await db.user.findUnique({ where: { id: userId }, select: { status: true, lastTenantId: true } });
   if (!user) throw notFoundError('用户');
+  // 只允许 ACTIVE ↔ DISABLED；已注销（DELETED）的账号不能被重新启用
+  if (user.status !== (enable ? 'DISABLED' : 'ACTIVE')) throw new HttpError(409, 'INVALID_STATE', enable ? '该账号不是停用状态' : '该账号不是正常状态');
   await db.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: userId }, data: { status: enable ? 'ACTIVE' : 'DISABLED' } });
+    const r = await tx.user.updateMany({ where: { id: userId, status: user.status }, data: { status: enable ? 'ACTIVE' : 'DISABLED' } });
+    if (r.count !== 1) throw new HttpError(409, 'INVALID_STATE', '账号状态已变化，请刷新后重试');
     if (!enable) {
       await revokeAllForUser(tx, userId);
-      await tx.$executeRaw`UPDATE "DeviceToken" SET "revokedAt" = now(), "revokedReason" = 'USER_DISABLED' WHERE "userId" = ${userId} AND "revokedAt" IS NULL`;
+      await revokeAllDevicesForUser(tx, userId, 'USER_DISABLED');
     }
     await writeAudit(tx, {
       tenantId: user.lastTenantId,

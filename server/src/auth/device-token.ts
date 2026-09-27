@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Db } from '../shared/db.js';
+import type { Db, Tx } from '../shared/db.js';
 import { forbiddenError, HttpError, notFoundError } from '../shared/http-error.js';
 import { roleCan } from '../shared/permissions.js';
 import { tenantScope } from '../shared/tenant/scope.js';
@@ -79,7 +79,7 @@ export async function revokeDevice(db: Db, actor: UserContext, id: string): Prom
   await db.deviceToken.updateMany({ where: { tenantId: actor.scope.tenantId, id }, data: { revokedAt: new Date(), revokedReason: d.userId === actor.userId ? 'SELF' : 'REVOKED_BY_ADMIN' } });
 }
 
-/** 停用用户时撤销他的全部设备（跨租户，身份层操作） */
-export async function revokeAllDevicesForUser(db: Db, userId: string, reason: string): Promise<number> {
+/** 停用、注销用户时撤销他的全部设备（跨租户，身份层操作） */
+export async function revokeAllDevicesForUser(db: Db | Tx, userId: string, reason: string): Promise<number> {
   return db.$executeRaw`UPDATE "DeviceToken" SET "revokedAt" = now(), "revokedReason" = ${reason} WHERE "userId" = ${userId} AND "revokedAt" IS NULL`;
 }

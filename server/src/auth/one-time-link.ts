@@ -18,6 +18,10 @@ export async function issueLoginLink(deps: AuthDeps, operatorId: string, body: u
   const p = issueBody.safeParse(body);
   if (!p.success) throw new HttpError(400, 'VALIDATION', '请填写手机号，并确认已与对方线下沟通');
   const phone = normalizePhone(p.data.phone);
+  // 只用于还没有账号的种子用户：已注册的手机号发链接等于绕过验证码直接登录别人的账号
+  if (await deps.db.user.findUnique({ where: { phoneHash: phoneHash(phone, deps.cfg.phoneHmacKey) }, select: { id: true } })) {
+    throw new HttpError(409, 'USER_EXISTS', '该手机号已注册，请让用户用验证码登录');
+  }
   const token = generateToken();
   const expiresAt = new Date(now.getTime() + LINK_TTL_MS);
   await deps.db.$transaction(async (tx) => {
@@ -53,8 +57,9 @@ export async function consumeLoginLink(
   if (res.count !== 1) throw expired();
   const phone = decryptPhone(link.phoneEnc, deps.cfg.phoneEncKey);
   const existing = await deps.db.user.findUnique({ where: { phoneHash: link.phoneHash } });
-  if (existing && existing.status !== 'ACTIVE') throw new HttpError(401, 'USER_DISABLED', '账号已停用');
-  const r = await completeLogin(deps, { phone, hash: link.phoneHash, existing, termsOk, ip: p.ip, userAgent: p.userAgent, tenantName: link.tenantName }, now);
+  // 发放之后才注册的手机号同样不能用链接登录
+  if (existing) throw new HttpError(409, 'USER_EXISTS', '该手机号已注册，请用验证码登录');
+  const r = await completeLogin(deps, { phone, hash: link.phoneHash, existing: null, termsOk, ip: p.ip, userAgent: p.userAgent, tenantName: link.tenantName }, now);
   await deps.db.oneTimeLoginLink.update({ where: { id: link.id }, data: { createdUserId: r.user.id } });
   return r;
 }

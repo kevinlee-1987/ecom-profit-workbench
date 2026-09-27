@@ -36,6 +36,17 @@ describe('短信验证码（001 T016，research R5）', () => {
     await expect(verifyOtp(t.redis, 'h1', code)).rejects.toMatchObject({ code: 'OTP_INVALID' });
   });
 
+  it('并发猜测也只能比较 5 次：20 个并发的错误请求之后，正确的码也已作废', async () => {
+    const t = setup();
+    await t.send();
+    const code = t.lastCode();
+    const wrong = code === '000000' ? '111111' : '000000';
+    const results = await Promise.allSettled(Array.from({ length: 20 }, () => verifyOtp(t.redis, 'h1', wrong)));
+    const counted = results.filter((r) => r.status === 'rejected' && (r.reason as { extra?: { remaining?: number } }).extra?.remaining !== 0);
+    expect(counted.length).toBeLessThanOrEqual(4);
+    await expect(verifyOtp(t.redis, 'h1', code)).rejects.toMatchObject({ code: 'OTP_INVALID', extra: { remaining: 0 } });
+  });
+
   it('同一手机号 60 秒冷却、每小时最多 5 次', async () => {
     const t = setup();
     await t.send();

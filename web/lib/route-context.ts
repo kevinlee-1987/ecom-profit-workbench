@@ -87,9 +87,13 @@ export function withPublic<C = unknown>(handler: (request: Request, ctx: C) => P
   return Object.assign(wrapped, { [ROUTE_GUARD]: info });
 }
 
-/** 客户端 IP（反向代理之后取 X-Forwarded-For 的第一个） */
+/**
+ * 客户端 IP（用于验证码按 IP 限频、会话记录）。X-Forwarded-For 的前面几段是客户端自己可以随便写的，
+ * 只有最后一段是我们自己的 nginx（proxy_add_x_forwarded_for）追加的真实来源地址，所以取最后一段（docs/deploy.md）。
+ */
 export function clientIp(request: Request): string {
-  return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || 'unknown';
+  const hops = request.headers.get('x-forwarded-for')?.split(',').map((s) => s.trim()).filter(Boolean) ?? [];
+  return hops.at(-1) || request.headers.get('x-real-ip') || 'unknown';
 }
 
 /**

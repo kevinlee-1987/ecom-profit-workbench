@@ -28,6 +28,7 @@
 | `409 {code: 'TRANSFER_COOLDOWN', retryAfter}` | 7 天内已经转移过，请联系客服（research R10） |
 | `403 {code: 'PLAN_LIMIT'}` | 店铺数达到套餐上限（US1-3） |
 | `429` | 绑定尝试过于频繁 |
+| `403 {code: 'DEVICE_REQUIRED'}` | 不是插件的设备令牌（网页会话不能绑定、转移店铺：店铺 ID 必须来自卖家已登录的拼多多后台） |
 
 `POST /api/stores/transfer` body `{platform, platformStoreId, confirm: true}` → `200 {storeId}`。
 服务端写 StoreTransferAudit，并通知原租户。

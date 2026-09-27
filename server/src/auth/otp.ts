@@ -6,7 +6,7 @@ import type { SmsSender } from './sms/index.js';
 
 /**
  * 短信验证码（001 research R5，T017）：
- * - `otp:{phoneHash}` 保存 {codeHash, attempts}，5 分钟过期；连续输错 5 次作废
+ * - `otp:{phoneHash}` 保存 codeHash，5 分钟过期；错误次数用独立的 `otp:attempts:{phoneHash}` 原子自增（并发猜测也只能比较 5 次），输错 5 次作废
  * - 同一手机号 60 秒冷却、每小时 5 次；同一 IP 每天 20 次，超过后必须先通过人机验证（428 CAPTCHA_REQUIRED）
  */
 export const OTP_TTL_SEC = 300;
@@ -17,6 +17,7 @@ export const IP_DAILY_LIMIT = 20;
 
 const keys = {
   code: (h: string) => `otp:${h}`,
+  attempts: (h: string) => `otp:attempts:${h}`,
   cooldown: (h: string) => `otp:cooldown:${h}`,
   hour: (h: string) => `otp:hour:${h}`,
   ip: (ip: string, now: Date) => `otp:ip:${ip}:${new Date(now.getTime() + 8 * 3_600_000).toISOString().slice(0, 10).replaceAll('-', '')}`,
@@ -49,30 +50,36 @@ export async function sendOtp(deps: OtpDeps, p: { phone: string; phoneHash: stri
   }
 
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
-  await deps.redis.set(keys.code(p.phoneHash), JSON.stringify({ codeHash: codeHash(p.phoneHash, code), attempts: 0 }), 'EX', OTP_TTL_SEC);
+  await deps.redis.set(keys.code(p.phoneHash), JSON.stringify({ codeHash: codeHash(p.phoneHash, code) }), 'EX', OTP_TTL_SEC);
+  await deps.redis.del(keys.attempts(p.phoneHash));
   if ((await deps.redis.incr(keys.hour(p.phoneHash))) === 1) await deps.redis.expire(keys.hour(p.phoneHash), 3600);
   if ((await deps.redis.incr(ipKey)) === 1) await deps.redis.expire(ipKey, 86_400);
   await deps.sms.sendOtp(p.phone, code);
 }
 
-/** 校验验证码：成功后作废（只能用一次）；错误时返回剩余次数，第 5 次错误后作废 */
+/**
+ * 校验验证码：成功后作废（只能用一次）；错误时返回剩余次数，第 5 次错误后作废。
+ * 先原子地给错误次数计数器加 1 再比较：并发请求各自拿到不同的序号，超过 5 的直接拒绝，不会被并发绕过。
+ */
 export async function verifyOtp(redis: Redis, phoneHash: string, code: string): Promise<void> {
   const key = keys.code(phoneHash);
+  const aKey = keys.attempts(phoneHash);
   const raw = await redis.get(key);
   if (!raw) throw new HttpError(401, 'OTP_INVALID', '验证码已失效，请重新获取', { remaining: 0 });
-  const stored = JSON.parse(raw) as { codeHash: string; attempts: number };
+  const n = await redis.incr(aKey);
+  if (n === 1) await redis.expire(aKey, OTP_TTL_SEC);
+  const tooMany = async () => {
+    await redis.del(key, aKey);
+    return new HttpError(401, 'OTP_INVALID', '验证码错误次数太多，请重新获取', { remaining: 0 });
+  };
+  if (n > OTP_MAX_ATTEMPTS) throw await tooMany();
+  const stored = JSON.parse(raw) as { codeHash: string };
   const a = Buffer.from(stored.codeHash, 'hex');
   const b = Buffer.from(codeHash(phoneHash, code.trim()), 'hex');
   if (a.length === b.length && timingSafeEqual(a, b)) {
-    await redis.del(key);
+    await redis.del(key, aKey);
     return;
   }
-  const attempts = stored.attempts + 1;
-  if (attempts >= OTP_MAX_ATTEMPTS) {
-    await redis.del(key);
-    throw new HttpError(401, 'OTP_INVALID', '验证码错误次数太多，请重新获取', { remaining: 0 });
-  }
-  const ttl = await redis.ttl(key);
-  await redis.set(key, JSON.stringify({ ...stored, attempts }), 'EX', Math.max(ttl, 1));
-  throw new HttpError(401, 'OTP_INVALID', '验证码不正确', { remaining: OTP_MAX_ATTEMPTS - attempts });
+  if (n >= OTP_MAX_ATTEMPTS) throw await tooMany();
+  throw new HttpError(401, 'OTP_INVALID', '验证码不正确', { remaining: OTP_MAX_ATTEMPTS - n });
 }
