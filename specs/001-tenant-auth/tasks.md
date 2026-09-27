@@ -171,24 +171,24 @@ description: "Task list for 001-tenant-auth"
 
 **Independent Test**: quickstart 2.5；US5-1 到 US5-4
 
-- [ ] T039 [US5] 在 `server/prisma/schema.prisma` 中新增 DeviceToken，字段与 data-model §4 一致（deviceLabel「≤ 40」），执行 `prisma migrate dev --name auth_devices`
-- [ ] T040 [P] [US5] 编写 `server/tests/integration/auth/us5-devices.test.ts`：
+- [X] T039 [US5] 在 `server/prisma/schema.prisma` 中新增 DeviceToken，字段与 data-model §4 一致（deviceLabel「≤ 40」），执行 `prisma migrate dev --name auth_devices`
+- [X] T040 [P] [US5] 编写 `server/tests/integration/auth/us5-devices.test.ts`：
   - US5-1 到 US5-4
   - 不在白名单中的 extensionId 被拒绝
   - 令牌明文只在签发时返回一次
   - 成员被移除后，他的设备令牌失效（与 T029 联动）
   - VIEWER 的令牌调用上传或绑定接口返回 403 `FORBIDDEN_ROLE`
-- [ ] T041 [US5] 实现 `server/src/auth/device-token.ts` 和 `server/src/auth/device-token-resolver.ts`（research R3）：
+- [X] T041 [US5] 实现 `server/src/auth/device-token.ts` 和 `server/src/auth/device-token-resolver.ts`（research R3）：
   - `issue(session, {extensionId, tenantId, deviceLabel})`：extensionId 必须在 `EXTENSION_ID_ALLOWLIST` 中，tenantId 必须是本人所属的租户
   - `resolve(bearer)`：已撤销、已过期、成员关系不存在或用户已停用时返回 401；每次使用把有效期延长 30 天（最多每 10 分钟写一次库）
   - `revoke`、`revokeAllForMember`（供 T029 调用）
 
   在 T011 的登记表中注册
-- [ ] T042 [US5] 实现：
+- [X] T042 [US5] 实现：
   - Route Handler `web/app/api/devices/**`
   - connect 页面 `web/app/extension/connect/page.tsx`：属于多个租户时先选择租户；签发后调用 `chrome.runtime.sendMessage(ext, {type: 'DEVICE_TOKEN', token})`
   - 设备管理页 `web/app/(app)/settings/devices/page.tsx`
-- [ ] T043 [US5] 在 T015 中补充用例：用租户 A 的设备令牌访问租户 B 的店铺，返回 404
+- [X] T043 [US5] 在 T015 中补充用例：用租户 A 的设备令牌访问租户 B 的店铺，返回 404
 
 ---
 

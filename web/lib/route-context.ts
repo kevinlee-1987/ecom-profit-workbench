@@ -1,4 +1,5 @@
 import { loadAuthConfig } from '@pdd-profit/server/auth/config.js';
+import { resolveDeviceToken } from '@pdd-profit/server/auth/device-token.js';
 import { resolveRequestUser, type RequestAuthDeps } from '@pdd-profit/server/auth/request-auth.js';
 import { resolveSession, type SessionIdentity, type UserContext } from '@pdd-profit/server/auth/session-resolver.js';
 import { assertSameOrigin, readCookie, SESSION_COOKIE } from '@pdd-profit/server/auth/session.js';
@@ -24,7 +25,10 @@ export interface RouteGuardInfo {
 
 let deps: RequestAuthDeps | null = null;
 export function requestAuthDeps(): RequestAuthDeps {
-  deps ??= { db: ingestDeps().db, devAuth: process.env.DEV_AUTH === '1' };
+  if (!deps) {
+    const db = ingestDeps().db;
+    deps = { db, devAuth: process.env.DEV_AUTH === '1', deviceTokens: (token) => resolveDeviceToken(db, token) };
+  }
   return deps;
 }
 /** 仅供测试和组装：替换身份解析依赖（例如接入设备令牌解析） */

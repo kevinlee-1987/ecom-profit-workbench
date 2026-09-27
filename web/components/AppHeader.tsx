@@ -22,6 +22,7 @@ const NAV = [
   { href: '/settings/seller-fee', label: '面单包材' },
   { href: '/settings/stores', label: '店铺' },
   { href: '/settings/members', label: '成员' },
+  { href: '/settings/devices', label: '插件' },
 ];
 
 /** 登录后的顶部栏（001 T022）：导航、租户切换 / 新建、店铺切换、退出 */
