@@ -37,7 +37,7 @@ description: "Task list for 006-profit-dashboard"
 
 - [ ] T001 在 `web/package.json` 中加入 `recharts`（dependencies）以及 `vitest`、`@playwright/test`（devDependencies，已有则跳过），版本先用 Context7 核对当时最新的稳定版再锁定（research R12）；增加脚本 `test`（vitest）和 `e2e`（playwright）
 - [ ] T002 [P] 创建 `web/vitest.config.ts`（project `api`：`tests/api/**`，使用 `DATABASE_URL_TEST`、`REDIS_URL_TEST`，与 `server/docker-compose.test.yml` 一致）和 `web/playwright.config.ts`（两个 project：桌面 Chrome 1440×900、手机视口 390×844；webServer 以测试环境启动 `next dev`，启动前运行 T012 的 seed）
-- [ ] T003 [P] 在 `web/eslint.config.js` 中对 `web/app/(app)/dashboard/**` 和 `web/components/dashboard/**` 开启 `@typescript-eslint/no-explicit-any: error`，并用 `no-restricted-syntax` 禁止 `parseFloat(...)` 和 `Number(...)`，唯一例外是 `web/components/dashboard/TrendChart.tsx`（图表只在计算像素位置时转 Number，research R12）
+- [X] T003 [P] 在 `web/eslint.config.js` 中对 `web/app/(app)/dashboard/**` 和 `web/components/dashboard/**` 开启 `@typescript-eslint/no-explicit-any: error`，并用 `no-restricted-syntax` 禁止 `parseFloat(...)` 和 `Number(...)`，唯一例外是 `web/components/dashboard/TrendChart.tsx`（图表只在计算像素位置时转 Number，research R12）
 
 ---
 
@@ -45,18 +45,18 @@ description: "Task list for 006-profit-dashboard"
 
 **Purpose**: 筛选条件、比率、提示判定和展示文案，全部可以离线测试
 
-- [ ] T004 [P] 在 `server/src/dashboard/types.ts` 中定义 data-model C1–C8 的类型：`DashboardScope`、`DashboardFilter`、`RunSnapshot`（`{[storeId]: {activeRunId: string | null, rebuilding: boolean}}`）、`AlertSet`、`BreakevenView`、`OverviewView`、`ProductRankView`、`StoresOverviewView`、`FunnelView`；所有金额和比率字段的类型都是 `DecimalString`（品牌类型的 string），禁止 number
-- [ ] T005 [P] 编写 `server/tests/unit/dashboard/filter.test.ts`，覆盖 data-model C2 和 D：
+- [X] T004 [P] 在 `server/src/dashboard/types.ts` 中定义 data-model C1–C8 的类型：`DashboardScope`、`DashboardFilter`、`RunSnapshot`（`{[storeId]: {activeRunId: string | null, rebuilding: boolean}}`）、`AlertSet`、`BreakevenView`、`OverviewView`、`ProductRankView`、`StoresOverviewView`、`FunnelView`；所有金额和比率字段的类型都是 `DecimalString`（品牌类型的 string），禁止 number
+- [X] T005 [P] 编写 `server/tests/unit/dashboard/filter.test.ts`，覆盖 data-model C2 和 D：
   - 预设 `today` `yesterday` `last7` `last30` `thisMonth` `lastMonth` 按北京时间（UTC+8）推出 from/to，在 UTC 16:00 前后各测一次
   - `granularity=week` 时周从周一开始
   - `from < visibleFrom` 时截取到 visibleFrom 并返回 `clampedFrom = true`；`visibleFrom = null` 时不截取
   - 「`window` 必须 ≤ visibleDays（不限时任意）」：免费版（7 天）传 14 → 回退默认值 7，并返回校验错误供 Route Handler 输出 `400 VALIDATION`
   - 「`from ≤ to`；自定义范围最长 366 天」；「`sort` 只接受各视图白名单中的字段；`pageSize ≤ 200`」
   - `stores=all` 与显式 id 列表的解析；缺少参数时用传入的偏好（Cookie）补全
-- [ ] T006 实现 `server/src/dashboard/filter.ts` 的 `parseFilter(searchParams, {view, visibleFrom, visibleDays, prefs, now})`，返回 `{filter, clampedFrom, errors}`，让 T005 通过（依赖 T004）
-- [ ] T007 [P] 编写 `server/tests/unit/dashboard/ratios.test.ts`：`ratio(num, den)` 在 den = 0 时返回 null；利润率 = combinedProfit ÷ income；多店合计后重新相除，不对各店比率求平均（例：A 店 100/1000、B 店 0/10 → 合计 100/1010，而不是 5%）；下单转化率、支付转化率、退款率的分子分母与 research R10 一致；全部用 Decimal，结果为 `DecimalString`
-- [ ] T008 实现 `server/src/dashboard/ratios.ts`，让 T007 通过（依赖 T004）
-- [ ] T009 [P] 编写 `server/tests/unit/dashboard/alerts.test.ts`，逐条覆盖 research R6 的判定表：
+- [X] T006 实现 `server/src/dashboard/filter.ts` 的 `parseFilter(searchParams, {view, visibleFrom, visibleDays, prefs, now})`，返回 `{filter, clampedFrom, errors}`，让 T005 通过（依赖 T004）
+- [X] T007 [P] 编写 `server/tests/unit/dashboard/ratios.test.ts`：`ratio(num, den)` 在 den = 0 时返回 null；利润率 = combinedProfit ÷ income；多店合计后重新相除，不对各店比率求平均（例：A 店 100/1000、B 店 0/10 → 合计 100/1010，而不是 5%）；下单转化率、支付转化率、退款率的分子分母与 research R10 一致；全部用 Decimal，结果为 `DecimalString`
+- [X] T008 实现 `server/src/dashboard/ratios.ts`，让 T007 通过（依赖 T004）
+- [X] T009 [P] 编写 `server/tests/unit/dashboard/alerts.test.ts`，逐条覆盖 research R6 的判定表：
   - ORDER / BILL / PROMO / PRODUCT 任一类 `lastSuccessAt` 早于 24 小时前 → 同步超时，带 kind、lastSuccessAt、lastFailure；恰好 24 小时不算超时
   - 从未成功时以 `Store.boundAt` 起算；绑定不满 24 小时且没有任何一类成功过 → `firstSyncPending`，不报同步超时
   - `syncEnabled = false` → `syncPaused`，且不再报同步超时
@@ -64,8 +64,8 @@ description: "Task list for 006-profit-dashboard"
   - costCoverage 为 `"0.9499"` → belowThreshold；`"0.95"` → 不低于（Decimal 比较，不转 number）
   - RunSnapshot 中 `rebuilding = true` → 只对该店报重算中
   - `dataUpdatedAt` = 所选店铺 ORDER 类 `lastSuccessAt` 中最早的一个；有店铺从未成功时为 null
-- [ ] T010 实现 `server/src/dashboard/alerts.ts` 的纯函数 `evaluateAlerts(input, now)`：输入为各来源的原始值，输出 data-model C3 的 AlertSet，让 T009 通过（依赖 T004）
-- [ ] T011 [P] 实现 `web/lib/dashboard/labels.ts`：005 的 Verdict（`PROFIT` 盈利｜`NEAR_BREAKEVEN` 接近保本｜`LOSS` 亏钱｜`NO_SPEND` 无花费｜`SPEND_NO_SALES` 有花费无成交（全亏）｜`UNKNOWN` 无法判断（成本缺失））、商品 flag（`LOSS_WITHOUT_PROMO` 不推广也亏损｜`INSUFFICIENT_DATA` 数据不足｜`OK`）、Source（`ORDER` 订单报表｜`COST_TABLE` 成本表｜`FEE_RULE` 费率规则｜`SELLER_CONFIG` 卖家费用设置｜`PROMO_REPORT` 推广报表｜`HISTORICAL_RATE` 历史退款率估算｜`BILL` 平台账单｜`REFUND` 退款冲回）、FeeKind、ProfitStatus、003 的报表 kind（订单 / 资金 / 推广 / 商品）的中文文案；每张表都用 `satisfies Record<枚举, string>` 保证不漏值（contracts/pages.md 第 5、7 节）
+- [X] T010 实现 `server/src/dashboard/alerts.ts` 的纯函数 `evaluateAlerts(input, now)`：输入为各来源的原始值，输出 data-model C3 的 AlertSet，让 T009 通过（依赖 T004）
+- [X] T011 [P] 实现 `web/lib/dashboard/labels.ts`：005 的 Verdict（`PROFIT` 盈利｜`NEAR_BREAKEVEN` 接近保本｜`LOSS` 亏钱｜`NO_SPEND` 无花费｜`SPEND_NO_SALES` 有花费无成交（全亏）｜`UNKNOWN` 无法判断（成本缺失））、商品 flag（`LOSS_WITHOUT_PROMO` 不推广也亏损｜`INSUFFICIENT_DATA` 数据不足｜`OK`）、Source（`ORDER` 订单报表｜`COST_TABLE` 成本表｜`FEE_RULE` 费率规则｜`SELLER_CONFIG` 卖家费用设置｜`PROMO_REPORT` 推广报表｜`HISTORICAL_RATE` 历史退款率估算｜`BILL` 平台账单｜`REFUND` 退款冲回）、FeeKind、ProfitStatus、003 的报表 kind（订单 / 资金 / 推广 / 商品）的中文文案；每张表都用 `satisfies Record<枚举, string>` 保证不漏值（contracts/pages.md 第 5、7 节）
 - [ ] T012 [P] 实现 `server/tests/fixtures/dashboard/builders.ts`（ProfitDaily、PlanProfitability、ProductBreakeven、OrderProfit、SyncStatus、ProductDaily、PromoRealtimeSnapshot 的构造器，金额一律用字符串）和 `server/tests/fixtures/dashboard/seed.ts`，按 quickstart.md「前置条件」生成：租户 A 3 家店 × 90 天 × 约 200 个商品，六种计划标记各至少一例；店铺 1 面单包材未设置、成本覆盖率 90%、订单报表最后成功在 25 小时前；店铺 3 `syncEnabled = false`；租户 B 1 家店、免费版
 
 ---
