@@ -285,6 +285,15 @@ description: "Task list for 005-profit-engine"
 
 ---
 
+## Phase 10: 来自 006 的配套任务
+
+- [ ] T084 ProfitDaily 增加综合利润（006 research R5、本功能 data-model C8、FR-019）：在 `server/prisma/schema.prisma` 的 ProfitDaily 上新增 `combinedProfit`（Money）、`settledOrderCount`（int）、`settledIncome`（Money）、`promoPendingCount`（int，`promoPending = true` 的订单数），并新增索引 `(tenantId, runId, dateBasis, bizDate)` 和 `(tenantId, runId, dateBasis, productId, bizDate)`，执行 `prisma migrate dev --name profit_daily_combined`；在 `server/src/profit/jobs/aggregate-daily.ts` 的 ORDER_DATE（T039）和 SETTLEMENT_DATE（T060）两种口径中写入：combinedProfit = Σ（订单 actualProfit 有值 ? actualProfit : estimatedProfit），不含 costMissing 订单；settledOrderCount / settledIncome 为 actualProfit 有值的订单数和成交额；`byFeeKind[k].combined` 对已对账订单取 basis = ACTUAL 的行、其余取 ESTIMATED 的行。在 `server/tests/integration/profit/us1-estimate.test.ts` 和 `us3-reconcile.test.ts` 中补充断言：部分订单已对账时 combinedProfit 等于逐单合成的结果
+- [ ] T085 PlanProfitability 增加 `productDetail`（本功能 data-model C10、006 FR-011）：`server/src/profit/core/plan-verdict.ts` 的 `planVerdict()` 同时返回所推各商品的 `{productId, spend, gmv, gmvShare, breakevenRoi?, flag}`，gmvShare 之和必须严格等于 1（用 T006 的 `largestRemainder`，unit 取 `'0.00000001'`，与比率列 `Decimal(12,8)` 一致）；在 schema 中新增 JSON 列并执行 `prisma migrate dev --name plan_product_detail`；`server/src/profit/jobs/breakeven.ts`（T050）写入该列；在 `server/tests/unit/profit/plan-verdict.test.ts` 中补充多商品计划的用例
+- [ ] T086 `server/src/profit/services/profit-query.service.ts` 的所有查询函数增加可选参数 `runs?: RunSnapshot`（006 research R4）：传入时按快照中的 activeRunId 过滤，不再各自读取 StoreProfitState；summary 返回 combinedProfit、orderCount、settledOrderCount、settledIncome、promoPendingOrderCount（ProfitDaily.promoPendingCount 之和）和 `byFeeKind[k].combined`；breakeven 的 plans 每行增加 storeId 和 productDetail，并校验 window 不超过套餐可查看天数（T083 之后生效）。补充测试：传入快照后，即使在两次查询之间切换 activeRunId，返回结果仍来自快照中的 run
+- [ ] T087 扩充 `server/src/profit/services/profit-query.service.ts`（006 contracts/dashboard-api.md 第 2 节、data-model B3）：`products` 按 (storeId, productId) 分行，增加 `q`（匹配商品名称、商品 ID、商家编码）、`costMissingOnly`，返回 productName、orderCount、combinedProfit、costMissing，`sort` 增加 combinedProfit；新增 `productSkus(scope, storeId, productId, from, to, dateBasis, runs?)` 按 SKU 汇总；`orders` 增加 productId、skuId 过滤；新增 `storesOverview(scope, storeIds, from, to, dateBasis, window, runs?)` 每店一行，含 lossPlanCount（verdict ∈ {LOSS, SPEND_NO_SALES}）；同时编写 `server/tests/integration/profit/query-006.test.ts`
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -349,7 +358,7 @@ T036 repo | T041 query service | T042 config service
 
 ## Notes
 
-- 共 83 个任务（T082–T083 是为 001 新增的配套任务）。[P] 表示改的是不同文件且没有未完成的依赖
+- 共 87 个任务（T082–T083 是为 001 新增的配套任务，T084–T087 是为 006 新增的配套任务）。[P] 表示改的是不同文件且没有未完成的依赖
 - 每完成一个任务或一组逻辑任务就提交一次
 - 所有 schema 变更都用 `prisma migrate dev`
 - 禁止出现 `any`，禁止用 float 表示金额

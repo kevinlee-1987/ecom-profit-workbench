@@ -26,6 +26,8 @@ Query: `storeIds`（逗号分隔，缺省为全部店铺）、`from`、`to`、`d
 Query: `storeIds`、`from`、`to`、`dateBasis`、`sort=profit|margin`、`order`、`page`、`pageSize`。
 返回每个商品的 income、estimatedProfit、actualProfit、margin、isLoss。
 
+> 006 对 summary、products、orders、breakeven 做了扩充（综合利润、按店分行、搜索、SKU 汇总接口、计划的商品明细），并新增 `GET /api/profit/products/:productId/skus`；以 006 contracts/dashboard-api.md 第 2 节为准。所有查询函数增加可选参数 `runs?: RunSnapshot`，同一次请求内读同一个 run（006 research R4）。
+
 ### `GET /api/profit/orders`
 Query: `storeId`、`from`、`to`、`status?`、`costMissing?`、`page`。
 返回订单利润列表，每条带 components（含 source 和 params），供追溯使用（FR-008）。

@@ -44,4 +44,6 @@
 | PUT | `/api/seller-fee/products/:productId` | `{storeId, waybillPerOrder?, packagingPerUnit?, returnRecoveryRatio?, effectiveFrom, expectedVersion?}`；没传的字段沿用店铺默认值 |
 | DELETE | `/api/seller-fee/products/:productId?storeId=&expectedVersion=` | 删除该商品的覆盖设置 |
 
+服务层另外导出只读函数 `getSellerFeeStatus(scope, storeId) → {configured: boolean}`，与 GET 接口的 `configured` 判断相同，供 006 看板的提示区使用（006 research R6）。
+
 `returnRecoveryRatio` 取值 `[0,1]`，前端以百分比显示。每次写入都会发出 `config.changed`。

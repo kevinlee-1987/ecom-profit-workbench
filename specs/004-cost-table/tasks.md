@@ -244,6 +244,12 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 ---
 
+## Phase 10: 来自 006 的配套任务
+
+- [ ] T049 在 `server/src/costs/services/seller-fee-status.ts` 中导出只读函数 `getSellerFeeStatus(scope, storeId) → {configured: boolean}`，判断规则与 `GET /api/seller-fee` 的 `configured` 相同（抽出共用函数，T037 的 service 也改为调用它），供 006 看板的提示区使用（006 research R6）；同时编写 `server/tests/unit/costs/seller-fee-status.test.ts`
+
+---
+
 ## Dependencies & Execution Order
 
 ```text
@@ -278,6 +284,6 @@ US2（T028–T031） | US4（T035–T040）
 
 ## Notes
 
-- 共 48 个任务（T048 是为 001 新增的配套任务）
+- 共 49 个任务（T048 是为 001 新增的配套任务，T049 是为 006 新增的配套任务）
 - 所有写操作都在同一个事务中写入 CostChangeLog 和 outbox
 - 金额用 Decimal，接口中以字符串传递

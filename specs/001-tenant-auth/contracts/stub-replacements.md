@@ -11,6 +11,7 @@
 | `QuotaChecker` | 003 T008（005 T073 复用） | `server/src/tenancy/quota.ts` | 按 research R11：checkUpload、checkRebuild、checkBind、checkAiDiagnosis；运营方发起的操作不计配额 | 003 T028（429）、005 T069 | 003 T062、005 T077 |
 | `AdminAuth` | 003 T057 | `server/src/auth/operator-auth.ts` | 运营方会话，必须通过 TOTP；业务接口不接受运营方会话 | 003 T055 | 003 T062 |
 | `PermissionChecker`（AllowAll / DenyAll） | 004 T005 | `server/src/shared/permissions.ts` | 按 contracts/permissions.md 的矩阵 | 004 T043 | 004 T045 |
+| `VisibleRangeProvider`（返回 null，即不限） | 006 `server/src/dashboard/stubs/visible-range.ts` | `server/src/tenancy/visible-from.ts`（T046） | 返回当前套餐允许查看的最早日期（FR-023） | 006 T066 的套餐截取测试（免费版请求 8 天前的数据被截取） | 006 T066 |
 | `MissingCostProvider` | 004 T033 | 由 005 T041 的 `missingCostSkus` 提供（与 001 无关，列在这里是为了完整） | | 004 T032 | 004 T045 |
 | 店铺绑定与转移接口（fake-001） | 002 T015 | `web/app/api/stores/**`（contracts/http-api.md） | 按 002 contracts/server-api.md 的响应格式 | 002 T016 | 002 T042 |
 | `/extension/connect` 页面（fake-001） | 002 T015 | `web/app/extension/connect/page.tsx` | extensionId 白名单；需要选择租户 | 002 T016 | 002 T042 |

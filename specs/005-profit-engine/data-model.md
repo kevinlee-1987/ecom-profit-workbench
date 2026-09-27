@@ -149,8 +149,13 @@
 | dateBasis | `ORDER_DATE` / `SETTLEMENT_DATE`（FR-016） |
 | orderCount, costMissingCount | |
 | income, estimatedProfit, actualProfit | |
-| byFeeKind | JSON：{feeKind: {estimated, actual}}，供差异报告使用（FR-019） |
+| combinedProfit | Σ（订单已对账 ? actualProfit : estimatedProfit），不含成本缺失订单（006 research R5） |
+| settledOrderCount, settledIncome | actualProfit 有值的订单数和成交额，供看板显示「已结算占比」 |
+| promoPendingCount | `promoPending = true` 的订单数，供看板提示「推广费待更新」 |
+| byFeeKind | JSON：{feeKind: {estimated, actual, combined}}，供差异报告和看板费用拆解使用（FR-019）；combined 对已对账订单取 ACTUAL 行，其余取 ESTIMATED 行 |
 | costCoverage | Ratio：有成本订单的成交额 ÷ 总成交额 |
+
+索引：`(tenantId, runId, dateBasis, bizDate)`、`(tenantId, runId, dateBasis, productId, bizDate)`（006 research R13）。
 
 ### C9. ProductBreakeven
 | 字段 | 说明 |
@@ -173,6 +178,7 @@
 | suggestedMinRoi? | 仅 LOSS 且 lossWithoutPromo = false 时有值 |
 | lossWithoutPromo | boolean；计划所推商品的加权推广前利润率 ≤ 0 时为 true，此时 breakevenRoi 为空，看板显示「不推广也亏损」 |
 | lossPer100? | 每花 100 元推广费的估算亏损 = estimatedLoss ÷ spend × 100；仅 LOSS 或 SPEND_NO_SALES 时有值 |
+| productDetail | JSON：`[{productId, spend, gmv, gmvShare, breakevenRoi?, flag}]`，计划所推各商品的明细，gmvShare 之和为 1；供 006 看板展开计划（006 FR-011） |
 
 ---
 
