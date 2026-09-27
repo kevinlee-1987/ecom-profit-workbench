@@ -148,12 +148,12 @@ description: "Task list for 005-profit-engine"
 
 ### 核心 — 测试先行
 
-- [ ] T045 [P] [US2] 编写 `server/tests/unit/profit/breakeven.test.ts`：
+- [X] T045 [P] [US2] 编写 `server/tests/unit/profit/breakeven.test.ts`：
   - US2-1：成交价 50、推广前利润 12.5 → 保本 ROI 4.00
   - US2-3：利润率 ≤ 0 → LOSS_WITHOUT_PROMO，breakevenRoi 为空
   - 两个 SKU 的利润率按成交额加权
   - 统计窗口内没有有成本的订单 → INSUFFICIENT_DATA
-- [ ] T046 [P] [US2] 编写 `server/tests/unit/profit/plan-verdict.test.ts`：
+- [X] T046 [P] [US2] 编写 `server/tests/unit/profit/plan-verdict.test.ts`：
   - US2-2：花费 1000、成交额 3000、利润率 25% → LOSS，estimatedLoss 250.00，lossPer100 25.00，suggestedMinRoi 4.00
   - US2-4：spend = 0 → NO_SPEND；gmv = 0 → SPEND_NO_SALES，不做除法（不变量 5）
   - 与保本 ROI 相差 ±10% 以内 → NEAR_BREAKEVEN
@@ -162,8 +162,8 @@ description: "Task list for 005-profit-engine"
 
 ### 核心 — 实现
 
-- [ ] T047 [P] [US2] 实现 `server/src/profit/core/breakeven.ts` 的 `productBreakeven()`：利润率 = Σ推广前利润 ÷ Σ收入，只统计有成本的订单，让 T045 通过
-- [ ] T048 [P] [US2] 实现 `server/src/profit/core/plan-verdict.ts` 的 `planVerdict()`：计划保本 ROI = Σgmv ÷ Σ(gmv × 利润率)；估算亏损 = spend − Σ(gmv × 利润率)；建议最低 ROI 向上取 2 位小数；lossPer100 = estimatedLoss ÷ spend × 100（仅 LOSS / SPEND_NO_SALES）；Σ(gmv × 利润率) ≤ 0 时按 contracts/core.md 的规则设置 lossWithoutPromo，让 T046 通过
+- [X] T047 [P] [US2] 实现 `server/src/profit/core/breakeven.ts` 的 `productBreakeven()`：利润率 = Σ推广前利润 ÷ Σ收入，只统计有成本的订单，让 T045 通过
+- [X] T048 [P] [US2] 实现 `server/src/profit/core/plan-verdict.ts` 的 `planVerdict()`：计划保本 ROI = Σgmv ÷ Σ(gmv × 利润率)；估算亏损 = spend − Σ(gmv × 利润率)；建议最低 ROI 向上取 2 位小数；lossPer100 = estimatedLoss ÷ spend × 100（仅 LOSS / SPEND_NO_SALES）；Σ(gmv × 利润率) ≤ 0 时按 contracts/core.md 的规则设置 lossWithoutPromo，让 T046 通过
 
 ### 接入（依赖 Phase 2B 和 T035）
 
@@ -288,7 +288,7 @@ description: "Task list for 005-profit-engine"
 ## Phase 10: 来自 006 的配套任务
 
 - [ ] T084 ProfitDaily 增加综合利润（006 research R5、本功能 data-model C8、FR-019）：在 `server/prisma/schema.prisma` 的 ProfitDaily 上新增 `combinedProfit`（Money）、`settledOrderCount`（int）、`settledIncome`（Money）、`promoPendingCount`（int，`promoPending = true` 的订单数），并新增索引 `(tenantId, runId, dateBasis, bizDate)` 和 `(tenantId, runId, dateBasis, productId, bizDate)`，执行 `prisma migrate dev --name profit_daily_combined`；在 `server/src/profit/jobs/aggregate-daily.ts` 的 ORDER_DATE（T039）和 SETTLEMENT_DATE（T060）两种口径中写入：combinedProfit = Σ（订单 actualProfit 有值 ? actualProfit : estimatedProfit），不含 costMissing 订单；settledOrderCount / settledIncome 为 actualProfit 有值的订单数和成交额；`byFeeKind[k].combined` 对已对账订单取 basis = ACTUAL 的行、其余取 ESTIMATED 的行。在 `server/tests/integration/profit/us1-estimate.test.ts` 和 `us3-reconcile.test.ts` 中补充断言：部分订单已对账时 combinedProfit 等于逐单合成的结果
-- [ ] T085 PlanProfitability 增加 `productDetail`（本功能 data-model C10、006 FR-011）：`server/src/profit/core/plan-verdict.ts` 的 `planVerdict()` 同时返回所推各商品的 `{productId, spend, gmv, gmvShare, breakevenRoi?, flag}`，gmvShare 之和必须严格等于 1（用 T006 的 `largestRemainder`，unit 取 `'0.00000001'`，与比率列 `Decimal(12,8)` 一致）；在 schema 中新增 JSON 列并执行 `prisma migrate dev --name plan_product_detail`；`server/src/profit/jobs/breakeven.ts`（T050）写入该列；在 `server/tests/unit/profit/plan-verdict.test.ts` 中补充多商品计划的用例
+- [ ] T085 PlanProfitability 增加 `productDetail`（本功能 data-model C10、006 FR-011；**`planVerdict()` 返回 productDetail 的部分已随 T048 实现并测试，剩余数据库列与写入**）：`server/src/profit/core/plan-verdict.ts` 的 `planVerdict()` 同时返回所推各商品的 `{productId, spend, gmv, gmvShare, breakevenRoi?, flag}`，gmvShare 之和必须严格等于 1（用 T006 的 `largestRemainder`，unit 取 `'0.00000001'`，与比率列 `Decimal(12,8)` 一致）；在 schema 中新增 JSON 列并执行 `prisma migrate dev --name plan_product_detail`；`server/src/profit/jobs/breakeven.ts`（T050）写入该列；在 `server/tests/unit/profit/plan-verdict.test.ts` 中补充多商品计划的用例
 - [ ] T086 `server/src/profit/services/profit-query.service.ts` 的所有查询函数增加可选参数 `runs?: RunSnapshot`（006 research R4）：传入时按快照中的 activeRunId 过滤，不再各自读取 StoreProfitState；summary 返回 combinedProfit、orderCount、settledOrderCount、settledIncome、promoPendingOrderCount（ProfitDaily.promoPendingCount 之和）和 `byFeeKind[k].combined`；breakeven 的 plans 每行增加 storeId 和 productDetail，并校验 window 不超过套餐可查看天数（T083 之后生效）。补充测试：传入快照后，即使在两次查询之间切换 activeRunId，返回结果仍来自快照中的 run
 - [ ] T087 扩充 `server/src/profit/services/profit-query.service.ts`（006 contracts/dashboard-api.md 第 2 节、data-model B3）：`products` 按 (storeId, productId) 分行，增加 `q`（匹配商品名称、商品 ID、商家编码）、`costMissingOnly`，返回 productName、orderCount、combinedProfit、costMissing，`sort` 增加 combinedProfit；新增 `productSkus(scope, storeId, productId, from, to, dateBasis, runs?)` 按 SKU 汇总；`orders` 增加 productId、skuId 过滤；新增 `storesOverview(scope, storeIds, from, to, dateBasis, window, runs?)` 每店一行，含 lossPlanCount（verdict ∈ {LOSS, SPEND_NO_SALES}）；同时编写 `server/tests/integration/profit/query-006.test.ts`
 
