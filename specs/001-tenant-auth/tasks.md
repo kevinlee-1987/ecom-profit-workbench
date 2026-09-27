@@ -291,3 +291,30 @@ US2（T024–T026） | US3（T027–T031） | US4（T032–T038）
 - 共 63 个任务
 - 所有写操作都在一个事务中完成，同时写 AuditLog（以及需要时的 outbox 事件）
 - 日志、AuditLog、运营后台中只出现脱敏手机号
+
+---
+
+## Quickstart 验证记录（T060）
+
+**2026-09-27**，本地测试库（docker compose `pdd-profit-test`）：
+
+| 节 | 命令 / 测试 | 结果 |
+|---|---|---|
+| 1 单元测试 | `vitest --project unit tests/unit/auth tests/unit/tenancy tests/unit/shared/permissions.test.ts` | 5 个文件、51 个用例通过 |
+| 2 集成测试 | `vitest --project integration tests/integration/auth tests/integration/tenancy`（另加 `profit/quota.test.ts`） | 12 个文件、49 个用例通过 |
+| 2 路由覆盖 | `web` 的 `vitest`（含 `write-endpoints-guarded.test.ts`） | 5 个文件、16 个用例通过 |
+
+§2 各场景对应的测试：
+
+1. 注册与 TERMS_REQUIRED：`us1-otp-login.test.ts`
+2. 验证码限频与作废：`tests/unit/auth/otp.test.ts`
+3. 运营方登录 → 一次性链接 → 再用一次已失效：`us7-operator.test.ts`
+4. VIEWER 写接口 403：`web/tests/api/write-endpoints-guarded.test.ts`；移除成员后 401、设备令牌失效：`us3-members.test.ts`、`us5-devices.test.ts`
+5. 设备令牌签发、撤销、30 天过期：`us5-devices.test.ts`
+6. 绑定、转移、冷却期与运营方批准：`us4-stores.test.ts`；B 查 A 的旧 storeId：店铺归属由 `StoreBindingLookup` 判断，005 查询、003 状态、004 成本对不属于本租户的 storeId 返回 404（各功能的跨租户测试）
+7. 删除、撤销、到期 purge：`us4-stores.test.ts`；注销租户：`tenant-delete.test.ts`
+8. FREE 店铺上限、降级只保留 1 家同步、visibleFrom 计算：`us6-plans.test.ts`。**利润查询按 visibleFrom 截取尚未接入**，由 005 T083 / 006 T066 完成后补验
+9. 运营方会话访问业务接口 401：`us1-otp-login.test.ts`；运营方接口拒绝业务会话：`write-endpoints-guarded.test.ts`
+10. 生产配置下没有替身：`no-stubs.test.ts`；002 端到端待 M0 后（002 T042）
+
+§3 人工验收（真实手机号、微信，SC-001）：等短信签名和微信开放平台资质就绪后进行。
