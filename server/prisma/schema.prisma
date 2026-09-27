@@ -247,21 +247,6 @@ model ProductDaily {
   @@map("product_daily")
 }
 
-/// 运营方重新解析的审计记录（003 T057）；001 落地后迁移到 001 的 AuditLog（003 T071）
-model AdminAuditLog {
-  id       String     @id @default(uuid())
-  tenantId String
-  operator String
-  storeId  String
-  kind     IngestKind
-  from     DateTime   @db.Date
-  to       DateTime   @db.Date
-  reason   String
-  jobId    String
-  at       DateTime   @default(now())
-
-  @@index([tenantId, storeId, at])
-}
 
 /// 实时推广快照（002 data-model §B）：只供看板展示，不发 ingest.completed，不进入 005 的计算
 model PromoRealtimeSnapshot {

@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { writeAudit } from '../../shared/audit.js';
 import { jobId } from '../../shared/job-id.js';
 import type { IngestDeps } from '../deps.js';
 import { INGEST_JOB_OPTIONS } from '../jobs/queue.js';
@@ -25,7 +25,7 @@ export const reparseRequest = z
 
 /**
  * 运营方发起重新解析（003 T057）。请求里不带 tenantId：按 storeId 反查所属租户（宪章原则 II）；
- * 每次调用写一条审计记录；不计租户配额（research R9）。
+ * 每次调用写一条审计记录（001 统一的 AuditLog，action = operator.reparse）；不计租户配额（research R9）。
  * 同一店铺同一类报表排队中的重新解析只保留一个（jobId = reparse|storeId|kind，完成后释放）。
  */
 export async function requestReparse(
@@ -40,18 +40,15 @@ export async function requestReparse(
   if (!tenantId) throw new UploadError(404, 'NOT_FOUND', '店铺不存在');
 
   const id = jobId('reparse', r.storeId, r.kind);
-  await deps.db.adminAuditLog.create({
-    data: {
-      id: randomUUID(),
-      tenantId,
-      operator,
-      storeId: r.storeId,
-      kind: r.kind,
-      from: new Date(`${r.from}T00:00:00Z`),
-      to: new Date(`${r.to}T00:00:00Z`),
-      reason: r.reason,
-      jobId: id,
-    },
+  await writeAudit(deps.db, {
+    tenantId,
+    actorType: 'OPERATOR',
+    actorId: operator,
+    action: 'operator.reparse',
+    targetType: 'Store',
+    targetId: r.storeId,
+    after: { kind: r.kind, from: r.from, to: r.to, jobId: id },
+    reason: r.reason,
   });
   await deps.queue.add(
     'ingest.reparse',

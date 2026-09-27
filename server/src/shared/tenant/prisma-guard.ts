@@ -23,6 +23,8 @@ export const GLOBAL_MODELS: ReadonlySet<string> = new Set<string>([
   'OperatorAccount',
   'OperatorSession',
   'OneTimeLoginLink',
+  // 审计日志：tenantId 可以为空（运营方的全局操作）；只经 shared/audit.ts 的 writeAudit 写入，只由运营后台查询
+  'AuditLog',
 ]);
 
 const WHERE_OPS = new Set([

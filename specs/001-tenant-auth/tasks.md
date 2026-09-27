@@ -223,21 +223,21 @@ description: "Task list for 001-tenant-auth"
 
 **Independent Test**: quickstart 2.3、2.9；US7-1 到 US7-3
 
-- [ ] T050 [US7] 在 `server/prisma/schema.prisma` 中新增 OperatorAccount、OperatorSession（带 totpVerifiedAt）、OneTimeLoginLink（「24 小时有效、只能使用一次」），字段与 data-model §1 一致，执行 `prisma migrate dev --name auth_operator`
-- [ ] T051 [P] [US7] 编写 `server/tests/integration/auth/us7-operator.test.ts`：
+- [X] T050 [US7] 在 `server/prisma/schema.prisma` 中新增 OperatorAccount、OperatorSession（带 totpVerifiedAt）、OneTimeLoginLink（「24 小时有效、只能使用一次」），字段与 data-model §1 一致，执行 `prisma migrate dev --name auth_operator`
+- [X] T051 [P] [US7] 编写 `server/tests/integration/auth/us7-operator.test.ts`：
   - 没有通过 TOTP 的运营方会话不能访问后台
   - US7-1 到 US7-3
   - 运营方会话访问 `/api/profit/*`、`/api/costs/*`、`/api/ingest/batches/*` 都返回 401（FR-027）
   - 一次性链接：可以登录一次；第二次使用或超过 24 小时都失效；`AUTH_ONE_TIME_LINK_ENABLED = false` 时返回 404
   - 每个运营操作都写了 AuditLog
-- [ ] T052 [US7] 实现 `server/src/auth/operator-auth.ts`（密码使用 argon2id，二次验证使用 TOTP，会话 Cookie 为 `op_sid`），这是 003 `AdminAuth` 的正式实现，在 T011 的登记表中注册；另写一个命令行脚本 `server/scripts/create-operator.ts`，用于创建运营方账号并生成 TOTP 密钥（只打印一次）
-- [ ] T053 [US7] 实现 `server/src/auth/one-time-link.ts`（research R7）：
+- [X] T052 [US7] 实现 `server/src/auth/operator-auth.ts`（密码使用 argon2id，二次验证使用 TOTP，会话 Cookie 为 `op_sid`），这是 003 `AdminAuth` 的正式实现，在 T011 的登记表中注册；另写一个命令行脚本 `server/scripts/create-operator.ts`，用于创建运营方账号并生成 TOTP 密钥（只打印一次）
+- [X] T053 [US7] 实现 `server/src/auth/one-time-link.ts`（research R7）：
   - `issue(operator, phone, tenantName?, consentConfirmed)`：必须确认 consentConfirmed，否则拒绝；写 AuditLog `login_link.issue`
   - `consume(token, acceptTerms)`：只能使用一次；**必须带上用户本人的 acceptTerms**，否则返回 TERMS_REQUIRED；手机号还没有账号时，按 T020 的规则创建用户（有邀请就加入，没有就建租户）
 
   实现页面 `web/app/login/link/page.tsx`（先显示协议，用户勾选同意后才调用 `POST /api/auth/link/consume`），以及对应的 Route Handler
-- [ ] T054 [US7] 实现运营方的 Route Handler `web/app/api/admin/{auth,tenants,login-links,store-transfers,audit-logs,users}/**`（其中 `users/:userId/disable` 和 `enable`：停用时在一个事务中删除该用户的全部会话、撤销全部设备令牌，并写 AuditLog），行为与 contracts/http-api.md 的「运营方后台」一节一致；设置套餐调用 T047，批准转移调用 T034 的 `approveTransferByOperator`；租户列表中只显示脱敏手机号，不包含任何经营数据
-- [ ] T055 [US7] 实现运营后台页面 `web/app/(admin)/admin/`：登录和 TOTP、租户列表和套餐设置、发放一次性链接、冷却期内的转移、审计日志查询
+- [X] T054 [US7] 实现运营方的 Route Handler `web/app/api/admin/{auth,tenants,login-links,store-transfers,audit-logs,users}/**`（其中 `users/:userId/disable` 和 `enable`：停用时在一个事务中删除该用户的全部会话、撤销全部设备令牌，并写 AuditLog），行为与 contracts/http-api.md 的「运营方后台」一节一致；设置套餐调用 T047，批准转移调用 T034 的 `approveTransferByOperator`；租户列表中只显示脱敏手机号，不包含任何经营数据
+- [X] T055 [US7] 实现运营后台页面 `web/app/(admin)/admin/`：登录和 TOTP、租户列表和套餐设置、发放一次性链接、冷却期内的转移、审计日志查询
 
 ---
 

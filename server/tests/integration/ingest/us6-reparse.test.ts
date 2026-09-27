@@ -118,8 +118,8 @@ describe('从原始文件重新解析（003 US6）', () => {
     const res = await requestReparse(env.deps, 'dev-admin', body);
     expect(res.reparseJobId).toBe(`reparse|${env.storeId}|ORDER`);
     expect(env.enqueued.at(-1)).toMatchObject({ name: 'ingest.reparse', data: { tenantId: env.tenantId, storeId: env.storeId, kind: 'ORDER' } });
-    const audit = await env.deps.db.adminAuditLog.findMany({ where: { tenantId: env.tenantId } });
-    expect(audit.map((a) => [a.operator, a.storeId, a.reason])).toEqual([['dev-admin', env.storeId, '列名修正']]);
+    const audit = await env.deps.db.auditLog.findMany({ where: { tenantId: env.tenantId, action: 'operator.reparse' } });
+    expect(audit.map((a) => [a.actorType, a.actorId, a.targetId, a.reason])).toEqual([['OPERATOR', 'dev-admin', env.storeId, '列名修正']]);
 
     await expect(requestReparse(env.deps, 'dev-admin', { ...body, storeId: 'no-such-store' })).rejects.toMatchObject({ status: 404 });
     await expect(requestReparse(env.deps, 'dev-admin', { ...body, tenantId: 'other' })).rejects.toMatchObject({ status: 400 });

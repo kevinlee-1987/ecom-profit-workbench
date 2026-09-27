@@ -2,8 +2,10 @@ import { loadAuthConfig } from '@pdd-profit/server/auth/config.js';
 import { resolveDeviceToken } from '@pdd-profit/server/auth/device-token.js';
 import { resolveRequestUser, type RequestAuthDeps } from '@pdd-profit/server/auth/request-auth.js';
 import { resolveSession, type SessionIdentity, type UserContext } from '@pdd-profit/server/auth/session-resolver.js';
-import { assertSameOrigin, readCookie, SESSION_COOKIE } from '@pdd-profit/server/auth/session.js';
+import { resolveOperator } from '@pdd-profit/server/auth/operator-auth.js';
+import { assertSameOrigin, OPERATOR_COOKIE, readCookie, SESSION_COOKIE } from '@pdd-profit/server/auth/session.js';
 import { roleCan, type Action } from '@pdd-profit/server/shared/permissions.js';
+import { adminAuth } from './admin.js';
 import { ingestDeps } from './deps.js';
 import { errorResponse, toResponse } from './http.js';
 
@@ -88,4 +90,27 @@ export function withPublic<C = unknown>(handler: (request: Request, ctx: C) => P
 /** 客户端 IP（反向代理之后取 X-Forwarded-For 的第一个） */
 export function clientIp(request: Request): string {
   return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || 'unknown';
+}
+
+/**
+ * 运营后台接口（001 research R12）：只认运营方会话 op_sid（且已通过 TOTP）。
+ * 非生产环境设置了 ADMIN_TOKEN 时，另外接受 003 时期的开发替身 `Authorization: Bearer admin:<ADMIN_TOKEN>`。
+ */
+export function withOperator<C = unknown>(handler: (request: Request, operatorId: string, ctx: C) => Promise<Response>) {
+  const wrapped = async (request: Request, ctx: C = undefined as C): Promise<Response> => {
+    try {
+      const dev = adminAuth().resolveOperator(request.headers.get('authorization'));
+      let operatorId: string;
+      if (dev) operatorId = dev;
+      else {
+        operatorId = await resolveOperator(requestAuthDeps().db, readCookie(request.headers.get('cookie'), OPERATOR_COOKIE));
+        assertSameOrigin(request, allowedOrigins(request));
+      }
+      return await handler(request, operatorId, ctx);
+    } catch (e) {
+      return toResponse(e);
+    }
+  };
+  const info: RouteGuardInfo = { kind: 'operator', action: null };
+  return Object.assign(wrapped, { [ROUTE_GUARD]: info });
 }
