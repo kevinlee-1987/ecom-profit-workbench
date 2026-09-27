@@ -5,7 +5,7 @@ import { roleCan } from '../shared/permissions.js';
 import { tenantScope } from '../shared/tenant/scope.js';
 import type { AuthConfig } from './config.js';
 import type { UserContext } from './session-resolver.js';
-import { unauthorized } from './session-resolver.js';
+import { assertTenantUsable, unauthorized } from './session-resolver.js';
 import { generateToken, hashToken } from './tokens.js';
 
 /**
@@ -54,6 +54,7 @@ export async function resolveDeviceToken(db: Db, token: string, now: Date = new 
   if (!user || user.status !== 'ACTIVE') throw invalid();
   const m = await db.membership.findFirst({ where: { tenantId: d.tenantId, userId: d.userId }, select: { role: true } });
   if (!m) throw invalid();
+  await assertTenantUsable(db, d.tenantId);
   if (now.getTime() - d.lastSeenAt.getTime() >= TOUCH_MS) {
     await db.deviceToken.updateMany({ where: { tenantId: d.tenantId, id: d.id }, data: { lastSeenAt: now, expiresAt: new Date(now.getTime() + DEVICE_TTL_MS) } });
   }

@@ -778,6 +778,8 @@ model Tenant {
   ownerUserId String
   status      TenantStatus @default(ACTIVE)
   deleteAfter DateTime?
+  /// 注销租户：全部模块确认删除完成的时间（T057）
+  purgedAt    DateTime?
   createdAt   DateTime     @default(now())
 }
 

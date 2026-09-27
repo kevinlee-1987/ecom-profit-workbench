@@ -44,7 +44,8 @@ User、OperatorAccount、Plan 这类全局身份和配置表没有 tenantId，�
 | name | ≤ 40 字符 |
 | ownerUserId | 必须与 OWNER 角色的 Membership 一致 |
 | status | `ACTIVE` \| `PENDING_DELETE` |
-| deleteAfter? | PENDING_DELETE 时为当前时间 + 30 天 |
+| deleteAfter? | PENDING_DELETE 时为当前时间 + 30 天；期间租户的业务接口一律返回 403 `TENANT_PENDING_DELETE`，只有所有者可以撤销 |
+| purgedAt? | 各模块确认 `tenant.purge` 完成、成员等租户级数据删除后设置（T057） |
 | createdAt | |
 
 ### Membership
@@ -124,7 +125,7 @@ action 包括：
 - 成员：`member.invite`、`member.remove`、`member.role_change`、`owner.transfer`
 - 套餐：`plan.set`
 - 运营：`login_link.issue`、`operator.reparse`、`user.disable`、`user.enable`
-- 租户：`tenant.create`、`tenant.delete_request`、`tenant.purged`
+- 租户：`tenant.create`、`tenant.delete_request`、`tenant.delete_cancel`、`tenant.purged`
 
 before 和 after 中**不能出现手机号明文**，只能用 phoneMasked。
 

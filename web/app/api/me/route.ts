@@ -6,16 +6,19 @@ import { withSession } from '../../../lib/route-context.js';
 
 export const runtime = 'nodejs';
 
-/** GET /api/me — 当前用户、所属租户和当前租户（页面外壳使用）；手机号只返回脱敏值 */
+/** GET /api/me — 当前用户、所属租户、当前租户及其是否待删除（页面外壳使用）；手机号只返回脱敏值 */
 export const GET = withSession(async (_request, s) => {
   const db = authDeps().db;
   const user = await db.user.findUniqueOrThrow({ where: { id: s.userId }, select: { id: true, nickname: true, phoneMasked: true, wechatUnionId: true } });
   const { wechatUnionId, ...rest } = user;
+  const active = s.tenantId ? await db.tenant.findUnique({ where: { id: s.tenantId }, select: { status: true, deleteAfter: true } }) : null;
   return Response.json({
     user: { ...rest, wechatBound: wechatUnionId !== null },
     tenants: await listUserTenants(db, s.userId),
     activeTenantId: s.tenantId,
     role: s.role,
+    // 当前租户已申请注销时，页面顶部提示并让所有者撤销（T057）
+    pendingDeleteAfter: active?.status === 'PENDING_DELETE' ? (active.deleteAfter?.toISOString() ?? null) : null,
   });
 });
 

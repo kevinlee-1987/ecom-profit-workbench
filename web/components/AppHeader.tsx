@@ -8,6 +8,7 @@ interface Me {
   tenants: Array<{ id: string; name: string; role: string }>;
   activeTenantId: string | null;
   role: string | null;
+  pendingDeleteAfter: string | null;
 }
 interface StoreItem {
   storeId: string;
@@ -67,8 +68,23 @@ export function AppHeader() {
   };
 
   const select = 'rounded border border-gray-300 px-2 py-1 text-sm';
+  const cancelDelete = async () => {
+    await postJson('/api/tenants/current/delete/cancel', {});
+    window.location.reload();
+  };
+
   return (
     <header className="border-b border-gray-200 bg-white">
+      {me?.pendingDeleteAfter && (
+        <div className="bg-red-600 px-4 py-2 text-center text-sm text-white">
+          当前租户已申请注销，数据将于 {new Date(me.pendingDeleteAfter).toLocaleDateString('zh-CN')} 永久删除，期间无法查看和同步。
+          {me.role === 'OWNER' && (
+            <button onClick={() => void cancelDelete()} className="ml-2 underline">
+              撤销注销
+            </button>
+          )}
+        </div>
+      )}
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
         <span className="font-semibold">利润工作台</span>
         <nav className="flex flex-wrap gap-4 text-sm">

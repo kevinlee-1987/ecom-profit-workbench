@@ -80,6 +80,22 @@ export default function PlanPage() {
           </button>
         </section>
       )}
+
+      <section className="space-y-2 rounded-lg border border-red-200 p-4 text-sm">
+        <h2 className="font-medium text-red-700">注销租户</h2>
+        <p className="text-gray-600">只有所有者可以操作。注销后立即停止查看和同步，30 天后永久删除全部店铺数据、成本和利润结果；30 天内可以撤销。</p>
+        <button
+          onClick={() => {
+            if (!window.confirm('确定注销当前租户吗？30 天后数据将永久删除。')) return;
+            void postJson('/api/tenants/current/delete', {})
+              .then(() => window.location.reload())
+              .catch((e: unknown) => setMsg(e instanceof ApiError ? e.message : '操作失败'));
+          }}
+          className="rounded border border-red-300 px-3 py-1.5 text-red-700"
+        >
+          注销租户
+        </button>
+      </section>
     </div>
   );
 }

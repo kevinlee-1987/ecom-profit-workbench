@@ -20,6 +20,7 @@ import { flushAlertWindows } from './shared/alert.js';
 import { startOutboxLoop } from './shared/outbox.js';
 import { ensurePlans } from './tenancy/plans.js';
 import { DbPurgeAcker, requestDuePurges } from './tenancy/purge.js';
+import { requestDueTenantPurges } from './tenancy/tenant-delete.js';
 import { reparse } from './ingest/jobs/reparse.js';
 import { replayUnemitted } from './ingest/jobs/outbox.js';
 import { sweepIncoming } from './ingest/jobs/sweep-incoming.js';
@@ -43,7 +44,7 @@ export async function ingestProcessor(deps: IngestDeps, job: Job, token?: string
     case 'alert.flush-windows':
       return flushAlertWindows(deps.redis);
     case 'tenant.purge-due':
-      return requestDuePurges(deps.db, deps.redis);
+      return (await requestDuePurges(deps.db, deps.redis)) + (await requestDueTenantPurges(deps.db));
     default:
       throw new UnrecoverableError(`未知的入库任务：${job.name}`);
   }

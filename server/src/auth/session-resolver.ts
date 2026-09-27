@@ -45,9 +45,17 @@ export async function resolveSession(db: Db, token: string | null, now: Date = n
   return { userId: session.userId, sessionId: session.id, tenantId: session.activeTenantId, role: m.role };
 }
 
+/** 租户已申请注销（待删除）时，业务接口一律拒绝；撤销注销走会话级接口（001 T057） */
+export async function assertTenantUsable(db: Db, tenantId: string): Promise<void> {
+  const t = await db.tenant.findUnique({ where: { id: tenantId }, select: { status: true } });
+  if (!t) throw unauthorized('TENANT_ACCESS_REVOKED', '租户不存在');
+  if (t.status === 'PENDING_DELETE') throw new HttpError(403, 'TENANT_PENDING_DELETE', '租户已申请注销，数据将被删除；所有者可以在账号菜单中撤销');
+}
+
 /** 业务接口：必须选中了租户 */
 export async function resolveSessionUser(db: Db, token: string | null, now: Date = new Date()): Promise<UserContext> {
   const s = await resolveSession(db, token, now);
   if (!s.tenantId || !s.role) throw unauthorized('NO_TENANT', '请先选择租户');
+  await assertTenantUsable(db, s.tenantId);
   return { scope: tenantScope(s.tenantId), userId: s.userId, role: s.role, via: 'session', sessionId: s.sessionId };
 }
