@@ -174,7 +174,11 @@ function LossPlanCard({ p, multi }: { p: Plan; multi: boolean }) {
           : p.lossWithoutPromo
             ? '不推广也亏损，请先检查成本和售价'
             : p.suggestedMinRoi
-              ? `建议将目标 ROI 调至不低于 ${p.suggestedMinRoi}`
+              ? (
+                  <>
+                    建议将目标 ROI 调至不低于 <Roi v={p.suggestedMinRoi} />
+                  </>
+                )
               : label(VERDICT_LABEL, p.verdict)}
       </p>
       {p.realtime && (
