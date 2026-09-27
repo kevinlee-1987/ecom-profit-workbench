@@ -66,7 +66,7 @@ description: "Task list for 006-profit-dashboard"
   - `dataUpdatedAt` = 所选店铺 ORDER 类 `lastSuccessAt` 中最早的一个；有店铺从未成功时为 null
 - [X] T010 实现 `server/src/dashboard/alerts.ts` 的纯函数 `evaluateAlerts(input, now)`：输入为各来源的原始值，输出 data-model C3 的 AlertSet，让 T009 通过（依赖 T004）
 - [X] T011 [P] 实现 `web/lib/dashboard/labels.ts`：005 的 Verdict（`PROFIT` 盈利｜`NEAR_BREAKEVEN` 接近保本｜`LOSS` 亏钱｜`NO_SPEND` 无花费｜`SPEND_NO_SALES` 有花费无成交（全亏）｜`UNKNOWN` 无法判断（成本缺失））、商品 flag（`LOSS_WITHOUT_PROMO` 不推广也亏损｜`INSUFFICIENT_DATA` 数据不足｜`OK`）、Source（`ORDER` 订单报表｜`COST_TABLE` 成本表｜`FEE_RULE` 费率规则｜`SELLER_CONFIG` 卖家费用设置｜`PROMO_REPORT` 推广报表｜`HISTORICAL_RATE` 历史退款率估算｜`BILL` 平台账单｜`REFUND` 退款冲回）、FeeKind、ProfitStatus、003 的报表 kind（订单 / 资金 / 推广 / 商品）的中文文案；每张表都用 `satisfies Record<枚举, string>` 保证不漏值（contracts/pages.md 第 5、7 节）
-- [ ] T012 [P] 实现 `server/tests/fixtures/dashboard/builders.ts`（ProfitDaily、PlanProfitability、ProductBreakeven、OrderProfit、SyncStatus、ProductDaily、PromoRealtimeSnapshot 的构造器，金额一律用字符串）和 `server/tests/fixtures/dashboard/seed.ts`，按 quickstart.md「前置条件」生成：租户 A 3 家店 × 90 天 × 约 200 个商品，六种计划标记各至少一例；店铺 1 面单包材未设置、成本覆盖率 90%、订单报表最后成功在 25 小时前；店铺 3 `syncEnabled = false`；租户 B 1 家店、免费版
+- [X] T012 [P] 实现 `server/tests/fixtures/dashboard/builders.ts`（ProfitDaily、PlanProfitability、ProductBreakeven、OrderProfit、SyncStatus、ProductDaily、PromoRealtimeSnapshot 的构造器，金额一律用字符串）和 `server/tests/fixtures/dashboard/seed.ts`，按 quickstart.md「前置条件」生成：租户 A 3 家店 × 90 天 × 约 200 个商品，六种计划标记各至少一例；店铺 1 面单包材未设置、成本覆盖率 90%、订单报表最后成功在 25 小时前；店铺 3 `syncEnabled = false`；租户 B 1 家店、免费版
 
 ---
 
@@ -76,15 +76,15 @@ description: "Task list for 006-profit-dashboard"
 
 **⚠️ CRITICAL**: 本阶段完成前，不能开始任何用户故事
 
-- [ ] T013 [P] 实现 `server/src/dashboard/stubs/visible-range.ts`：接口 `VisibleRangeProvider { visibleFrom(scope): Date | null; visibleDays(scope): number | null }` 和替身 `NullVisibleRangeProvider`（两者都返回 null，即不限），把替身登记到 003 T008 的 `assertNoStubsInProduction()` 中（research R7；001 contracts/stub-replacements.md 中的 `VisibleRangeProvider` 一行）
-- [ ] T014 [P] 实现 `server/src/dashboard/repo/stores.repo.ts`：`listDashboardStores(scope)` 只返回本租户 `status = ACTIVE` 的店铺 `{id, name, status, syncEnabled, boundAt}`（UNBOUND、PENDING_DELETE、TRANSFERRED_OUT 和已永久删除的都不返回）；`findOwnedStoreIds(scope, ids)` 返回其中属于本租户且 ACTIVE 的 id；函数第一个参数都是 TenantScope
-- [ ] T015 [P] 实现 `server/src/dashboard/run-snapshot.ts` 的 `loadRunSnapshot(scope, storeIds)`：一次查询读取所选店铺的 StoreProfitState，返回 RunSnapshot；没有 StoreProfitState 的店铺 `activeRunId = null`（页面按「首次同步中」处理）（research R4）
-- [ ] T016 实现 `server/src/dashboard/access.ts` 的 `requireDashboardScope({cookies, requestedStoreIds})`（依赖 T013、T014），按 research R3：
+- [X] T013 [P] 实现 `server/src/dashboard/stubs/visible-range.ts`：接口 `VisibleRangeProvider { visibleFrom(scope): Date | null; visibleDays(scope): number | null }` 和替身 `NullVisibleRangeProvider`（两者都返回 null，即不限），把替身登记到 003 T008 的 `assertNoStubsInProduction()` 中（research R7；001 contracts/stub-replacements.md 中的 `VisibleRangeProvider` 一行）
+- [X] T014 [P] 实现 `server/src/dashboard/repo/stores.repo.ts`：`listDashboardStores(scope)` 只返回本租户 `status = ACTIVE` 的店铺 `{id, name, status, syncEnabled, boundAt}`（UNBOUND、PENDING_DELETE、TRANSFERRED_OUT 和已永久删除的都不返回）；`findOwnedStoreIds(scope, ids)` 返回其中属于本租户且 ACTIVE 的 id；函数第一个参数都是 TenantScope
+- [X] T015 [P] 实现 `server/src/dashboard/run-snapshot.ts` 的 `loadRunSnapshot(scope, storeIds)`：一次查询读取所选店铺的 StoreProfitState，返回 RunSnapshot；没有 StoreProfitState 的店铺 `activeRunId = null`（页面按「首次同步中」处理）（research R4）
+- [X] T016 实现 `server/src/dashboard/access.ts` 的 `requireDashboardScope({cookies, requestedStoreIds})`（依赖 T013、T014），按 research R3：
   1. 用 `SessionResolver` 解析 `sid`；只有运营方 Cookie `op_sid` 或未登录 → `DashboardHttpError(401, 'UNAUTHENTICATED')`
   2. `PermissionChecker.can(scope, userId, 'dashboard.read')` 不通过 → 403
   3. `requestedStoreIds` 为 `all` 时取全部店铺；否则任何一个 id 不在 `findOwnedStoreIds` 结果中 → `404 NOT_FOUND`，message 固定为「店铺不存在或无权查看」，与 id 根本不存在时完全相同
   4. 返回 `DashboardScope`，其中 `visibleFrom` 来自 VisibleRangeProvider，`canWrite = {cost: can('cost.write'), sellerFee: can('sellerFee.write')}`
-- [ ] T017 编写 `server/tests/integration/dashboard/access.test.ts`：其他租户的 storeId → 404，且错误对象与不存在的 id 逐字段相等；列表中混入一个其他租户的 storeId → 404；只有 `op_sid` → 401；没有 Cookie → 401；VIEWER 通过且 `canWrite` 两项都为 false；本租户已永久删除、UNBOUND、PENDING_DELETE、TRANSFERRED_OUT 的店铺 → 404，且 `stores=all` 时不包含它们
+- [X] T017 编写 `server/tests/integration/dashboard/access.test.ts`：其他租户的 storeId → 404，且错误对象与不存在的 id 逐字段相等；列表中混入一个其他租户的 storeId → 404；只有 `op_sid` → 401；没有 Cookie → 401；VIEWER 通过且 `canWrite` 两项都为 false；本租户已永久删除、UNBOUND、PENDING_DELETE、TRANSFERRED_OUT 的店铺 → 404，且 `stores=all` 时不包含它们
 - [ ] T018 实现 `web/lib/dashboard/route.ts` 的 `dashboardRoute({schema, handler})`（依赖 T006、T015、T016）：解析会话和筛选参数 → 加载 RunSnapshot → 调用 handler；响应统一带 `rebuildingStoreIds`、`visibleFrom`、`clampedFrom`；Decimal 一律序列化为字符串，序列化时发现金额字段是 JS number 就抛错；`DashboardHttpError` 和校验错误按 005 的错误格式 `{error:{code,message}}` 输出；只导出 `GET`（contracts/dashboard-api.md 第 1 节）
 - [ ] T019 实现 `web/lib/dashboard/prefs.ts` 和 `web/lib/dashboard/page-context.ts`（依赖 T006、T016），并编写 `web/tests/api/prefs.test.ts`：
   - Cookie `dash_pref`：按 tenantId 分键的 JSON，`SameSite=Lax`、`Path=/dashboard`、有效期 1 年；只保存 stores、preset、granularity、basis、window；读取时过滤掉不属于当前租户的 storeId；解析失败时当作没有偏好（research R8）
@@ -110,7 +110,7 @@ description: "Task list for 006-profit-dashboard"
 
 **Independent Test**: 用 T012 的数据打开 `/dashboard/breakeven`，六种计划的标记、数值、建议文字、排序都正确；页面没有任何写平台后台的按钮
 
-- [ ] T022 [P] [US1] 编写 `server/tests/integration/dashboard/us1-breakeven.test.ts`：
+- [X] T022 [P] [US1] 编写 `server/tests/integration/dashboard/us1-breakeven.test.ts`：
   - US1 场景 1：花费 1,000、成交 3,000、保本 4.00 的计划出现在 lossPlans 中，actualRoi、breakevenRoi、estimatedLoss `"250.0000"`、lossPer100 `"25.0000"`、suggestedMinRoi `"4.00"` 与 005 的 PlanProfitability 逐字段相等（SC-002）
   - 场景 2：lossPlans 默认按 estimatedLoss 降序，`sort=lossPer100` 时按每 100 元亏损降序
   - 场景 3、4：`lossWithoutPromo = true` 的计划没有 breakevenRoi 和 suggestedMinRoi；SPEND_NO_SALES 进入 lossPlans，NO_SPEND 不进入
@@ -118,8 +118,8 @@ description: "Task list for 006-profit-dashboard"
   - 场景 6：今天有 PromoRealtimeSnapshot 的计划附带 `realtime`，昨天的快照不附带；有无 realtime 时 verdict 和所有合计都相同
   - 场景 7：effectiveWindowDays = 30 的商品原样返回
   - 多商品计划的 productDetail 中 gmvShare 之和为 1
-- [ ] T023 [P] [US1] 实现 `server/src/dashboard/repo/promo-realtime.repo.ts` 的 `todayRealtime(scope, storeIds, now)`：只取北京时间今天的 PromoRealtimeSnapshot，返回 `{storeId, planId, spend, gmv, capturedAt}`
-- [ ] T024 [US1] 实现 `server/src/dashboard/services/breakeven-view.ts` 的 `getBreakevenView(scope, filter, runs)`（依赖 T023 和 005 T086）：调用 005 breakeven 查询（传入 runs）；`lossPlans` = verdict ∈ {`LOSS`, `SPEND_NO_SALES`}，按 filter.sort 排序；按 (storeId, planId) 附加 realtime，只附加、不改任何值；商品列表带 productName；让 T022 通过
+- [X] T023 [P] [US1] 实现 `server/src/dashboard/repo/promo-realtime.repo.ts` 的 `todayRealtime(scope, storeIds, now)`：只取北京时间今天的 PromoRealtimeSnapshot，返回 `{storeId, planId, spend, gmv, capturedAt}`
+- [X] T024 [US1] 实现 `server/src/dashboard/services/breakeven-view.ts` 的 `getBreakevenView(scope, filter, runs)`（依赖 T023 和 005 T086）：调用 005 breakeven 查询（传入 runs）；`lossPlans` = verdict ∈ {`LOSS`, `SPEND_NO_SALES`}，按 filter.sort 排序；按 (storeId, planId) 附加 realtime，只附加、不改任何值；商品列表带 productName；让 T022 通过
 - [ ] T025 [US1] 实现 Route Handler `web/app/api/profit/breakeven/route.ts`（contracts/dashboard-api.md 第 2 节：plans 带 storeId 和 productDetail；window 超出套餐可查看天数时 `400 VALIDATION`）和 `web/app/api/dashboard/breakeven-realtime/route.ts`（第 3 节），都通过 T018 的 `dashboardRoute`
 - [ ] T026 [US1] 实现页面 `web/app/(app)/dashboard/breakeven/page.tsx` 及组件 `web/components/dashboard/breakeven/{LossPlanCard,PlanTable,ProductBreakevenTable,WindowSwitch}.tsx`，按 contracts/pages.md 第 5 节：
   - 亏钱计划卡片：实际 ROI vs 保本 ROI、估算亏损、每 100 元亏损、「建议将目标 ROI 调至不低于 {x}」；lossWithoutPromo 显示「不推广也亏损，请先检查成本和售价」；SPEND_NO_SALES 显示「有花费无成交（全亏）」
@@ -140,7 +140,7 @@ description: "Task list for 006-profit-dashboard"
 
 **Independent Test**: 用 T012 的数据分别按日、周、月查看，合计与 005 的 summary 逐项一致；切换结算日口径后数值变化；导出内容与页面一致
 
-- [ ] T029 [P] [US2] 编写 `server/tests/integration/dashboard/us2-overview.test.ts`：
+- [X] T029 [P] [US2] 编写 `server/tests/integration/dashboard/us2-overview.test.ts`：
   - 场景 1：近 30 天按日的 series 与 ProfitDaily 按日求和一致；byFeeKind 每项的 estimated、actual、combined 与 005 一致（SC-002）
   - 场景 2：按周（周一开始、北京时间）、按月汇总，三种粒度的合计完全相等
   - 场景 3：combinedProfit 是主数字；`settledIncomeRatio` = settledIncome ÷ income
@@ -149,7 +149,7 @@ description: "Task list for 006-profit-dashboard"
   - 场景 5：`basis=SETTLEMENT_DATE` 读取结算日口径的行
   - 场景 6：未匹配账单流水和未分摊推广费作为店铺层面的单独一行计入合计
   - 场景 7：overview 导出的「明细」和「合计」两个工作表与视图数据按展示规则取整后一致
-- [ ] T030 [US2] 实现 `server/src/dashboard/services/overview-view.ts` 的 `getOverviewView(scope, filter, runs)`（依赖 005 T084、T086）：调用 005 summary（带 runs、granularity、dateBasis），返回 data-model C5（含 promoPendingOrderCount）；店铺层面一行附带未匹配流水和未分摊推广费的明细入口；让 T029 通过
+- [X] T030 [US2] 实现 `server/src/dashboard/services/overview-view.ts` 的 `getOverviewView(scope, filter, runs)`（依赖 005 T084、T086）：调用 005 summary（带 runs、granularity、dateBasis），返回 data-model C5（含 promoPendingOrderCount）；店铺层面一行附带未匹配流水和未分摊推广费的明细入口；让 T029 通过
 - [ ] T031 [US2] 实现 Route Handler `web/app/api/profit/summary/route.ts`（按 contracts/dashboard-api.md 第 2 节扩充字段）和 `web/app/api/profit/variance/route.ts`（按 005 原样），都通过 `dashboardRoute`
 - [ ] T032 [US2] 实现页面 `web/app/(app)/dashboard/overview/page.tsx` 及组件 `web/components/dashboard/overview/{KpiCards,FeeBreakdownTable,VarianceDrawer,BasisSwitch,GranularitySwitch}.tsx` 和 `web/components/dashboard/TrendChart.tsx`（Client，Recharts），按 contracts/pages.md 第 6 节：
   - 指标卡的主数字是综合利润，旁边说明「已结算订单用实际利润，未结算订单用预估利润」；「展开预估 / 实际」后显示两列；显示已结算占比；`promoPendingOrderCount > 0` 时在指标卡下方提示「{n} 笔订单的推广费待更新，利润暂按不含推广费计算」
@@ -168,13 +168,13 @@ description: "Task list for 006-profit-dashboard"
 
 **Independent Test**: 分别构造四种状态，对应提示出现、文案正确、入口按权限显示；状态恢复后提示消失
 
-- [ ] T035 [P] [US3] 编写 `server/tests/integration/dashboard/us3-alerts.test.ts`：
+- [X] T035 [P] [US3] 编写 `server/tests/integration/dashboard/us3-alerts.test.ts`：
   - 场景 1–3：店铺 1 同时出现同步超时（kind = ORDER，带 lastSuccessAt 和 lastFailure）、面单包材未设置、成本覆盖率 90% 三条，缺失商品清单按成交额降序、最多 20 条
   - 场景 4：对店铺 2 设置 rebuildingRunId → 只有店铺 2 报重算中；**在同一次请求的两次查询之间切换 activeRunId**（测试中通过钩子模拟），返回的所有数字仍来自切换前的 run（research R4、FR-020）
   - 场景 5：VIEWER 的 AlertSet 中 `canWrite` 为 false
   - 场景 6：所有报表都在 24 小时内成功时没有同步提示，dataUpdatedAt 有值
   - 店铺 3（`syncEnabled = false`）只报已暂停，不报同步超时；刚绑定 2 小时、没有任何成功记录的店铺报首次同步中
-- [ ] T036 [US3] 实现 `server/src/dashboard/repo/sync.repo.ts`（读取所选店铺的 SyncStatus）和 `server/src/dashboard/services/alerts.service.ts` 的 `collectAlerts(scope, filter, runs)`（依赖 T010、004 T049）：汇总 SyncStatus、Store、004 `getSellerFeeStatus`、005 summary 的 costCoverage 和 missingCostProducts、RunSnapshot，交给 `evaluateAlerts`；让 T035 通过
+- [X] T036 [US3] 实现 `server/src/dashboard/repo/sync.repo.ts`（读取所选店铺的 SyncStatus）和 `server/src/dashboard/services/alerts.service.ts` 的 `collectAlerts(scope, filter, runs)`（依赖 T010、004 T049）：汇总 SyncStatus、Store、004 `getSellerFeeStatus`、005 summary 的 costCoverage 和 missingCostProducts、RunSnapshot，交给 `evaluateAlerts`；让 T035 通过
 - [ ] T037 [US3] 实现 Route Handler `web/app/api/dashboard/alerts/route.ts`（contracts/dashboard-api.md 第 3 节），通过 `dashboardRoute`
 - [ ] T038 [US3] 实现 `web/components/dashboard/AlertStack.tsx` 并放入 T021 布局的提示区插槽，在页脚显示「数据更新于 {时间}」：
   - 顺序和文案按 contracts/pages.md 第 3 节：重算中 → 同步超时 → 已暂停同步 → 首次同步中 → 面单包材未设置 → 成本覆盖率不足 → 范围被截取
@@ -193,14 +193,14 @@ description: "Task list for 006-profit-dashboard"
 
 **Independent Test**: 排序、标红、成本缺失分组正确；下钻到订单后费用来源、参数、状态历史与 005 记录一致
 
-- [ ] T041 [P] [US4] 编写 `server/tests/integration/dashboard/us4-products.test.ts`：
+- [X] T041 [P] [US4] 编写 `server/tests/integration/dashboard/us4-products.test.ts`：
   - 场景 1：按 combinedProfit 升序，亏损商品在前且 `isLoss = true`；margin = combinedProfit ÷ income
   - 场景 2：productSkus 各 SKU 合计等于该商品合计
   - 场景 3：订单的 components（金额、source、params）和 events 与 005 的 OrderProfitComponent、OrderProfitEvent 逐条相等
   - 场景 4：全部订单成本缺失的商品 `costMissing = true`，不出现在排序结果中，出现在单独分组
   - 场景 5：`q` 分别按商品名称、商品 ID、商家编码匹配
   - 多店时同一商家编码按店铺分成两行（US5 场景 5）
-- [ ] T042 [US4] 实现 `server/src/dashboard/services/product-rank.ts`（`getProductRank`、`getProductDrilldown`）和 `server/src/dashboard/services/order-trace.ts`（`getOrderTrace`，依赖 005 T087）：成本缺失的商品单独分组；排序和分页在数据库中完成，作用于全部数据；让 T041 通过
+- [X] T042 [US4] 实现 `server/src/dashboard/services/product-rank.ts`（`getProductRank`、`getProductDrilldown`）和 `server/src/dashboard/services/order-trace.ts`（`getOrderTrace`，依赖 005 T087）：成本缺失的商品单独分组；排序和分页在数据库中完成，作用于全部数据；让 T041 通过
 - [ ] T043 [US4] 实现 Route Handler `web/app/api/profit/products/route.ts`、`web/app/api/profit/products/[productId]/skus/route.ts`、`web/app/api/profit/orders/route.ts`、`web/app/api/profit/orders/[orderId]/events/route.ts`（contracts/dashboard-api.md 第 2 节；`orderId` 为平台订单号，必须带 storeId，按 (storeId, orderNo) 查询）；productId、orderNo 属于其他租户的店铺时返回 404
 - [ ] T044 [US4] 实现页面 `web/app/(app)/dashboard/products/page.tsx`、`web/app/(app)/dashboard/products/[storeId]/[productId]/page.tsx`、`web/app/(app)/dashboard/orders/[storeId]/[orderNo]/page.tsx`，按 contracts/pages.md 第 7 节：搜索框、排序切换、LossBadge、成本缺失分组（补录入口按权限）；商品下钻显示 SKU 汇总和订单列表；订单追溯显示成交收入、每项费用（金额、来源中文名、参数）、利润状态和状态变化时间线
 - [ ] T045 [US4] 在 T020 的注册表中注册导出 view `products`（列按 contracts/dashboard-api.md 第 3 节），并在排行页放置 ExportButton
@@ -216,11 +216,11 @@ description: "Task list for 006-profit-dashboard"
 
 **Independent Test**: 3 家店的租户，合并视图合计等于各店之和；切换单店后只显示该店数据；暂停同步的店铺有标注
 
-- [ ] T047 [P] [US5] 编写 `server/tests/integration/dashboard/us5-stores.test.ts`：
+- [X] T047 [P] [US5] 编写 `server/tests/integration/dashboard/us5-stores.test.ts`：
   - 场景 1：`stores=all` 时 overview、products、breakeven 的金额合计等于三家店分别查询之和
   - 场景 2：storesOverview 每店一行，合计行金额求和、margin 用合计重新计算（FR-025）；lossPlanCount = 默认统计期内 verdict ∈ {LOSS, SPEND_NO_SALES} 的计划数；按任一指标排序
   - 场景 4：店铺 3 `syncPaused = true`，数据照常返回
-- [ ] T048 [US5] 实现 `server/src/dashboard/services/stores-overview.ts` 的 `getStoresOverview(scope, filter, runs)`（依赖 005 T087、T008、T036）：在 005 `storesOverview` 的结果上加 syncPaused、syncStale 和合计行；让 T047 通过
+- [X] T048 [US5] 实现 `server/src/dashboard/services/stores-overview.ts` 的 `getStoresOverview(scope, filter, runs)`（依赖 005 T087、T008、T036）：在 005 `storesOverview` 的结果上加 syncPaused、syncStale 和合计行；让 T047 通过
 - [ ] T049 [US5] 实现 Route Handler `web/app/api/dashboard/stores-overview/route.ts`（contracts/dashboard-api.md 第 3 节）
 - [ ] T050 [US5] 实现页面 `web/app/(app)/dashboard/stores/page.tsx`，按 contracts/pages.md 第 8 节：每店一行 + 合计行，同步状态用图标加文字；点击店名把筛选栏切到该店并进入利润总览；在 FilterBar 中确认多选店铺在切换看板时保持、关闭浏览器再打开时从 Cookie 恢复（场景 3）
 - [ ] T051 [P] [US5] 编写 `web/tests/api/stores-overview.test.ts`：正常响应和负向清单全部用例
@@ -235,13 +235,13 @@ description: "Task list for 006-profit-dashboard"
 
 **Independent Test**: 示例商品的访客、下单、支付、退款、转化率和利润都与来源一致；缺数据显示「暂无数据」，分母为 0 显示「—」
 
-- [ ] T052 [P] [US6] 编写 `server/tests/integration/dashboard/us6-funnel.test.ts`：
+- [X] T052 [P] [US6] 编写 `server/tests/integration/dashboard/us6-funnel.test.ts`：
   - 场景 1：访客 1,000、下单 60、支付 50、退款 5 单 → orderConv `"0.06"`、payConv `"0.05"`、refundRate `"0.1"`（按 Decimal 比较），同一行的 combinedProfit 与 005 一致
   - 场景 2：有利润没有 ProductDaily 的商品，漏斗字段为 null，利润字段正常
   - 场景 3：访客为 0 时 orderConv、payConv 为 null
   - 退款单数只统计所选范围内（按下单日）`refundType` 已有值的订单
-- [ ] T053 [US6] 实现 `server/src/dashboard/repo/funnel.repo.ts`：按 (storeId, productId) 汇总所选范围内的 ProductDaily，以及 003 Order 中 `refundType` 不为空的订单数（按 bizDate）；函数第一个参数是 TenantScope
-- [ ] T054 [US6] 实现 `server/src/dashboard/services/funnel.ts` 的 `getFunnelView(scope, filter, runs)`（依赖 T008、T053、005 T087）：与 005 的商品汇总按 (storeId, productId) 合并，比率用 `ratios.ts` 计算（research R10）；支持按 visitors、payConv、combinedProfit、margin 排序和分页；让 T052 通过
+- [X] T053 [US6] 实现 `server/src/dashboard/repo/funnel.repo.ts`：按 (storeId, productId) 汇总所选范围内的 ProductDaily，以及 003 Order 中 `refundType` 不为空的订单数（按 bizDate）；函数第一个参数是 TenantScope
+- [X] T054 [US6] 实现 `server/src/dashboard/services/funnel.ts` 的 `getFunnelView(scope, filter, runs)`（依赖 T008、T053、005 T087）：与 005 的商品汇总按 (storeId, productId) 合并，比率用 `ratios.ts` 计算（research R10）；支持按 visitors、payConv、combinedProfit、margin 排序和分页；让 T052 通过
 - [ ] T055 [US6] 实现 Route Handler `web/app/api/dashboard/funnel/route.ts` 和页面 `web/app/(app)/dashboard/funnel/page.tsx`，按 contracts/pages.md 第 9 节：缺少商品日数据时漏斗列合并显示「暂无数据」，分母为 0 显示「—」
 - [ ] T056 [P] [US6] 编写 `web/tests/api/funnel.test.ts`：正常响应和负向清单全部用例
 
@@ -265,7 +265,7 @@ description: "Task list for 006-profit-dashboard"
 
 ## Phase 10: 替身替换（依赖 001）
 
-- [ ] T066 001 T046 完成后，把 `NullVisibleRangeProvider` 替换为 001 的 `visibleFrom(scope)` 和套餐 `visibleDays`，并编写 `server/tests/integration/dashboard/visible-range.test.ts`：免费版租户请求 8 天前的数据时被截取且 `clampedFrom = true`；保本 ROI 的 14、30 天统计期返回 `400 VALIDATION`；运营方把租户从免费版改为付费档后，下一次请求即可查看更早数据（FR-033）。完成后在 001 contracts/stub-replacements.md 中标记（上线前必须完成）
+- [X] T066 001 T046 完成后，把 `NullVisibleRangeProvider` 替换为 001 的 `visibleFrom(scope)` 和套餐 `visibleDays`，并编写 `server/tests/integration/dashboard/visible-range.test.ts`：免费版租户请求 8 天前的数据时被截取且 `clampedFrom = true`；保本 ROI 的 14、30 天统计期返回 `400 VALIDATION`；运营方把租户从免费版改为付费档后，下一次请求即可查看更早数据（FR-033）。完成后在 001 contracts/stub-replacements.md 中标记（上线前必须完成）
 
 ---
 
