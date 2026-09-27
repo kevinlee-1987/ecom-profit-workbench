@@ -55,7 +55,8 @@ export function whereHasTenant(where: unknown): boolean {
 }
 
 function dataHasTenant(data: unknown): boolean {
-  if (Array.isArray(data)) return data.length > 0 && data.every(dataHasTenant);
+  // 空的批量写入不写任何行，放行（调用方按条件拼出的批次可能为空）
+  if (Array.isArray(data)) return data.every(dataHasTenant);
   return isObj(data) && tenantValueOk(data['tenantId']);
 }
 

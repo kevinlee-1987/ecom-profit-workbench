@@ -494,3 +494,237 @@ model SellerFeeConfig {
 
   @@index([tenantId, storeId, productId, effectiveFrom])
 }
+
+enum ProfitStatus {
+  ESTIMATED
+  PENDING_SETTLEMENT
+  ACTUAL
+  REVERSED
+}
+
+enum ProfitRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+  SUPERSEDED
+}
+
+/// 店铺的利润计算状态（005 data-model C1）：读接口只读 activeRunId 的结果
+model StoreProfitState {
+  id              String   @id @default(uuid())
+  tenantId        String
+  storeId         String
+  activeRunId     String
+  /// 不为空时看板提示「重算中」
+  rebuildingRunId String?
+  updatedAt       DateTime @default(now())
+
+  @@unique([tenantId, storeId])
+}
+
+/// 一次完整的计算结果集（005 data-model C2，research R6）
+model ProfitRun {
+  id         String          @id @default(uuid())
+  tenantId   String
+  storeId    String
+  /// INITIAL / FULL_REBUILD
+  kind       String
+  rangeFrom  DateTime?       @db.Date
+  rangeTo    DateTime?       @db.Date
+  status     ProfitRunStatus
+  reason     String
+  startedAt  DateTime        @default(now())
+  finishedAt DateTime?
+
+  @@index([tenantId, storeId, status])
+}
+
+/// 订单利润（005 data-model C3）；productId、skuId、merchantCode 冗余自订单，供汇总和查询
+model OrderProfit {
+  id                    String       @id @default(uuid())
+  tenantId              String
+  storeId               String
+  runId                 String
+  orderId               String
+  orderNo               String
+  productId             String
+  skuId                 String
+  merchantCode          String?
+  status                ProfitStatus
+  costMissing           Boolean
+  promoPending          Boolean
+  orderBizDate          DateTime     @db.Date
+  /// 结算日（该订单账单流水中最晚的发生日），未对账时为空；SETTLEMENT_DATE 口径按它归日
+  settlementBizDate     DateTime?    @db.Date
+  income                Decimal      @db.Decimal(18, 4)
+  estimatedProfit       Decimal      @db.Decimal(18, 4)
+  actualProfit          Decimal?     @db.Decimal(18, 4)
+  platformSettlementNet Decimal?     @db.Decimal(18, 4)
+  prePromoProfit        Decimal      @db.Decimal(18, 4)
+  calcVersion           Int          @default(1)
+  lastJobId             String
+  updatedAt             DateTime     @default(now())
+
+  components OrderProfitComponent[]
+
+  @@unique([runId, orderId])
+  @@index([tenantId, runId, storeId, orderBizDate])
+  @@index([tenantId, runId, storeId, productId, orderBizDate])
+  @@index([tenantId, runId, storeId, settlementBizDate])
+  @@index([tenantId, orderId])
+}
+
+/// 订单利润的费用项（005 data-model C4）
+model OrderProfitComponent {
+  id            String      @id @default(uuid())
+  tenantId      String
+  orderProfitId String
+  orderProfit   OrderProfit @relation(fields: [orderProfitId], references: [id], onDelete: Cascade)
+  feeKind       String
+  /// ESTIMATED / ACTUAL
+  basis         String
+  amount        Decimal     @db.Decimal(18, 4)
+  source        String
+  params        Json
+
+  @@unique([orderProfitId, feeKind, basis])
+  @@index([tenantId, orderProfitId])
+}
+
+/// 订单利润的状态与金额变化（005 data-model C5，只追加）；按 orderId 查询，跨 run 保留
+model OrderProfitEvent {
+  id          String        @id @default(uuid())
+  tenantId    String
+  storeId     String
+  orderId     String
+  runId       String
+  fromStatus  ProfitStatus?
+  toStatus    ProfitStatus
+  reason      String
+  before      Json?
+  after       Json
+  triggeredBy String
+  at          DateTime      @default(now())
+
+  @@index([tenantId, orderId, at])
+}
+
+/// 平台费率规则的租户覆盖值（005 data-model B1）；适配器默认值不入库
+model FeeRule {
+  id            String   @id @default(uuid())
+  tenantId      String
+  platform      String
+  storeId       String?
+  categoryId    String?
+  /// TECH_SERVICE / COMMISSION / SHIPPING_INSURANCE
+  feeKind       String
+  /// RATE_OF_INCOME / FIXED_PER_ORDER
+  method        String
+  value         Decimal  @db.Decimal(18, 8)
+  effectiveFrom DateTime @db.Date
+  createdBy     String
+  createdAt     DateTime @default(now())
+
+  @@index([tenantId, platform, feeKind])
+}
+
+/// 商品当日没有订单时的推广花费（005 data-model C7），计入店铺层面推广费
+model UnallocatedPromo {
+  id        String   @id @default(uuid())
+  tenantId  String
+  storeId   String
+  productId String
+  bizDate   DateTime @db.Date
+  amount    Decimal  @db.Decimal(18, 4)
+
+  @@unique([tenantId, storeId, productId, bizDate])
+}
+
+/// 日汇总（005 data-model C8，供 006 看板）。productId 为空的行只放店铺层面的项（未匹配流水、未分摊推广费），
+/// 店铺合计 = 同一天全部行之和（006 research R13）
+model ProfitDaily {
+  id                String   @id @default(uuid())
+  tenantId          String
+  storeId           String
+  runId             String
+  productId         String?
+  bizDate           DateTime @db.Date
+  /// ORDER_DATE / SETTLEMENT_DATE
+  dateBasis         String
+  orderCount        Int
+  costMissingCount  Int
+  income            Decimal  @db.Decimal(18, 4)
+  estimatedProfit   Decimal  @db.Decimal(18, 4)
+  actualProfit      Decimal  @db.Decimal(18, 4)
+  combinedProfit    Decimal  @db.Decimal(18, 4)
+  settledOrderCount Int
+  settledIncome     Decimal  @db.Decimal(18, 4)
+  promoPendingCount Int
+  /// 有成本订单的成交额（用于合计后重新计算覆盖率）
+  costedIncome      Decimal  @db.Decimal(18, 4)
+  costCoverage      Decimal? @db.Decimal(12, 8)
+  byFeeKind         Json
+
+  @@index([tenantId, runId, dateBasis, bizDate])
+  @@index([tenantId, runId, dateBasis, productId, bizDate])
+  @@index([tenantId, runId, storeId, dateBasis, bizDate])
+}
+
+/// 商品保本 ROI（005 data-model C9）
+model ProductBreakeven {
+  id                  String   @id @default(uuid())
+  tenantId            String
+  storeId             String
+  runId               String
+  productId           String
+  windowDays          Int
+  asOfDate            DateTime @db.Date
+  income              Decimal  @db.Decimal(18, 4)
+  prePromoProfit      Decimal  @db.Decimal(18, 4)
+  prePromoMargin      Decimal? @db.Decimal(12, 8)
+  breakevenRoi        Decimal? @db.Decimal(18, 8)
+  flag                String
+  effectiveWindowDays Int
+  skuDetail           Json
+
+  @@index([tenantId, runId, storeId, windowDays])
+}
+
+/// 推广计划盈亏（005 data-model C10）
+model PlanProfitability {
+  id               String   @id @default(uuid())
+  tenantId         String
+  storeId          String
+  runId            String
+  planId           String
+  planName         String
+  planType         String
+  windowDays       Int
+  asOfDate         DateTime @db.Date
+  spend            Decimal  @db.Decimal(18, 4)
+  gmv              Decimal  @db.Decimal(18, 4)
+  actualRoi        Decimal? @db.Decimal(18, 8)
+  breakevenRoi     Decimal? @db.Decimal(18, 8)
+  verdict          String
+  estimatedLoss    Decimal? @db.Decimal(18, 4)
+  suggestedMinRoi  Decimal? @db.Decimal(18, 2)
+  lossWithoutPromo Boolean
+  lossPer100       Decimal? @db.Decimal(18, 4)
+  productDetail    Json
+
+  @@index([tenantId, runId, storeId, windowDays])
+}
+
+/// 匹配不到订单的账单流水（005 data-model C6，FR-015），计入店铺层面的其他费用
+model UnmatchedBillFlow {
+  id         String   @id @default(uuid())
+  tenantId   String
+  storeId    String
+  billFlowId String
+  feeKind    String
+  amount     Decimal  @db.Decimal(18, 4)
+  bizDate    DateTime @db.Date
+
+  @@unique([tenantId, billFlowId])
+  @@index([tenantId, storeId, bizDate])
+}

@@ -52,4 +52,9 @@ describe('Prisma 租户守卫（005 research R12）', () => {
   it('非模型操作（如事务、raw SQL）不经过守卫', () => {
     expect(() => assertTenantScoped(undefined, '$queryRaw', {})).not.toThrow();
   });
+
+  it('空的批量写入放行；批量写入中任何一行缺 tenantId 都拦下', () => {
+    expect(() => assertTenantScoped('Order', 'createMany', { data: [] })).not.toThrow();
+    expect(() => assertTenantScoped('Order', 'createMany', { data: [{ tenantId: 't1' }, { orderNo: 'x' }] })).toThrow(TenantScopeError);
+  });
 });

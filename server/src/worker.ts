@@ -8,6 +8,11 @@ import { purgeExpiredRaw } from './ingest/jobs/purge.js';
 import { INGEST_EVENTS_QUEUE, subscribeIngestEvents } from './ingest/jobs/purge-handler.js';
 import { EventBus } from './shared/events.js';
 import { createCostDeps } from './costs/factory.js';
+import { createProfitDeps, profitMissingCostProvider } from './profit/factory.js';
+import { subscribeProfitEvents } from './profit/jobs/events.js';
+import { subscribeProfitPurge } from './profit/jobs/purge-handler.js';
+import { PROFIT_QUEUE } from './profit/jobs/queue.js';
+import { registerProfitSchedulers, startProfitWorker } from './profit/worker.js';
 import { COSTS_QUEUE } from './costs/jobs/queue.js';
 import { subscribeCostPurge } from './costs/jobs/purge-handler.js';
 import { startCostWorker, subscribeCostEvents } from './costs/worker.js';
@@ -71,7 +76,8 @@ export function startIngestWorker(deps: IngestDeps, concurrency = 4): Worker {
 async function main(): Promise<void> {
   assertNoStubsInProduction();
   const deps = createIngestDeps();
-  const costDeps = createCostDeps(deps);
+  const profitDeps = createProfitDeps(deps);
+  const costDeps = createCostDeps(deps, process.env, { missing: profitMissingCostProvider(profitDeps) });
   const acker = new LogPurgeAcker();
   assertNoStubsInProduction(); // 组装依赖时替身才会登记，再检查一次
   await replayUnemitted(deps);
@@ -82,13 +88,17 @@ async function main(): Promise<void> {
   await costScheduler.upsertJobScheduler('cost-expire-imports', { pattern: '15 * * * *' }, { name: 'cost.expire-imports' });
   startIngestWorker(deps);
   startCostWorker(costDeps);
+  await registerProfitSchedulers(profitDeps);
+  startProfitWorker(profitDeps);
   const bus = new EventBus(deps.redis);
   subscribeIngestEvents(bus, deps, acker);
   subscribeCostEvents(bus, costDeps);
   subscribeCostPurge(bus, costDeps, acker);
+  subscribeProfitEvents(bus, profitDeps);
+  subscribeProfitPurge(bus, profitDeps, acker);
   bus.startWorkers();
   startOutboxLoop(deps.db, deps.redis, bus);
-  safeLog('info', 'worker.started', { queues: [INGEST_QUEUE, INGEST_EVENTS_QUEUE, COSTS_QUEUE] });
+  safeLog('info', 'worker.started', { queues: [INGEST_QUEUE, INGEST_EVENTS_QUEUE, COSTS_QUEUE, PROFIT_QUEUE] });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

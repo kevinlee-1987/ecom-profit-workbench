@@ -8,6 +8,9 @@ export function profitLockKey(storeId: string): string {
   return `lock:profit:${storeId}`;
 }
 
-export function lockStore(redis: Redis, storeId: string): Promise<Lock | null> {
-  return tryLock(redis, profitLockKey(storeId), PROFIT_LOCK_TTL_MS);
+/** 全量重建可能超过 10 分钟，持锁时间放长到 1 小时 */
+export const REBUILD_LOCK_TTL_MS = 60 * 60 * 1000;
+
+export function lockStore(redis: Redis, storeId: string, ttlMs: number = PROFIT_LOCK_TTL_MS): Promise<Lock | null> {
+  return tryLock(redis, profitLockKey(storeId), ttlMs);
 }
