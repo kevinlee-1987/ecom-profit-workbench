@@ -4,6 +4,7 @@ import type { IngestDeps } from './ingest/deps.js';
 import { createIngestDeps } from './ingest/factory.js';
 import { markFailed, processBatch, RetryLaterError } from './ingest/jobs/process.js';
 import { INGEST_JOB_OPTIONS, INGEST_QUEUE, processPayload, reparsePayload } from './ingest/jobs/queue.js';
+import { purgeExpiredRaw } from './ingest/jobs/purge.js';
 import { reparse } from './ingest/jobs/reparse.js';
 import { replayUnemitted } from './ingest/jobs/outbox.js';
 import { sweepIncoming } from './ingest/jobs/sweep-incoming.js';
@@ -22,6 +23,8 @@ export async function ingestProcessor(deps: IngestDeps, job: Job, token?: string
       return delayOnRetryLater(job, token, () => reparse(deps, reparsePayload.parse(job.data)));
     case 'ingest.sweep-incoming':
       return sweepIncoming(deps.incoming);
+    case 'ingest.purge':
+      return purgeExpiredRaw(deps);
     default:
       throw new UnrecoverableError(`未知的入库任务：${job.name}`);
   }
@@ -64,6 +67,7 @@ async function main(): Promise<void> {
   await replayUnemitted(deps);
   const scheduler = new Queue(INGEST_QUEUE, { connection: deps.redis });
   await scheduler.upsertJobScheduler('ingest-sweep-incoming', { pattern: '0 * * * *' }, { name: 'ingest.sweep-incoming' });
+  await scheduler.upsertJobScheduler('ingest-purge', { pattern: '30 3 * * *', tz: 'Asia/Shanghai' }, { name: 'ingest.purge' });
   startIngestWorker(deps);
   safeLog('info', 'worker.started', { queues: [INGEST_QUEUE] });
 }
