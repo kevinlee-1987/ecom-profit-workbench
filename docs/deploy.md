@@ -5,6 +5,7 @@
 ## 进程与机器
 
 - 香港 VPS，Docker + PM2；web（Next.js）与 worker（`server/src/worker.ts`）分进程部署。
+  worker 启动命令：`pnpm --filter @pdd-profit/server worker`（用 tsx 运行 TypeScript 源码；Node 自带的类型剥离不会把 `.js` 导入解析到 `.ts` 文件）。
 - **web 与 worker 必须同机**，并共享临时目录 `/data/incoming`（环境变量 `INCOMING_DIR`）：上传先流式写入这里，worker 再从这里读取处理（003 research R2）。
   临时文件处理完即删除；worker 每小时清理超过 24 小时的残留文件。
 - worker 启动时依次执行：替身检查 → 组装依赖 → 补发未发出的事件 → 注册定时任务（每小时清理临时目录、每天 03:30 清理过期原始文件、每天 04:00 处理到期的待删除店铺和租户）→ 消费队列。
@@ -56,7 +57,7 @@
 后台没有注册入口，账号在服务器上用脚本创建：
 
 ```bash
-OPERATOR_PASSWORD='<至少 12 位>' pnpm --filter @pdd-profit/server exec node --experimental-strip-types scripts/create-operator.ts <用户名>
+OPERATOR_PASSWORD='<至少 12 位>' pnpm --filter @pdd-profit/server exec tsx scripts/create-operator.ts <用户名>
 ```
 
 脚本只打印一次 TOTP 密钥和认证器地址，立即用认证器 App 录入；密码不经过命令行参数。后台地址 `/admin`，登录需要密码 + 6 位动态码。

@@ -1,6 +1,6 @@
 /**
  * 创建运营方账号（001 T052）：
- *   pnpm --filter @pdd-profit/server exec node --experimental-strip-types scripts/create-operator.ts <用户名>
+ *   pnpm --filter @pdd-profit/server exec tsx scripts/create-operator.ts <用户名>
  * 密码从环境变量 OPERATOR_PASSWORD 读取（至少 12 位），不经过命令行参数，避免留在 shell 历史里。
  * TOTP 密钥只在这里打印一次，请立即用认证器 App 扫描或录入。
  */

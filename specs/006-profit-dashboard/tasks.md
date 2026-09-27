@@ -35,9 +35,9 @@ description: "Task list for 006-profit-dashboard"
 
 **Purpose**: 给 web 包补上看板需要的依赖和测试工具
 
-- [ ] T001 在 `web/package.json` 中加入 `recharts`（dependencies）以及 `vitest`、`@playwright/test`（devDependencies，已有则跳过），版本先用 Context7 核对当时最新的稳定版再锁定（research R12）；增加脚本 `test`（vitest）和 `e2e`（playwright）
-  - 2026-09-27：已加入 recharts 3.10.1（及 react-is）；vitest 早已配置。Playwright 与 e2e 脚本随 T060 再加
-- [ ] T002 [P] 创建 `web/vitest.config.ts`（project `api`：`tests/api/**`，使用 `DATABASE_URL_TEST`、`REDIS_URL_TEST`，与 `server/docker-compose.test.yml` 一致）和 `web/playwright.config.ts`（两个 project：桌面 Chrome 1440×900、手机视口 390×844；webServer 以测试环境启动 `next dev`，启动前运行 T012 的 seed）
+- [X] T001 在 `web/package.json` 中加入 `recharts`（dependencies）以及 `vitest`、`@playwright/test`（devDependencies，已有则跳过），版本先用 Context7 核对当时最新的稳定版再锁定（research R12）；增加脚本 `test`（vitest）和 `e2e`（playwright）
+  - 2026-09-27：已加入 recharts 3.10.1（及 react-is）；vitest 早已配置；@playwright/test 1.63.0 与脚本 `e2e` 随 T060 加入
+- [X] T002 [P] 创建 `web/vitest.config.ts`（project `api`：`tests/api/**`，使用 `DATABASE_URL_TEST`、`REDIS_URL_TEST`，与 `server/docker-compose.test.yml` 一致）和 `web/playwright.config.ts`（两个 project：桌面 Chrome 1440×900、手机视口 390×844；webServer 以测试环境启动 `next dev`，启动前运行 T012 的 seed）
 - [X] T003 [P] 在 `web/eslint.config.js` 中对 `web/app/(app)/dashboard/**` 和 `web/components/dashboard/**` 开启 `@typescript-eslint/no-explicit-any: error`，并用 `no-restricted-syntax` 禁止 `parseFloat(...)` 和 `Number(...)`，唯一例外是 `web/components/dashboard/TrendChart.tsx`（图表只在计算像素位置时转 Number，research R12）
 
 ---
@@ -68,6 +68,7 @@ description: "Task list for 006-profit-dashboard"
 - [X] T010 实现 `server/src/dashboard/alerts.ts` 的纯函数 `evaluateAlerts(input, now)`：输入为各来源的原始值，输出 data-model C3 的 AlertSet，让 T009 通过（依赖 T004）
 - [X] T011 [P] 实现 `web/lib/dashboard/labels.ts`：005 的 Verdict（`PROFIT` 盈利｜`NEAR_BREAKEVEN` 接近保本｜`LOSS` 亏钱｜`NO_SPEND` 无花费｜`SPEND_NO_SALES` 有花费无成交（全亏）｜`UNKNOWN` 无法判断（成本缺失））、商品 flag（`LOSS_WITHOUT_PROMO` 不推广也亏损｜`INSUFFICIENT_DATA` 数据不足｜`OK`）、Source（`ORDER` 订单报表｜`COST_TABLE` 成本表｜`FEE_RULE` 费率规则｜`SELLER_CONFIG` 卖家费用设置｜`PROMO_REPORT` 推广报表｜`HISTORICAL_RATE` 历史退款率估算｜`BILL` 平台账单｜`REFUND` 退款冲回）、FeeKind、ProfitStatus、003 的报表 kind（订单 / 资金 / 推广 / 商品）的中文文案；每张表都用 `satisfies Record<枚举, string>` 保证不漏值（contracts/pages.md 第 5、7 节）
 - [X] T012 [P] 实现 `server/tests/fixtures/dashboard/builders.ts`（ProfitDaily、PlanProfitability、ProductBreakeven、OrderProfit、SyncStatus、ProductDaily、PromoRealtimeSnapshot 的构造器，金额一律用字符串）和 `server/tests/fixtures/dashboard/seed.ts`，按 quickstart.md「前置条件」生成：租户 A 3 家店 × 90 天 × 约 200 个商品，六种计划标记各至少一例；店铺 1 面单包材未设置、成本覆盖率 90%、订单报表最后成功在 25 小时前；店铺 3 `syncEnabled = false`；租户 B 1 家店、免费版
+  - 2026-09-27：seed.ts 随 T060 实现，规模按 e2e 用例需要精简（租户 A 3 店 × 30 天、租户 B 免费版、租户 C 20 店），日期相对今天；大数据量性能见 `tests/integration/dashboard/perf.test.ts`。e2e 环境：独立库 pdd_e2e、Redis 2 号库，见 `web/tests/e2e/README.md`
 
 ---
 
@@ -255,7 +256,8 @@ description: "Task list for 006-profit-dashboard"
 - [X] T057 编写 `web/tests/api/isolation.test.ts`：扫描 `web/app/api/profit/**` 和 `web/app/api/dashboard/**` 下的全部 `route.ts`，对每个路由自动执行 contracts/dashboard-api.md 第 4 节的负向清单；发现某个路由没有登记测试参数时，测试失败（新增接口不会漏测，SC-005）
 - [X] T058 [P] 编写 `web/tests/readonly.test.ts`（FR-005、宪章原则 I）：`web/app/api/profit/**` 和 `web/app/api/dashboard/**` 的 route 文件只导出 `GET`（配置接口 fee-rules、rebuild 属于 005，不在扫描范围）；`web/app/(app)/dashboard/**` 和 `web/components/dashboard/**` 中没有 `method: 'POST' | 'PUT' | 'PATCH' | 'DELETE'` 的请求、没有 Server Action、没有指向拼多多后台的链接
 - [ ] T059 [P] 按 research R14 调整手机视口（< 768px）：FilterBar 折叠为抽屉；保本 ROI 的亏钱计划卡片单列；利润总览指标卡两列、趋势图全宽；其他表格保留前 3 列并允许横向滚动（涉及 `web/components/dashboard/**`）
-- [ ] T060 编写 Playwright 用例 `web/tests/e2e/dashboard/{breakeven,overview,stores}.spec.ts`：三条主流程（quickstart 人工验证第 1、2、5 条），并在手机视口为保本 ROI 和利润总览截图；在 20 店数据下记录保本 ROI 首屏从导航到内容可见的耗时，超过 3 秒时测试失败
+- [X] T060 编写 Playwright 用例 `web/tests/e2e/dashboard/{breakeven,overview,stores}.spec.ts`：三条主流程（quickstart 人工验证第 1、2、5 条），并在手机视口为保本 ROI 和利润总览截图；在 20 店数据下记录保本 ROI 首屏从导航到内容可见的耗时，超过 3 秒时测试失败
+  - 2026-09-27：9 个用例全部通过（桌面 8 + 手机截图 1）；20 店保本 ROI 首屏 1.7–1.9 秒（next dev、预热后）。发现并修复：亏钱计划的建议 ROI 未格式化（显示「4」而非「4.00」）
 - [ ] T061 编写 `server/tests/integration/dashboard/perf.test.ts`（设置 `RUN_PERF=1` 时才运行）：灌入 20 店 × 90 天的合成数据，breakeven、overview、products、stores-overview、funnel 五个视图和商品下钻页，各自完整的数据准备（`requireDashboardScope` + RunSnapshot + 视图查询 + `collectAlerts`）p95 ≤ 3 秒（SC-003）；超出时先检查 005 T084 的索引是否生效，仍不满足再按 research R13 评估店铺级合计行
   - 2026-09-27 实测（20 店 × 90 天 × 200 商品，约 36 万行）：首测各页 12–18 秒（逐行读入内存汇总）；改为数据库内 groupBy + jsonb_each 后，保本 ROI 306ms、利润总览 345ms、SKU 排行 584ms、多店汇总 232ms、下钻 12ms，漏斗 8.8 秒（逐页重复聚合）已改为一次取全部，复测时本机内存不足被中止，待重跑确认
 - [X] T062 [P] 编写 `server/src/dashboard/README.md`：只读边界（不写任何表、不计算利润）、RunSnapshot 的用法、提示判定规则、导出上限，以及新增看板接口时要在 T057 中登记负向测试参数

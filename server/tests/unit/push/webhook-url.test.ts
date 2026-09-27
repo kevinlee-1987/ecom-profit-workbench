@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createPushDeps } from '../../../src/push/factory.js';
 import { maskWebhook, parseWebhookUrl, redactSecrets, sendToWebhook } from '../../../src/push/webhook.js';
 
 const KEY = '1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b9f0e';
@@ -43,5 +44,11 @@ describe('Webhook 地址校验与脱敏（007 T006）', () => {
     expect(e).toMatchObject({ ok: false, retryable: true });
     const thrown = await sendToWebhook(GOOD, 'x', { fetchImpl: (async () => { throw new Error(`connect failed ${GOOD}`); }) as typeof fetch });
     expect(JSON.stringify(thrown)).not.toContain(KEY);
+  });
+});
+
+describe('企业微信 mock 开关（e2e 用，WECOM_MOCK_URL）', () => {
+  it('生产环境设置了 WECOM_MOCK_URL 直接报错', () => {
+    expect(() => createPushDeps({ db: null as never, redis: null as never }, { NODE_ENV: 'production', WECOM_MOCK_URL: 'http://127.0.0.1:3199' })).toThrow('生产环境不允许设置 WECOM_MOCK_URL');
   });
 });

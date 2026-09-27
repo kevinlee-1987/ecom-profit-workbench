@@ -220,7 +220,8 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 - [X] T050 [P] 编写 `web/tests/api/isolation-007.test.ts`：扫描 `web/app/api/diagnosis/**` 和 `web/app/api/push/**` 下的全部 `route.ts`，对每个路由执行 contracts/http-api.md 第 3 节的负向清单；有路由没有登记测试参数时测试失败
 - [X] T051 编写 `server/tests/integration/diagnosis/timing.test.ts`：FakeLlmProvider 模拟 20 秒响应，20 店 × 90 天的数据下，从 `startRun` 到 DONE ≤ 60 秒（SC-001）；模拟默认模型 25 秒超时 + 备用模型 20 秒，仍 ≤ 60 秒；超过 55 秒的预算时改用模板；另外先让 50 个 WEEKLY_AUTO run 排队，再发起一次 MANUAL 体检，该手动体检从发起到 DONE ≤ 60 秒（priority 生效）
   - 2026-09-27：`RUN_PERF=1` 时运行，实测两次体检约 20 秒、45 秒；「50 个每周自动体检排队时手动体检仍 60 秒内」依赖 BullMQ 优先级（手动 1、自动 10），未单独测试
-- [ ] T052 编写 Playwright 用例 `web/tests/e2e/diagnosis/{diagnose,push}.spec.ts`：从看板发起体检 → 看到进度 → 打开报告并展开一个数字；管理员配置 Webhook（mock 企业微信）→ 发送测试消息；只读成员看不到修改按钮
+- [X] T052 编写 Playwright 用例 `web/tests/e2e/diagnosis/{diagnose,push}.spec.ts`：从看板发起体检 → 看到进度 → 打开报告并展开一个数字；管理员配置 Webhook（mock 企业微信）→ 发送测试消息；只读成员看不到修改按钮
+  - 2026-09-27：worker 真实执行体检（未配置大模型密钥，模板生成）；企业微信用本地 mock（WECOM_MOCK_URL，仅非生产）；另验证了体检完成后报告摘要推到群里
 - [X] T053 [P] 编写 `server/src/diagnosis/README.md` 和 `server/src/push/README.md`：清单与阈值的修改流程（同时改 contracts/checks.md、thresholds.ts、模板句式和测试）、占位符与校验规则、代号化、配额扣减规则、推送去重键和重试规则
 - [ ] T054 按 `specs/007-ai-diagnosis-push/quickstart.md` 的「人工验证」逐项执行（使用真实的 DeepSeek、通义千问和测试群机器人），把结果记录到本文件末尾；抽查 50 份报告核对 SC-002
 - [ ] T055 用 M0/M2 卖家的真实（脱敏）数据校准 `thresholds.ts`，同步修改 contracts/checks.md，并在本文件末尾记录校准前后的阈值和依据

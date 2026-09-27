@@ -12,3 +12,10 @@ server/src/generated/
 
 # TypeScript 增量编译缓存
 *.tsbuildinfo
+
+# Playwright 端到端测试的登录状态与测试数据、报告
+web/tests/e2e/.auth/
+web/test-results/
+web/playwright-report/
+web/AGENTS.md
+web/CLAUDE.md
