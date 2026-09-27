@@ -217,7 +217,7 @@ description: "Task list for 005-profit-engine"
 
 ### 核心 — 测试先行
 
-- [ ] T063 [P] [US4] 编写 `server/tests/unit/profit/refund.test.ts`：
+- [X] T063 [P] [US4] 编写 `server/tests/unit/profit/refund.test.ts`：
   - US4-1 发货前退款：收入、成本、面单、包材全部冲回，推广费保留
   - US4-2 仅退款：只冲回收入
   - US4-3 退货退款且货已退回：成本按 returnRecoveryRatio 冲回（默认 1，测一个 0.8 的用例）
@@ -225,12 +225,12 @@ description: "Task list for 005-profit-engine"
   - US4-5：ACTUAL → REVERSED，冲回前的实际利润保留在 before 中
   - 订单有实际退款后移除 REFUND_LOSS_EST 项
   - 退款撤销（refundType 被清空）后，computeOrder 的结果与从未退款时完全一致
-- [ ] T064 [P] [US4] 编写 `server/tests/unit/adapters/pdd/refund-type-map.test.ts`：未知退款状态映射为 REFUND_ONLY，并带 `unrecognized: true`（research R10）
+- [X] T064 [P] [US4] 编写 `server/tests/unit/adapters/pdd/refund-type-map.test.ts`：未知退款状态映射为 REFUND_ONLY，并带 `unrecognized: true`（research R10）
 
 ### 核心 — 实现
 
-- [ ] T065 [US4] 复用 003 已实现的 `server/src/adapters/pdd/refund-type-map.ts`（M0 校准），确认输出与 RefundType 枚举一致，让 T064 通过；如 003 尚未实现，则按 research R10 新建
-- [ ] T066 [US4] 实现 `server/src/profit/core/refund.ts` 的 `applyRefund()`：PARTIAL 不改变状态，其他类型通过 `transition()` 迁移到 REVERSED；并在 `server/src/profit/core/compute-order.ts` 中接入 applyRefund（位于加推广份额之后、对账之前），让 T063 通过
+- [X] T065 [US4] 复用 003 已实现的 `server/src/adapters/pdd/refund-type-map.ts`（M0 校准），确认输出与 RefundType 枚举一致，让 T064 通过；如 003 尚未实现，则按 research R10 新建
+- [X] T066 [US4] 实现 `server/src/profit/core/refund.ts` 的 `applyRefund()`：PARTIAL 不改变状态，其他类型通过 `transition()` 迁移到 REVERSED；并在 `server/src/profit/core/compute-order.ts` 中接入 applyRefund（位于加推广份额之后、对账之前），让 T063 通过
 
 ### 接入
 
@@ -269,7 +269,7 @@ description: "Task list for 005-profit-engine"
 ## Phase 8: Polish & Cross-Cutting
 
 - [ ] T075 [P] 实现 `server/src/shared/alert.ts`：统一收集告警，包括未映射的账单类型、未识别的退款状态、ProfitInputError 和任务最终失败；MVP 先写结构化日志，企业微信推送留给 007
-- [ ] T076 [P] 在 `server/src/profit/README.md` 中写明模块边界、M0 校准点（`adapters/pdd/` 的三个文件）以及金样本目录的格式
+- [X] T076 [P] 在 `server/src/profit/README.md` 中写明模块边界、M0 校准点（`adapters/pdd/` 的三个文件）以及金样本目录的格式
 - [ ] T077 001 落地后，在 `server/src/profit/services/rebuild.service.ts` 中把 `AllowAllQuotaChecker` 替换为 001 的配额服务，并补充超额返回 429 的集成测试 `server/tests/integration/profit/quota.test.ts`（上线前必须完成）
 - [ ] T078 001 落地后，在 `server/prisma/schema.prisma` 中为 005 各表的 tenantId、storeId 补上指向 Tenant、Store 的外键，执行 `prisma migrate dev --name profit_fk`
 - [ ] T079 按 `specs/005-profit-engine/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾
