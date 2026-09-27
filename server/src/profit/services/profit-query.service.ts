@@ -83,7 +83,6 @@ async function clampRange(deps: Pick<Deps, 'visible'>, scope: TenantScope, from:
   return { from: clamped ? (v.visibleFrom as string) : from, to, visibleFrom: v.visibleFrom, clampedFrom: clamped, visibleDays: v.visibleDays };
 }
 
-const runFilter = (runs: readonly RunInfo[]): Prisma.ProfitDailyWhereInput[] => runs.map((r) => ({ storeId: r.storeId, runId: r.runId }));
 
 /** 周从周一开始；月为 YYYY-MM */
 export function bucketOf(d: string, granularity: 'day' | 'week' | 'month'): string {
@@ -158,6 +157,46 @@ const totalsOut = (t: Totals) => ({
   byFeeKind: feesOut(t.fees),
 });
 
+/** 在数据库中按维度求和（006 T061：20 店 × 90 天 × 200 商品约 36 万行，不能全部读进内存） */
+const SUM_FIELDS = { orderCount: true, settledOrderCount: true, promoPendingCount: true, costMissingCount: true, income: true, costedIncome: true, settledIncome: true, estimatedProfit: true, actualProfit: true, combinedProfit: true } as const;
+type Sums = { [K in keyof typeof SUM_FIELDS]?: { toString(): string } | number | null };
+function sumsToRow(s: Sums): DailyRow {
+  const n = (v: Sums[keyof Sums]) => (typeof v === 'number' ? v : v === null || v === undefined ? 0 : Number(v.toString()));
+  const m = (v: Sums[keyof Sums]) => (v === null || v === undefined ? '0' : v.toString());
+  return {
+    orderCount: n(s.orderCount),
+    settledOrderCount: n(s.settledOrderCount),
+    promoPendingCount: n(s.promoPendingCount),
+    costMissingCount: n(s.costMissingCount),
+    income: m(s.income),
+    costedIncome: m(s.costedIncome),
+    settledIncome: m(s.settledIncome),
+    estimatedProfit: m(s.estimatedProfit),
+    actualProfit: m(s.actualProfit),
+    combinedProfit: m(s.combinedProfit),
+  };
+}
+
+const dailyWhere = (scope: TenantScope, runs: readonly RunInfo[], basis: string, from: string, to: string): Prisma.ProfitDailyWhereInput => ({
+  tenantId: scope.tenantId,
+  dateBasis: basis,
+  bizDate: { gte: day(from), lte: day(to) },
+  storeId: { in: runs.map((r) => r.storeId) },
+  runId: { in: runs.map((r) => r.runId) },
+});
+
+/** 各费用项按日求和（byFeeKind 是 JSONB，用 jsonb_each 在数据库中展开；显式带 tenantId） */
+async function feesByDate(deps: Pick<Deps, 'db'>, scope: TenantScope, runs: readonly RunInfo[], basis: string, from: string, to: string) {
+  return deps.db.$queryRaw<Array<{ bizDate: Date; kind: string; est: Prisma.Decimal | null; act: Prisma.Decimal | null; comb: Prisma.Decimal | null }>>`
+    SELECT pd."bizDate", f.key AS kind,
+           SUM((f.value->>'estimated')::numeric) AS est, SUM((f.value->>'actual')::numeric) AS act, SUM((f.value->>'combined')::numeric) AS comb
+    FROM "ProfitDaily" pd CROSS JOIN LATERAL jsonb_each(pd."byFeeKind") f
+    WHERE pd."tenantId" = ${scope.tenantId} AND pd."dateBasis" = ${basis}
+      AND pd."bizDate" >= ${day(from)} AND pd."bizDate" <= ${day(to)}
+      AND pd."storeId" = ANY(${runs.map((r) => r.storeId)}) AND pd."runId" = ANY(${runs.map((r) => r.runId)})
+    GROUP BY pd."bizDate", f.key`;
+}
+
 const summaryQuery = z.object({
   storeIds: storeIdsField,
   from: date,
@@ -176,16 +215,28 @@ export async function summary(deps: Deps, scope: TenantScope, query: z.input<typ
     return { ...head, rebuilding: false, series: [], totals: { ...totalsOut(newTotals()), promoPendingOrderCount: 0 }, costCoverage: null, missingCostProducts: [], unmatchedBillTotal: '0.0000', unallocatedPromoTotal: '0.0000' };
   }
   const bizDate = { gte: day(range.from), lte: day(range.to) };
-  const rows = await deps.db.profitDaily.findMany({ where: { tenantId: scope.tenantId, dateBasis: q.dateBasis, bizDate, OR: runFilter(runs) } });
+  const [byDate, fees] = await Promise.all([
+    deps.db.profitDaily.groupBy({ by: ['bizDate'], where: dailyWhere(scope, runs, q.dateBasis, range.from, range.to), _sum: SUM_FIELDS }),
+    feesByDate(deps, scope, runs, q.dateBasis, range.from, range.to),
+  ]);
 
   const buckets = new Map<string, Totals>();
   const all = newTotals();
-  for (const r of rows) {
+  for (const r of byDate) {
     const b = bucketOf(ymd(r.bizDate), q.granularity);
     const cur = buckets.get(b) ?? newTotals();
-    addRow(cur, r);
+    const row = sumsToRow(r._sum);
+    addRow(cur, row);
     buckets.set(b, cur);
-    addRow(all, r);
+    addRow(all, row);
+  }
+  for (const f of fees) {
+    const fee = { [f.kind]: { estimated: (f.est ?? 0).toString(), actual: (f.act ?? 0).toString(), combined: (f.comb ?? 0).toString() } };
+    const b = bucketOf(ymd(f.bizDate), q.granularity);
+    const cur = buckets.get(b) ?? newTotals();
+    addFees(cur.fees, fee);
+    buckets.set(b, cur);
+    addFees(all.fees, fee);
   }
 
   const storeIds = runs.map((r) => r.storeId);
@@ -241,21 +292,22 @@ const productsQuery = z.object({
  * GET /api/profit/products：按「店铺 + 商品」分行（多店时不跨店合并，006 research R9）。
  * 全部订单都缺成本的商品（costMissing = true）不参与排序，放在 costMissingItems 单独一组（006 US4 场景 4）。
  */
-export async function products(deps: Deps, scope: TenantScope, query: z.input<typeof productsQuery>, opts: QueryOptions = {}) {
+export async function products(deps: Deps, scope: TenantScope, query: z.input<typeof productsQuery>, opts: QueryOptions = {}, paging: 'page' | 'all' = 'page') {
   const q = validate(productsQuery, query);
   const range = await clampRange(deps, scope, q.from, q.to, opts);
   const runs = await resolveRuns(deps, scope, q.storeIds, opts.runs);
   const head = { visibleFrom: range.visibleFrom, clampedFrom: range.clampedFrom, from: range.from, to: range.to, rebuilding: runs.some((r) => r.rebuilding) };
   if (runs.length === 0) return { ...head, total: 0, items: [], costMissingItems: [] };
-  const rows = await deps.db.profitDaily.findMany({
-    where: { tenantId: scope.tenantId, dateBasis: q.dateBasis, bizDate: { gte: day(range.from), lte: day(range.to) }, productId: { not: null }, OR: runFilter(runs) },
-    select: { storeId: true, productId: true, income: true, estimatedProfit: true, actualProfit: true, combinedProfit: true, costedIncome: true, settledIncome: true, orderCount: true, settledOrderCount: true, promoPendingCount: true, costMissingCount: true },
+  const rows = await deps.db.profitDaily.groupBy({
+    by: ['storeId', 'productId'],
+    where: { ...dailyWhere(scope, runs, q.dateBasis, range.from, range.to), productId: { not: null } },
+    _sum: SUM_FIELDS,
   });
   const acc = new Map<string, Totals & { storeId: string; productId: string }>();
   for (const r of rows) {
     const k = `${r.storeId}|${r.productId as string}`;
     const a = acc.get(k) ?? { ...newTotals(), storeId: r.storeId, productId: r.productId as string };
-    addRow(a, r);
+    addRow(a, sumsToRow(r._sum));
     acc.set(k, a);
   }
   const catalog = await productCatalog(deps, scope, runs.map((r) => r.storeId));
@@ -296,7 +348,8 @@ export async function products(deps: Deps, scope: TenantScope, query: z.input<ty
   return {
     ...head,
     total: ranked.length,
-    items: ranked.slice((q.page - 1) * q.pageSize, q.page * q.pageSize).map(out),
+    // 'all'：一次取出全部（漏斗、导出用，避免逐页重复聚合）
+    items: (paging === 'all' ? ranked : ranked.slice((q.page - 1) * q.pageSize, q.page * q.pageSize)).map(out),
     costMissingItems: missingGroup.map(out),
   };
 }
@@ -565,10 +618,7 @@ export async function storesOverview(deps: Deps, scope: TenantScope, query: z.in
   const head = { visibleFrom: v.visibleFrom, clampedFrom: range.clampedFrom, from: range.from, to: range.to, rebuilding: runs.some((r) => r.rebuilding) };
   if (runs.length === 0) return { ...head, rows: [], totals: { ...totalsOut(newTotals()), lossPlanCount: 0 } };
   const [rows, loss] = await Promise.all([
-    deps.db.profitDaily.findMany({
-      where: { tenantId: scope.tenantId, dateBasis: q.dateBasis, bizDate: { gte: day(range.from), lte: day(range.to) }, OR: runFilter(runs) },
-      select: { storeId: true, income: true, estimatedProfit: true, actualProfit: true, combinedProfit: true, costedIncome: true, settledIncome: true, orderCount: true, settledOrderCount: true, promoPendingCount: true, costMissingCount: true },
-    }),
+    deps.db.profitDaily.groupBy({ by: ['storeId'], where: dailyWhere(scope, runs, q.dateBasis, range.from, range.to), _sum: SUM_FIELDS }),
     deps.db.planProfitability.groupBy({
       by: ['storeId'],
       where: { tenantId: scope.tenantId, windowDays: q.window, verdict: { in: ['LOSS', 'SPEND_NO_SALES'] }, OR: runs.map((r) => ({ storeId: r.storeId, runId: r.runId })) },
@@ -578,9 +628,10 @@ export async function storesOverview(deps: Deps, scope: TenantScope, query: z.in
   const per = new Map(runs.map((r) => [r.storeId, newTotals()]));
   const all = newTotals();
   for (const r of rows) {
+    const row = sumsToRow(r._sum);
     const t = per.get(r.storeId);
-    if (t) addRow(t, r);
-    addRow(all, r);
+    if (t) addRow(t, row);
+    addRow(all, row);
   }
   const lossCount = new Map(loss.map((l) => [l.storeId, l._count._all]));
   return {

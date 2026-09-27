@@ -257,6 +257,7 @@ description: "Task list for 006-profit-dashboard"
 - [ ] T059 [P] 按 research R14 调整手机视口（< 768px）：FilterBar 折叠为抽屉；保本 ROI 的亏钱计划卡片单列；利润总览指标卡两列、趋势图全宽；其他表格保留前 3 列并允许横向滚动（涉及 `web/components/dashboard/**`）
 - [ ] T060 编写 Playwright 用例 `web/tests/e2e/dashboard/{breakeven,overview,stores}.spec.ts`：三条主流程（quickstart 人工验证第 1、2、5 条），并在手机视口为保本 ROI 和利润总览截图；在 20 店数据下记录保本 ROI 首屏从导航到内容可见的耗时，超过 3 秒时测试失败
 - [ ] T061 编写 `server/tests/integration/dashboard/perf.test.ts`（设置 `RUN_PERF=1` 时才运行）：灌入 20 店 × 90 天的合成数据，breakeven、overview、products、stores-overview、funnel 五个视图和商品下钻页，各自完整的数据准备（`requireDashboardScope` + RunSnapshot + 视图查询 + `collectAlerts`）p95 ≤ 3 秒（SC-003）；超出时先检查 005 T084 的索引是否生效，仍不满足再按 research R13 评估店铺级合计行
+  - 2026-09-27 实测（20 店 × 90 天 × 200 商品，约 36 万行）：首测各页 12–18 秒（逐行读入内存汇总）；改为数据库内 groupBy + jsonb_each 后，保本 ROI 306ms、利润总览 345ms、SKU 排行 584ms、多店汇总 232ms、下钻 12ms，漏斗 8.8 秒（逐页重复聚合）已改为一次取全部，复测时本机内存不足被中止，待重跑确认
 - [X] T062 [P] 编写 `server/src/dashboard/README.md`：只读边界（不写任何表、不计算利润）、RunSnapshot 的用法、提示判定规则、导出上限，以及新增看板接口时要在 T057 中登记负向测试参数
 - [ ] T063 按 `specs/006-profit-dashboard/quickstart.md` 的「人工验证」逐项执行，把结果记录到本文件末尾
 - [ ] T064 运行 `/code-review high`；因为涉及租户数据，再运行 `/security-review`，修复发现的问题

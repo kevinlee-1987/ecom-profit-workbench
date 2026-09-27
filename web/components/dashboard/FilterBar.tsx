@@ -38,6 +38,8 @@ function readCookie(): string | null {
 export function FilterBar({ tenantId, stores, filter, show, visibleDays }: FilterBarProps) {
   const [f, setF] = useState(filter);
   const [open, setOpen] = useState(false);
+  // 窄屏（< 768px）时筛选栏折叠，点「筛选」展开（research R14）
+  const [expanded, setExpanded] = useState(false);
 
   const apply = (next: typeof f) => {
     setF(next);
@@ -59,85 +61,93 @@ export function FilterBar({ tenantId, stores, filter, show, visibleDays }: Filte
   const storeLabel = f.stores === 'all' ? '全部店铺' : selected.length === 1 ? (stores.find((s) => s.id === selected[0])?.name ?? '1 家店') : `${selected.length} 家店`;
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white p-3 text-sm">
-      {stores.length > 1 && (
-        <div className="relative">
-          <button className={sel} onClick={() => setOpen(!open)}>
-            {storeLabel} ▾
-          </button>
-          {open && (
-            <div className="absolute z-10 mt-1 w-56 rounded border border-gray-200 bg-white p-2 shadow">
-              <button className="mb-1 w-full text-left text-blue-700" onClick={() => apply({ ...f, stores: 'all' })}>
-                全部店铺
-              </button>
-              {stores.map((s) => (
-                <label key={s.id} className="flex items-center gap-2 py-0.5">
-                  <input type="checkbox" checked={selected.includes(s.id)} onChange={(e) => toggleStore(s.id, e.target.checked)} />
-                  <span className="truncate">{s.name}</span>
-                </label>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-      {show.dates !== false && (
-        <>
-          <select className={sel} value={f.preset} onChange={(e) => (e.target.value === 'custom' ? setF({ ...f, preset: 'custom' }) : apply({ ...f, preset: e.target.value as DashboardFilter['preset'] }))}>
-            {PRESETS.map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </select>
-          {f.preset === 'custom' && (
-            <span className="flex items-center gap-1">
-              <input type="date" className={sel} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
-              <span>至</span>
-              <input type="date" className={sel} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />
-              <button className="rounded bg-gray-900 px-2 py-1 text-white" onClick={() => apply(f)}>
-                确定
-              </button>
-            </span>
-          )}
-          {f.preset !== 'custom' && (
-            <span className="text-gray-500">
-              {f.from} 至 {f.to}
-            </span>
-          )}
-        </>
-      )}
-      {show.granularity && (
-        <select className={sel} value={f.granularity} onChange={(e) => apply({ ...f, granularity: e.target.value as DashboardFilter['granularity'] })}>
-          <option value="day">按日</option>
-          <option value="week">按周</option>
-          <option value="month">按月</option>
-        </select>
-      )}
-      {show.basis && (
-        <select className={sel} value={f.basis} onChange={(e) => apply({ ...f, basis: e.target.value as DashboardFilter['basis'] })}>
-          <option value="ORDER_DATE">按下单日</option>
-          <option value="SETTLEMENT_DATE">按结算日</option>
-        </select>
-      )}
-      {show.window && (
-        <span className="flex items-center gap-1">
-          <span className="text-gray-500">统计期</span>
-          {WINDOWS.map((w) => {
-            const disabled = visibleDays !== null && w > visibleDays;
-            return (
-              <button
-                key={w}
-                disabled={disabled}
-                title={disabled ? `当前套餐可查看最近 ${visibleDays} 天` : undefined}
-                onClick={() => apply({ ...f, window: w })}
-                className={`rounded px-2 py-1 ${f.window === w ? 'bg-gray-900 text-white' : 'bg-gray-100'} disabled:cursor-not-allowed disabled:opacity-40`}
-              >
-                {w} 天
-              </button>
-            );
-          })}
+    <div className="rounded-lg border border-gray-200 bg-white p-3 text-sm">
+      <button className="flex w-full items-center justify-between md:hidden" onClick={() => setExpanded(!expanded)}>
+        <span>
+          {storeLabel} · {f.from} 至 {f.to}
         </span>
-      )}
+        <span className="text-blue-700">{expanded ? '收起' : '筛选'}</span>
+      </button>
+      <div className={`${expanded ? 'mt-2 flex' : 'hidden'} flex-wrap items-center gap-2 md:mt-0 md:flex`}>
+        {stores.length > 1 && (
+          <div className="relative">
+            <button className={sel} onClick={() => setOpen(!open)}>
+              {storeLabel} ▾
+            </button>
+            {open && (
+              <div className="absolute z-10 mt-1 w-56 rounded border border-gray-200 bg-white p-2 shadow">
+                <button className="mb-1 w-full text-left text-blue-700" onClick={() => apply({ ...f, stores: 'all' })}>
+                  全部店铺
+                </button>
+                {stores.map((s) => (
+                  <label key={s.id} className="flex items-center gap-2 py-0.5">
+                    <input type="checkbox" checked={selected.includes(s.id)} onChange={(e) => toggleStore(s.id, e.target.checked)} />
+                    <span className="truncate">{s.name}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {show.dates !== false && (
+          <>
+            <select className={sel} value={f.preset} onChange={(e) => (e.target.value === 'custom' ? setF({ ...f, preset: 'custom' }) : apply({ ...f, preset: e.target.value as DashboardFilter['preset'] }))}>
+              {PRESETS.map(([k, label]) => (
+                <option key={k} value={k}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            {f.preset === 'custom' && (
+              <span className="flex items-center gap-1">
+                <input type="date" className={sel} value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
+                <span>至</span>
+                <input type="date" className={sel} value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} />
+                <button className="rounded bg-gray-900 px-2 py-1 text-white" onClick={() => apply(f)}>
+                  确定
+                </button>
+              </span>
+            )}
+            {f.preset !== 'custom' && (
+              <span className="text-gray-500">
+                {f.from} 至 {f.to}
+              </span>
+            )}
+          </>
+        )}
+        {show.granularity && (
+          <select className={sel} value={f.granularity} onChange={(e) => apply({ ...f, granularity: e.target.value as DashboardFilter['granularity'] })}>
+            <option value="day">按日</option>
+            <option value="week">按周</option>
+            <option value="month">按月</option>
+          </select>
+        )}
+        {show.basis && (
+          <select className={sel} value={f.basis} onChange={(e) => apply({ ...f, basis: e.target.value as DashboardFilter['basis'] })}>
+            <option value="ORDER_DATE">按下单日</option>
+            <option value="SETTLEMENT_DATE">按结算日</option>
+          </select>
+        )}
+        {show.window && (
+          <span className="flex items-center gap-1">
+            <span className="text-gray-500">统计期</span>
+            {WINDOWS.map((w) => {
+              const disabled = visibleDays !== null && w > visibleDays;
+              return (
+                <button
+                  key={w}
+                  disabled={disabled}
+                  title={disabled ? `当前套餐可查看最近 ${visibleDays} 天` : undefined}
+                  onClick={() => apply({ ...f, window: w })}
+                  className={`rounded px-2 py-1 ${f.window === w ? 'bg-gray-900 text-white' : 'bg-gray-100'} disabled:cursor-not-allowed disabled:opacity-40`}
+                >
+                  {w} 天
+                </button>
+              );
+            })}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

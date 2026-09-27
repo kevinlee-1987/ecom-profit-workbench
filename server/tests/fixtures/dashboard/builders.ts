@@ -31,6 +31,8 @@ export async function makeDashEnv(storeCount = 1, opts: { plan?: string } = {}):
   const stores: string[] = [];
   const runs: Record<string, string> = {};
   for (let i = 0; i < storeCount; i++) {
+    // 绑定每小时限 10 次（001 FR-016），测试里一次建很多店时清掉计数
+    await redis.del(`rate:store-bind:${who.userId}:${Math.floor(Date.now() / 3_600_000)}`);
     const { storeId } = await bindStore({ db, redis }, { ...who, role: 'OWNER' }, { platform: 'PDD', platformStoreId: `PDD-${randomUUID().slice(0, 8)}`, storeName: `店铺${i + 1}` });
     const runId = `run-${randomUUID().slice(0, 8)}`;
     await db.storeProfitState.create({ data: { tenantId, storeId, activeRunId: runId } });

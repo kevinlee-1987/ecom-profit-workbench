@@ -133,15 +133,11 @@ export const EXPORT_VIEWS: Record<string, ExportView> = {
       const f = ctx.filter;
       const sort = f.sort === 'margin' ? 'margin' : f.sort === 'income' ? 'income' : 'combinedProfit';
       const names = new Map(ctx.scope.stores.map((s) => [s.id, s.name]));
-      const rows: SheetSpec['rows'] = [];
-      for (let page = 1; ; page++) {
-        const r = await products(deps, ctx.tenantScope, { storeIds: ctx.scope.storeIds, from: f.from, to: f.to, dateBasis: f.basis, sort, order: f.order, page, pageSize: 200, ...(f.q ? { q: f.q } : {}) }, queryOpts(ctx));
-        for (const x of [...r.items, ...(page === 1 ? r.costMissingItems : [])]) {
-          rows.push({ storeName: names.get(x.storeId) ?? '', productId: x.productId, productName: x.productName, income: x.income, combinedProfit: x.combinedProfit, estimatedProfit: x.estimatedProfit, actualProfit: x.actualProfit, margin: x.margin, isLoss: x.isLoss, costMissing: x.costMissing });
-        }
-        if (rows.length > EXPORT_MAX_ROWS) throw new ExportTooLargeError();
-        if (page * 200 >= r.total) break;
-      }
+      const r = await products(deps, ctx.tenantScope, { storeIds: ctx.scope.storeIds, from: f.from, to: f.to, dateBasis: f.basis, sort, order: f.order, ...(f.q ? { q: f.q } : {}) }, queryOpts(ctx), 'all');
+      const rows: SheetSpec['rows'] = [...r.items, ...r.costMissingItems].map((x) => ({
+        storeName: names.get(x.storeId) ?? '', productId: x.productId, productName: x.productName, income: x.income, combinedProfit: x.combinedProfit,
+        estimatedProfit: x.estimatedProfit, actualProfit: x.actualProfit, margin: x.margin, isLoss: x.isLoss, costMissing: x.costMissing,
+      }));
       return [
         {
           name: 'SKU利润排行',
