@@ -58,7 +58,7 @@ description: "Task list for 001-tenant-auth"
 
   同时编写 `server/tests/unit/auth/session.test.ts`，覆盖滑动过期和撤销
 - [X] T010 实现 `server/src/auth/session-resolver.ts`（research R2），实现 003 的 `SessionResolver` 接口：由 `sid` 查出 Session，join Membership 和 User，返回 `{userId, tenantId, role}`；成员关系不存在时，清空 activeTenantId 并抛 401 `TENANT_ACCESS_REVOKED`；User.status 不是 ACTIVE 时抛 401 `USER_DISABLED`；**不做缓存**
-- [ ] T011 创建 `server/src/shared/providers.ts`：集中登记各个接口使用哪个实现（SessionResolver、DeviceTokenResolver、StoreBindingLookup、QuotaChecker、AdminAuth、PermissionChecker）。生产环境只能使用正式实现；替身只能在测试中显式注入。同时修改 003 T008 的 `assertNoStubsInProduction()`，让它读取这张登记表
+- [X] T011 创建 `server/src/shared/providers.ts`：集中登记各个接口使用哪个实现（SessionResolver、DeviceTokenResolver、StoreBindingLookup、QuotaChecker、AdminAuth、PermissionChecker）。生产环境只能使用正式实现；替身只能在测试中显式注入。同时修改 003 T008 的 `assertNoStubsInProduction()`，让它读取这张登记表
 - [X] T012 [P] 实现 `server/src/shared/permissions.ts`：权限矩阵和 action 列表与 contracts/permissions.md 完全一致，`PermissionChecker.can(scope, userId, action)` 按矩阵判断（`canManageCosts` 映射为 `cost.write`）；同时编写 `server/tests/unit/shared/permissions.test.ts`，每一格都有断言
 - [X] T013 [P] 实现 `server/src/tenancy/plans.ts` 和 `server/prisma/seed.ts`：写入 Plan 种子数据 BETA、FREE、PAID_1、PAID_2、PAID_3，额度与 data-model §5 的表一致（FREE 为「maxStores 1、visibleDays 7、aiDiagnosisPerMonth 3、autoDiagnosisPerWeek 1」，所有套餐的 autoDiagnosisPerWeek 都是 1，供 007 使用）；实现 `getCurrentPlan(scope)`
 - [X] T014 实现 `web/middleware.ts`（research R12）。它跑在边缘运行时、不能访问数据库，所以只做粗筛：
@@ -198,8 +198,8 @@ description: "Task list for 001-tenant-auth"
 
 **Independent Test**: quickstart 2.8；US6-1 到 US6-3
 
-- [ ] T044 [P] [US6] 编写 `server/tests/unit/tenancy/quota.test.ts`：20 个并发请求扣减额度为 3 的配额时，恰好 3 个成功；每月 1 日重置；BETA 套餐不限；运营方发起的操作（带 `operatorInitiated` 标记）不计配额
-- [ ] T045 [US6] 实现 `server/src/tenancy/quota.ts`，这是 `QuotaChecker` 的正式实现（research R11）：
+- [X] T044 [P] [US6] 编写 `server/tests/unit/tenancy/quota.test.ts`（实际放在集成测试 us6-plans.test.ts：并发原子扣减需要真实数据库）：20 个并发请求扣减额度为 3 的配额时，恰好 3 个成功；每月 1 日重置；BETA 套餐不限；运营方发起的操作（带 `operatorInitiated` 标记）不计配额
+- [X] T045 [US6] 实现 `server/src/tenancy/quota.ts`，这是 `QuotaChecker` 的正式实现（research R11）：
   - `checkBind`：按店铺数上限
   - `checkUpload`：店铺为 ACTIVE 且 syncEnabled，并且没有超过每小时的上传频率（Redis）
   - `checkRebuild`：用 UsageCounter 原子扣减 `UPDATE ... WHERE count < limit RETURNING`
@@ -207,13 +207,13 @@ description: "Task list for 001-tenant-auth"
   - `checkAutoDiagnosis`：按 `autoDiagnosisPerWeek` 以自然周（北京时间周一开始）为周期原子扣减
 
   在 T011 的登记表中注册
-- [ ] T046 [P] [US6] 实现 `server/src/tenancy/visible-from.ts` 的 `visibleFrom(scope)`：返回「今天 − visibleDays + 1」，visibleDays 不限时返回 null；供 005 T083 和 006 使用
-- [ ] T047 [US6] 实现 `server/src/tenancy/plan-change.ts`：
+- [X] T046 [P] [US6] 实现 `server/src/tenancy/visible-from.ts` 的 `visibleFrom(scope)`：返回「今天 − visibleDays + 1」，visibleDays 不限时返回 null；供 005 T083 和 006 使用
+- [X] T047 [US6] 实现 `server/src/tenancy/plan-change.ts`：
   - `setPlan(tenantId, planCode, effectiveFrom, operatorId, reason)`：写 TenantPlan 和 AuditLog，并通过 outbox 发出 `plan.changed`
   - 订阅 `plan.changed`：降级后店铺数超过上限时，只保留最早绑定的 maxStores 家店继续同步，其余设为 syncEnabled = false，并 notify 所有者 `SYNC_PAUSED_BY_PLAN`
   - `selectSyncStores(scope, storeIds)`：对应 `POST /api/stores/sync-selection`，数量不能超过上限
-- [ ] T048 [US6] 实现 Route Handler `web/app/api/tenants/current/plan/route.ts`，以及页面 `web/app/(app)/settings/plan/page.tsx`：当前套餐、用量、可查看的最早日期，降级后在这里选择保留同步的店铺
-- [ ] T049 [US6] 编写 `server/tests/integration/tenancy/us6-plans.test.ts`：quickstart 2.8；US6-2（AI 体检次数用完后返回下次重置的日期）
+- [X] T048 [US6] 实现 Route Handler `web/app/api/tenants/current/plan/route.ts`，以及页面 `web/app/(app)/settings/plan/page.tsx`：当前套餐、用量、可查看的最早日期，降级后在这里选择保留同步的店铺
+- [X] T049 [US6] 编写 `server/tests/integration/tenancy/us6-plans.test.ts`：quickstart 2.8；US6-2（AI 体检次数用完后返回下次重置的日期）
 
 ---
 
