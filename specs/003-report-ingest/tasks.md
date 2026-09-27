@@ -261,22 +261,22 @@ description: "Task list for 003-report-ingest"
 
 **Independent Test**: quickstart 3.10
 
-- [ ] T055 [P] [US6] 编写 `server/tests/integration/ingest/us6-reparse.test.ts`：
+- [X] T055 [P] [US6] 编写 `server/tests/integration/ingest/us6-reparse.test.ts`：
   - 修改一个列名别名并升级 ruleVersion，对 30 天的批次重新解析
   - 其中原本 FORMAT_MISMATCH 的批次在重新解析后成功
   - 结果与重新上传同一批文件一致
   - 只发出 1 条 `rebuild.requested`，没有发出 `ingest.completed`
   - 子批次的 `triggeredBy = REPARSE`，并带 parentBatchId
-- [ ] T056 [US6] 实现 `server/src/ingest/jobs/reparse.ts`（research R9）：
+- [X] T056 [US6] 实现 `server/src/ingest/jobs/reparse.ts`（research R9）：
   - 获取 `lock:ingest:{storeId}:{kind}` 锁，并设置标记 `reparsing:{storeId}:{kind}`，完成或失败时都要清除；`process.ts` 只检查这个标记，不抢锁（research R9）
   - 选出覆盖日期与所选范围**有交集**、状态为 SUCCEEDED、PARTIAL 或 FORMAT_MISMATCH，且 `rawPurgedAt` 为空的批次，按 exportedAt 从早到晚处理
   - 从对象存储流式读取原始文件，为每个批次创建子批次，调用各自的写入器
   - 全部完成后发出 `rebuild.requested {tenantId, storeId, dateFrom, dateTo, reason: "reparse:<kind>:<ruleVersion>"}`
-- [ ] T057 [US6] 实现 `server/src/ingest/services/reparse.service.ts` 和 `web/app/api/admin/ingest/reparse/route.ts`：
+- [X] T057 [US6] 实现 `server/src/ingest/services/reparse.service.ts` 和 `web/app/api/admin/ingest/reparse/route.ts`：
   - body 为 `{storeId, kind, from, to, reason}`，**不接收 tenantId**，由服务端按 storeId 反查租户
   - 运营方鉴权通过 `AdminAuth` 接口；001 实现前，只在 `NODE_ENV !== production` 时接受 ADMIN_TOKEN
   - 在 `server/prisma/schema.prisma` 中新增 AdminAuditLog（`tenantId, operator, storeId, kind, from, to, reason, at`），执行 `prisma migrate dev --name ingest_audit`，每次调用都写一条审计记录
-- [ ] T058 [P] [US6] 编写 `server/tests/integration/ingest/perf.test.ts`（设置 `RUN_PERF=1` 时才运行）：1 万行上传 ≤ 2 分钟（SC-001）；单店 90 天重新解析 ≤ 15 分钟（SC-006）
+- [X] T058 [P] [US6] 编写 `server/tests/integration/ingest/perf.test.ts`（设置 `RUN_PERF=1` 时才运行）：1 万行上传 ≤ 2 分钟（SC-001）；单店 90 天重新解析 ≤ 15 分钟（SC-006）。2026-09-27 本机实测（测试用订单规格）：1 万行 2.2 秒；90 个批次 × 1,000 行重新解析 21 秒
 
 ---
 

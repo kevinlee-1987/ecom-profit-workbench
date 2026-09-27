@@ -3,7 +3,8 @@ import { DelayedError, Queue, UnrecoverableError, Worker, type Job } from 'bullm
 import type { IngestDeps } from './ingest/deps.js';
 import { createIngestDeps } from './ingest/factory.js';
 import { markFailed, processBatch, RetryLaterError } from './ingest/jobs/process.js';
-import { INGEST_JOB_OPTIONS, INGEST_QUEUE, processPayload } from './ingest/jobs/queue.js';
+import { INGEST_JOB_OPTIONS, INGEST_QUEUE, processPayload, reparsePayload } from './ingest/jobs/queue.js';
+import { reparse } from './ingest/jobs/reparse.js';
 import { replayUnemitted } from './ingest/jobs/outbox.js';
 import { sweepIncoming } from './ingest/jobs/sweep-incoming.js';
 import { safeLog } from './ingest/core/safe-log.js';
@@ -15,22 +16,27 @@ import { assertNoStubsInProduction } from './shared/stubs.js';
  */
 export async function ingestProcessor(deps: IngestDeps, job: Job, token?: string): Promise<unknown> {
   switch (job.name) {
-    case 'ingest.process': {
-      const payload = processPayload.parse(job.data);
-      try {
-        return await processBatch(deps, payload);
-      } catch (e) {
-        if (e instanceof RetryLaterError) {
-          await job.moveToDelayed(Date.now() + e.delayMs, token);
-          throw new DelayedError();
-        }
-        throw e;
-      }
-    }
+    case 'ingest.process':
+      return delayOnRetryLater(job, token, () => processBatch(deps, processPayload.parse(job.data)));
+    case 'ingest.reparse':
+      return delayOnRetryLater(job, token, () => reparse(deps, reparsePayload.parse(job.data)));
     case 'ingest.sweep-incoming':
       return sweepIncoming(deps.incoming);
     default:
       throw new UnrecoverableError(`未知的入库任务：${job.name}`);
+  }
+}
+
+/** RetryLaterError：把任务推迟到指定时间后再执行，不计入重试次数 */
+async function delayOnRetryLater<T>(job: Job, token: string | undefined, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    if (e instanceof RetryLaterError) {
+      await job.moveToDelayed(Date.now() + e.delayMs, token);
+      throw new DelayedError();
+    }
+    throw e;
   }
 }
 

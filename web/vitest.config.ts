@@ -15,6 +15,7 @@ export default defineConfig({
       S3_SECRET_KEY: 'pddminio-secret',
       S3_FORCE_PATH_STYLE: 'true',
       MAX_UPLOAD_MB: '1',
+      ADMIN_TOKEN: 'test-admin-token-0123456789',
       DEV_STORE_BINDINGS: JSON.stringify([
         { storeId: 'web-s1', tenantId: 'webT1', platform: 'PDD', platformStoreId: 'PDD-WEB-1', status: 'ACTIVE', syncEnabled: true },
       ]),

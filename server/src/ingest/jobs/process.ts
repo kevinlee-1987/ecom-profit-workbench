@@ -1,10 +1,11 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import type { IngestBatch } from '../../generated/prisma/client.js';
+import { Prisma, type IngestBatch } from '../../generated/prisma/client.js';
 import type { IngestStatus } from '../../generated/prisma/enums.js';
 import { guardJob } from '../../profit/jobs/guard.js';
 import { alert } from '../../shared/alert.js';
 import { safeLog } from '../core/safe-log.js';
+import type { Tx } from '../../shared/db.js';
 import { rawKey } from '../../shared/storage.js';
 import type { TenantScope } from '../../shared/tenant/scope.js';
 import { SUCCESS, TERMINAL } from '../core/batch-status.js';
@@ -145,30 +146,48 @@ async function run(deps: IngestDeps, scope: TenantScope, batch: IngestBatch): Pr
   });
   const exportedAt = exportedAtFromFile ?? batch.exportedAt;
 
+  const { status, changedDates } = await parseAndWrite(deps, scope, batch, path, { spec, header, exportedAt, updateSyncStatus: true });
+
+  // 9. 提交之后发出事件（崩溃时由 outbox 补发）→ 删除临时文件
+  if (SUCCESS.has(status)) {
+    const done = await batches.get(deps.db, scope, batch.id);
+    if (done) await emitIngestCompleted(deps, scope, done, changedDates);
+  }
+  await deps.incoming.remove(scope, batch.storeId, batch.id);
+  return status;
+}
+
+/**
+ * 表头检查 → 解析 → 判定 → 一个事务写入（003 T024 第 6–8 步）。处理任务和重新解析（T056）共用。
+ * 调用时批次必须处于 PARSING；不删除临时文件、不发事件，由调用方负责。
+ */
+export async function parseAndWrite(
+  deps: IngestDeps,
+  scope: TenantScope,
+  batch: IngestBatch,
+  path: string,
+  o: { spec: ReportSpec<unknown> | null; header: HeaderResult; exportedAt: Date; updateSyncStatus: boolean },
+): Promise<{ status: IngestStatus; changedDates: string[] }> {
+  const { spec, header } = o;
+  const alertOf = (code: string, details: FailureDetails, level?: 'info') =>
+    alert(deps.redis, { code, tenantId: scope.tenantId, storeId: batch.storeId, kind: batch.kind, details, ...(level ? { level } : {}) });
+  const finalize = async (tx: Tx, to: IngestStatus, okCount: number, failure: { code: FailureCode; details: FailureDetails } | null) => {
+    if (o.updateSyncStatus) await batches.upsertSyncStatus(tx, scope, { ...batch, status: to, okCount, failure });
+  };
+
   // 6. 找不到表头或缺必需列 → 格式不符（FR-007）
   if (!header.found || !spec || header.missing.length > 0) {
     const missing = header.found ? header.missing : ['(找不到表头)'];
-    await alert(deps.redis, {
-      code: 'MISSING_COLUMNS',
-      tenantId: scope.tenantId,
-      storeId: batch.storeId,
-      kind: batch.kind,
-      details: { missing, ...(spec ? { ruleVersion: spec.ruleVersion } : { reason: '没有注册该报表的规格' }) },
+    const unknown = header.found ? header.unknown : [];
+    await alertOf('MISSING_COLUMNS', { missing, ...(spec ? { ruleVersion: spec.ruleVersion } : { reason: '没有注册该报表的规格' }) });
+    const failure = { code: 'MISSING_COLUMNS' as const, details: { missing, unknown } };
+    await deps.db.$transaction(async (tx) => {
+      await batches.transition(tx, scope, batch.id, 'PARSING', 'FORMAT_MISMATCH', { failure, finishedAt: new Date(), unknownColumns: unknown });
+      await finalize(tx, 'FORMAT_MISMATCH', 0, failure);
     });
-    return finish('PARSING', 'FORMAT_MISMATCH', 'MISSING_COLUMNS', { missing, unknown: header.found ? header.unknown : [] }, {
-      unknownColumns: header.found ? header.unknown : [],
-    });
+    return { status: 'FORMAT_MISMATCH', changedDates: [] };
   }
-  if (header.unknown.length > 0) {
-    await alert(deps.redis, {
-      code: 'UNKNOWN_COLUMNS',
-      level: 'info',
-      tenantId: scope.tenantId,
-      storeId: batch.storeId,
-      kind: batch.kind,
-      details: { unknown: header.unknown },
-    });
-  }
+  if (header.unknown.length > 0) await alertOf('UNKNOWN_COLUMNS', { unknown: header.unknown }, 'info');
 
   // 7. 解析 → 判定
   const parsed = await parseRows(readRowsAfter(path, header.headerIndex + 1), header.columnMap, spec, header.headerIndex + 2);
@@ -176,53 +195,40 @@ async function run(deps: IngestDeps, scope: TenantScope, batch: IngestBatch): Pr
   const counts = { rowCount: parsed.total, okCount: parsed.ok.length, errorCount: parsed.errors.length, unknownColumns: header.unknown };
 
   if (decision === 'FORMAT_MISMATCH') {
-    await alert(deps.redis, {
-      code: 'ROW_ERROR_RATE',
-      tenantId: scope.tenantId,
-      storeId: batch.storeId,
-      kind: batch.kind,
-      details: { rowCount: parsed.total, errorCount: parsed.errors.length },
-    });
-    const failure = { code: 'ROW_ERROR_RATE' as const, details: { rowCount: parsed.total, errorCount: parsed.errors.length } };
+    const details = { rowCount: parsed.total, errorCount: parsed.errors.length };
+    await alertOf('ROW_ERROR_RATE', details);
+    const failure = { code: 'ROW_ERROR_RATE' as const, details };
     await deps.db.$transaction(async (tx) => {
       await batches.recordErrors(tx, scope, batch.id, parsed.errors);
       await batches.transition(tx, scope, batch.id, 'PARSING', 'FORMAT_MISMATCH', { ...counts, failure, finishedAt: new Date() });
-      await batches.upsertSyncStatus(tx, scope, { ...batch, status: 'FORMAT_MISMATCH', okCount: 0, failure });
+      await finalize(tx, 'FORMAT_MISMATCH', 0, failure);
     });
-    await deps.incoming.remove(scope, batch.storeId, batch.id);
-    return 'FORMAT_MISMATCH';
+    return { status: 'FORMAT_MISMATCH', changedDates: [] };
   }
 
   // 8. 一个事务：写入器 + 行错误 + 批次状态 + 同步状态（research R7）
   const writer = deps.registry.writer(batch.kind);
   if (!writer) throw new Error(`没有注册 ${batch.kind} 的写入器`);
   const coverage = coverageOf(parsed.ok, spec, batch);
+  const ctx = { batchId: batch.id, storeId: batch.storeId, platform: batch.platform, exportedAt: o.exportedAt, ruleVersion: spec.ruleVersion };
   const { changedDates, warnings = [] } = await deps.db.$transaction(
     async (tx) => {
-      const r = await writer(tx, scope, { batchId: batch.id, storeId: batch.storeId, platform: batch.platform, exportedAt, ruleVersion: spec.ruleVersion }, parsed.ok);
+      const r = await writer(tx, scope, ctx, parsed.ok);
       await batches.recordErrors(tx, scope, batch.id, parsed.errors);
       await batches.transition(tx, scope, batch.id, 'PARSING', decision, {
         ...counts,
         coverageFrom: new Date(`${coverage.from}T00:00:00Z`),
         coverageTo: new Date(`${coverage.to}T00:00:00Z`),
-        failure: undefined,
+        failure: Prisma.DbNull,
         finishedAt: new Date(),
       });
-      await batches.upsertSyncStatus(tx, scope, { ...batch, status: decision, okCount: parsed.ok.length, failure: null });
+      await finalize(tx, decision, parsed.ok.length, null);
       return r;
     },
     { timeout: 120_000 },
   );
-
-  for (const w of warnings) {
-    await alert(deps.redis, { code: w.code, tenantId: scope.tenantId, storeId: batch.storeId, kind: batch.kind, details: w.details });
-  }
-
-  // 9. 提交之后发出事件（崩溃时由 outbox 补发）→ 删除临时文件
-  const done = await batches.get(deps.db, scope, batch.id);
-  if (done && SUCCESS.has(done.status)) await emitIngestCompleted(deps, scope, done, changedDates);
-  await deps.incoming.remove(scope, batch.storeId, batch.id);
-  return decision;
+  for (const w of warnings) await alertOf(w.code, w.details);
+  return { status: decision, changedDates };
 }
 
 async function firstValue(rows: AsyncIterable<string[]>, idx: number): Promise<string | null> {
