@@ -86,7 +86,7 @@ describe('订单预估利润（005 US1 接入）', () => {
     const s = await summary(env.deps, env.scope, { storeIds: [env.stores[0]], from: D1, to: D1 });
     expect(s).toMatchObject({ rebuilding: false, costCoverage: '0.83333333', unallocatedPromoTotal: '5.0000' });
     expect(s.series).toMatchObject([{ bucket: D1, orderCount: 3, income: '180.0000', estimatedProfit: '28.1000' }]);
-    expect(s.missingCostProducts).toEqual([{ storeId: env.stores[0], productId: 'P2', skuId: 'K2', merchantCode: null, orderCount: 1 }]);
+    expect(s.missingCostProducts).toMatchObject([{ storeId: env.stores[0], productId: 'P2', skuId: 'K2', merchantCode: null, orderCount: 1, income: '30.0000' }]);
   });
 
   it('FR-022：同一份订单报表的事件处理两次，合计不变，订单 calcVersion 不增加', async () => {
@@ -107,10 +107,9 @@ describe('订单预估利润（005 US1 接入）', () => {
     await onIngestCompleted(env.deps, ingestEvent(env, 'ORDER', D1), 'e1');
     await drain(env);
     const p = await products(env.deps, env.scope, { storeIds: [env.stores[0]], from: D1, to: D1 });
-    expect(p.items.map((i) => [i.productId, i.combinedProfit, i.margin, i.isLoss])).toEqual([
-      ['P1', '63.1000', '0.42066667', false],
-      ['P2', '0.0000', null, false],
-    ]);
+    expect(p.items.map((i) => [i.productId, i.combinedProfit, i.margin, i.isLoss])).toEqual([['P1', '63.1000', '0.42066667', false]]);
+    // 全部订单缺成本的商品不参与排序，单独一组（006 US4 场景 4）
+    expect(p.costMissingItems.map((i) => [i.productId, i.costMissing, i.income])).toEqual([['P2', true, '30.0000']]);
     const o = await orders(env.deps, env.scope, { storeId: env.stores[0], from: D1, to: D1, costMissing: true });
     expect(o.items.map((i) => i.orderNo)).toEqual(['O3']);
     expect(o.items[0]?.components.find((c) => c.feeKind === 'TECH_SERVICE')?.params).toMatchObject({ origin: 'DEFAULT', calibrated: 'false' });

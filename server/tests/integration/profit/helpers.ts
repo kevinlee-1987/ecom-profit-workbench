@@ -3,6 +3,7 @@ import type { ProfitDeps } from '../../../src/profit/deps.js';
 import { runProfitJob } from '../../../src/profit/jobs/process.js';
 import type { ProfitJobName } from '../../../src/profit/jobs/queue.js';
 import type { QuotaChecker, QuotaResult } from '../../../src/shared/quota.js';
+import { UnlimitedVisibleRange } from '../../../src/shared/visible-range.js';
 import { InMemoryStoreBindingLookup } from '../../../src/shared/tenancy/store-lookup.js';
 import { tenantScope, type TenantScope } from '../../../src/shared/tenant/scope.js';
 import { sharedClients } from '../ingest/helpers.js';
@@ -39,6 +40,7 @@ export async function makeProfitEnv(): Promise<ProfitEnv> {
     redis,
     stores: new InMemoryStoreBindingLookup(stores.map((storeId, i) => ({ storeId, tenantId, platform: 'PDD', platformStoreId: `PDD${i}`, status: 'ACTIVE' as const, syncEnabled: true }))),
     quota,
+    visible: new UnlimitedVisibleRange(),
     queue: {
       add: async (name, data, o) => {
         if (!queued.some((q) => q.jobId === o.jobId)) queued.push({ name, data, jobId: o.jobId });
