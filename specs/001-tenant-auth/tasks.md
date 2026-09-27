@@ -106,9 +106,9 @@ description: "Task list for 001-tenant-auth"
 
 **Independent Test**: US2-1 到 US2-3（用模拟的微信 OAuth 服务）
 
-- [ ] T024 [P] [US2] 编写 `server/tests/integration/auth/us2-wechat.test.ts`：在 `server/tests/fixtures/auth/mock-wechat.ts` 中模拟授权码换 unionid；覆盖 US2-1（新手机号、已注册的手机号两种情况）、US2-2、US2-3；state 不一致时拒绝；`AUTH_WECHAT_ENABLED = false` 时入口返回 404
-- [ ] T025 [US2] 实现 `server/src/auth/wechat.ts`（research R6）：`start()` 生成 state 并存入 Redis（10 分钟）；`callback(code, state)` 换取 unionid；没有绑定过的 unionid 暂存为 10 分钟有效的绑定会话；`bindPhone(bindSession, phone, code, acceptTerms?)` 复用 T020 的注册和登录逻辑
-- [ ] T026 [US2] 实现 Route Handler `web/app/api/auth/wechat/{start,callback,bind-phone}/route.ts` 和 `web/app/api/me/wechat/unbind/route.ts`；在登录页加入扫码入口（受 `AUTH_WECHAT_ENABLED` 控制）；实现 `web/app/(auth)/login/bind-phone/page.tsx`
+- [X] T024 [P] [US2] 编写 `server/tests/integration/auth/us2-wechat.test.ts`：在 `server/tests/fixtures/auth/mock-wechat.ts` 中模拟授权码换 unionid；覆盖 US2-1（新手机号、已注册的手机号两种情况）、US2-2、US2-3；state 不一致时拒绝；`AUTH_WECHAT_ENABLED = false` 时入口返回 404
+- [X] T025 [US2] 实现 `server/src/auth/wechat.ts`（research R6）：`start()` 生成 state 并存入 Redis（10 分钟）；`callback(code, state)` 换取 unionid；没有绑定过的 unionid 暂存为 10 分钟有效的绑定会话；`bindPhone(bindSession, phone, code, acceptTerms?)` 复用 T020 的注册和登录逻辑
+- [X] T026 [US2] 实现 Route Handler `web/app/api/auth/wechat/{start,callback,bind-phone}/route.ts` 和 `web/app/api/me/wechat/unbind/route.ts`；在登录页加入扫码入口（受 `AUTH_WECHAT_ENABLED` 控制）；实现 `web/app/(auth)/login/bind-phone/page.tsx`
 
 ---
 

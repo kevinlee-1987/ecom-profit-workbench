@@ -2,6 +2,7 @@ import { createCaptchaVerifier } from '@pdd-profit/server/auth/captcha/index.js'
 import { loadAuthConfig } from '@pdd-profit/server/auth/config.js';
 import type { AuthDeps } from '@pdd-profit/server/auth/signup.js';
 import { createSmsSender } from '@pdd-profit/server/auth/sms/index.js';
+import { WechatApiClient, type WechatDeps } from '@pdd-profit/server/auth/wechat.js';
 import type { IngestDeps } from '@pdd-profit/server/ingest/deps.js';
 import { createIngestDeps } from '@pdd-profit/server/ingest/factory.js';
 import type { CostDeps } from '@pdd-profit/server/costs/deps.js';
@@ -58,6 +59,23 @@ export function authDeps(): AuthDeps {
 /** 仅供测试 */
 export function setAuthDepsForTest(d: AuthDeps | null): void {
   auth = d;
+  wechat = null;
+}
+
+/** 微信扫码登录的依赖：没有配置 appId / secret 时，授权码换 unionid 会直接失败（入口本身由 AUTH_WECHAT_ENABLED 控制） */
+let wechat: WechatDeps | null = null;
+
+export function wechatDeps(): WechatDeps {
+  if (!wechat) {
+    const a = authDeps();
+    wechat = { ...a, wechat: new WechatApiClient({ appId: a.cfg.wechat.appId ?? '', secret: a.cfg.wechat.secret ?? '' }) };
+  }
+  return wechat;
+}
+
+/** 仅供测试 */
+export function setWechatDepsForTest(d: WechatDeps | null): void {
+  wechat = d;
 }
 
 /** Cookie 是否加 Secure：生产环境或对外地址是 https */

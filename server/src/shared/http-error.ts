@@ -1,7 +1,7 @@
 /** 服务层抛出的、可以直接转成 HTTP 响应的错误：{error:{code,message}}（web/lib/http.ts 的 toResponse 处理） */
 export class HttpError extends Error {
   constructor(
-    readonly status: 400 | 401 | 403 | 404 | 409 | 410 | 413 | 428 | 429,
+    readonly status: 400 | 401 | 403 | 404 | 409 | 410 | 413 | 428 | 429 | 502,
     readonly code: string,
     message: string,
     readonly extra: Record<string, unknown> = {},
