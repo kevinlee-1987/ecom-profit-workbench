@@ -89,6 +89,24 @@ export async function systemDashboardScope(deps: DashboardDeps, tenantId: string
   return { ...s, canWrite: { cost: false, sellerFee: false, plan: false } };
 }
 
+/**
+ * 系统场景的看板上下文（worker 中的每日摘要、体检取数）：范围来自 systemDashboardScope，筛选条件按传入参数解析，
+ * 一次读取 RunSnapshot。不能从 Route Handler 调用。
+ */
+export async function openSystemDashboard(
+  deps: DashboardDeps,
+  tenantId: string,
+  params: Record<string, string>,
+  opts: { view: DashboardView; storeIds?: readonly string[]; now?: Date },
+): Promise<DashboardContext> {
+  const now = opts.now ?? new Date();
+  const scope = await systemDashboardScope(deps, tenantId, opts.storeIds);
+  const visible = { visibleFrom: scope.visibleFrom, visibleDays: scope.visibleDays };
+  const parsed = parseFilter(params, { view: opts.view, visibleFrom: visible.visibleFrom, visibleDays: visible.visibleDays, now });
+  const tenantScope = { tenantId };
+  return { ...parsed, scope, tenantScope, runs: await loadDashboardSnapshot(deps.db, tenantScope, scope.storeIds), visible, now };
+}
+
 /** 本次请求中正在重算的店铺 */
 export const rebuildingStoreIds = (runs: RunSnapshot) => Object.entries(runs).filter(([, r]) => r.rebuilding).map(([id]) => id);
 

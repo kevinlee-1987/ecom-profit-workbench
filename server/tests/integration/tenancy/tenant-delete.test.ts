@@ -74,7 +74,7 @@ describe('注销租户（001 T057）', () => {
     expect(await requestDueTenantPurges(env.deps.db)).toBe(0); // 店铺还没清除完
 
     const acker = new DbPurgeAcker(env.deps.db);
-    for (const s of [kept, moved]) for (const m of ['ingest', 'costs', 'profit'] as const) await acker.purgeAck(ctx.scope.tenantId, s, m);
+    for (const s of [kept, moved]) for (const m of ['ingest', 'costs', 'profit', 'diagnosis'] as const) await acker.purgeAck(ctx.scope.tenantId, s, m);
     const tenantPurges = () => env.deps.db.outboxEvent.count({ where: { tenantId: ctx.scope.tenantId, type: 'tenant.purge' } });
     await requestDueTenantPurges(env.deps.db);
     expect(await tenantPurges()).toBe(1);
@@ -83,7 +83,9 @@ describe('注销租户（001 T057）', () => {
     await acker.purgeAck(ctx.scope.tenantId, null, 'costs');
     expect((await env.deps.db.tenant.findUniqueOrThrow({ where: { id: ctx.scope.tenantId } })).purgedAt).toBeNull();
     await acker.purgeAck(ctx.scope.tenantId, null, 'profit');
-    await acker.purgeAck(ctx.scope.tenantId, null, 'profit'); // 重复确认幂等
+    expect((await env.deps.db.tenant.findUniqueOrThrow({ where: { id: ctx.scope.tenantId } })).purgedAt).toBeNull();
+    await acker.purgeAck(ctx.scope.tenantId, null, 'diagnosis');
+    await acker.purgeAck(ctx.scope.tenantId, null, 'diagnosis'); // 重复确认幂等
 
     expect((await env.deps.db.tenant.findUniqueOrThrow({ where: { id: ctx.scope.tenantId } })).purgedAt).not.toBeNull();
     const m = await env.deps.db.$queryRaw<Array<{ n: bigint }>>`SELECT count(*) AS n FROM "Membership" WHERE "tenantId" = ${ctx.scope.tenantId}`;

@@ -29,6 +29,11 @@ import { assertNoStubsInProduction } from './shared/stubs.js';
 import { createDiagnosisDeps, startDiagnosisWorker } from './diagnosis/factory.js';
 import { createPushDeps, startPushSendWorker } from './push/factory.js';
 import { pushReport } from './push/services/report-push.js';
+import { subscribePushEvents } from './push/jobs/events.js';
+import { registerOpsSink } from './push/ops-sink.js';
+import { loadDiagnosisPushConfig } from './shared/config/diagnosis-push.js';
+import { registerPushSchedulers, startPushCronWorker } from './push/worker.js';
+import { subscribeDiagnosisPurge } from './diagnosis/jobs/purge-handler.js';
 
 /**
  * worker 进程入口（005 T021、003 T026）。与 web 分进程部署，但必须同机（共享 incoming 目录）。
@@ -103,20 +108,25 @@ async function main(): Promise<void> {
   startCostWorker(costDeps);
   await registerProfitSchedulers(profitDeps);
   startProfitWorker(profitDeps);
-  // 007：企业微信推送与 AI 体检（体检完成后推送报告摘要）
+  // 007：企业微信推送与 AI 体检（体检完成后推送报告摘要）；运营告警推到运营群
+  registerOpsSink(loadDiagnosisPushConfig().opsWebhook);
   const pushDeps = createPushDeps({ db: deps.db, redis: deps.redis });
   startPushSendWorker(pushDeps);
   const diagnosisDeps = createDiagnosisDeps({ db: deps.db, redis: deps.redis, stores: deps.stores, visible: profitDeps.visible }, process.env, (scope, runId) => pushReport(pushDeps, scope, runId).then(() => undefined));
   startDiagnosisWorker(diagnosisDeps);
+  await registerPushSchedulers(deps.redis);
+  startPushCronWorker(pushDeps, { db: deps.db, stores: deps.stores, visible: profitDeps.visible }, diagnosisDeps);
   const bus = new EventBus(deps.redis);
   subscribeIngestEvents(bus, deps, acker);
   subscribeCostEvents(bus, costDeps);
   subscribeCostPurge(bus, costDeps, acker);
   subscribeProfitEvents(bus, profitDeps);
   subscribeProfitPurge(bus, profitDeps, acker);
+  subscribePushEvents(bus, pushDeps);
+  subscribeDiagnosisPurge(bus, deps.db, acker);
   bus.startWorkers();
   startOutboxLoop(deps.db, deps.redis, bus);
-  safeLog('info', 'worker.started', { queues: [INGEST_QUEUE, INGEST_EVENTS_QUEUE, COSTS_QUEUE, PROFIT_QUEUE] });
+  safeLog('info', 'worker.started', { queues: [INGEST_QUEUE, INGEST_EVENTS_QUEUE, COSTS_QUEUE, PROFIT_QUEUE, 'diagnosis', 'push-send', 'push-cron', 'push-events'] });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

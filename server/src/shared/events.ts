@@ -11,11 +11,11 @@ export const EVENT_ROUTES = {
   'cost.changed': ['profit-events'],
   'config.changed': ['profit-events'],
   'rebuild.requested': ['profit-events'],
-  'store.purge': ['ingest-events', 'cost-events', 'profit-events'],
-  'tenant.purge': ['ingest-events', 'cost-events', 'profit-events'],
-  // 001 发出（contracts/events.md）；接收方 007 落地时在这里登记它的队列，之前发布时没有接收方
-  'store.transferred': [],
-  'notify.requested': [],
+  'store.purge': ['ingest-events', 'cost-events', 'profit-events', 'push-events'],
+  'tenant.purge': ['ingest-events', 'cost-events', 'profit-events', 'push-events'],
+  // 001 发出（contracts/events.md）；007 推送群消息
+  'store.transferred': ['push-events'],
+  'notify.requested': ['push-events'],
   'plan.changed': [],
 } as const satisfies Record<string, readonly string[]>;
 

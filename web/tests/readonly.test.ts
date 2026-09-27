@@ -21,8 +21,8 @@ describe('看板只读（006 T058）', () => {
     expect(bad).toEqual([]);
   });
 
-  it('web 代码不引用 systemDashboardScope', () => {
+  it('web 代码不引用 systemDashboardScope / openSystemDashboard', () => {
     const all = [...files(join(ROOT, 'app')), ...files(join(ROOT, 'lib')), ...files(join(ROOT, 'components'))];
-    expect(all.filter((f) => readFileSync(f, 'utf8').includes('systemDashboardScope'))).toEqual([]);
+    expect(all.filter((f) => /systemDashboardScope|openSystemDashboard/.test(readFileSync(f, 'utf8')))).toEqual([]);
   });
 });

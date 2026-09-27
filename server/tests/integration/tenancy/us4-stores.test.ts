@@ -89,7 +89,7 @@ describe('店铺绑定、转移与解绑（001 US4）', () => {
     expect(await lookup.getBinding(a.scope, storeId)).toMatchObject({ status: 'UNBOUND' });
   });
 
-  it('到期后发出 store.purge；ingest、costs、profit 都确认后才设置 purgedAt；重复确认幂等', async () => {
+  it('到期后发出 store.purge；ingest、costs、profit、diagnosis 都确认后才设置 purgedAt；重复确认幂等', async () => {
     const env = await makeAuthEnv();
     const a = await owner(env);
     const { storeId } = await bindStore(deps(env), a, { platform: 'PDD', platformStoreId: pid(), storeName: '店 X' });
@@ -104,6 +104,8 @@ describe('店铺绑定、转移与解绑（001 US4）', () => {
     await acker.purgeAck(a.scope.tenantId, storeId, 'costs');
     expect(await purged()).toBeNull();
     await acker.purgeAck(a.scope.tenantId, storeId, 'profit');
+    expect(await purged()).toBeNull();
+    await acker.purgeAck(a.scope.tenantId, storeId, 'diagnosis');
     expect(await purged()).not.toBeNull();
     await acker.purgeAck(a.scope.tenantId, storeId, 'profit');
     expect(await env.deps.db.auditLog.count({ where: { tenantId: a.scope.tenantId, action: 'store.purged' } })).toBe(1);

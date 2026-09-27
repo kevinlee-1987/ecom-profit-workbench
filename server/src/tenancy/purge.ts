@@ -10,9 +10,9 @@ import { finalizeTenantPurge } from './tenant-delete.js';
 
 /**
  * 永久删除的协调（001 research R10，T036）：各模块只删自己的数据，001 只负责发事件和收确认。
- * 需要确认的模块：003 ingest、004 costs、005 profit；007 落地后加入 diagnosis。
+ * 需要确认的模块：003 ingest、004 costs、005 profit、007 diagnosis。
  */
-export const REQUIRED_PURGE_MODULES: readonly PurgeModule[] = ['ingest', 'costs', 'profit'];
+export const REQUIRED_PURGE_MODULES: readonly PurgeModule[] = ['ingest', 'costs', 'profit', 'diagnosis'];
 
 /** 超过这个时间仍有模块没有确认时告警 */
 export const PURGE_ACK_ALERT_MS = 24 * 3_600_000;

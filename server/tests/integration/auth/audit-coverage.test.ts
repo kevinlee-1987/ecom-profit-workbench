@@ -28,7 +28,7 @@ function documentedActions(): string[] {
 const DAY = 86_400_000;
 const PHONE = /1[3-9]\d{9}/;
 const pid = () => `PDD-${randomUUID().slice(0, 8)}`;
-const MODULES = ['ingest', 'costs', 'profit'] as const;
+const MODULES = ['ingest', 'costs', 'profit', 'diagnosis'] as const;
 
 describe('审计覆盖（001 T062、SC-005）', () => {
   it('data-model §6 的每个 action 执行一次对应操作都恰好写入一条 AuditLog，before / after / reason 中没有手机号明文', async () => {

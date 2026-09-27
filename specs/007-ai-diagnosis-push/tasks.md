@@ -84,8 +84,8 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 - [X] T018 [P] 实现 repo：`server/src/diagnosis/repo/run.repo.ts`（创建时捕获部分唯一索引冲突并返回已有的进行中 run；按状态机推进；只读的历史查询不返回 aliasMap 和 validationLog）、`server/src/push/repo/{config,message,stale}.repo.ts`；函数第一个参数都是 TenantScope
 - [X] T019 实现 `web/lib/app-route.ts` 的 `appRoute({method, permission, schema, handler})`：复用 006 的 `requireDashboardScope`（会话、401、店铺归属与 404 规则），按 `PermissionChecker.can` 校验 permission（403），非 GET 请求校验 Origin（001 R1），错误按 `{error:{code,message}}` 输出；错误信息和日志经过 `redactSecrets()`，去掉任何 Webhook 查询串
   - 2026-09-27 进度：体检接口直接用 001 的 `withUser(permission)`（会话、401、403、Origin 已包含）+ 006 的 `systemDashboardScope` 校验店铺；推送接口同样直接用 withUser；Webhook 地址只在发送函数内解密使用，错误信息在服务层经过 redactSecrets，不需要单独的 appRoute
-- [ ] T020 在 `server/src/worker.ts` 中注册队列 `diagnosis`（并发 3）、`push-send`、`push-cron`、`push-events`，按 contracts/push-and-jobs.md 第 1 节注册 repeatable 任务（cron 带 `tz: 'Asia/Shanghai'`，任务名固定，重复注册不产生多份）；各任务的 processor 先注册为「未实现」占位，由各故事替换
-  - 2026-09-27 进度：`diagnosis` 队列与 worker（并发 3）已注册；push-send、push-cron、push-events 随 US2–US4 注册
+- [X] T020 在 `server/src/worker.ts` 中注册队列 `diagnosis`（并发 3）、`push-send`、`push-cron`、`push-events`，按 contracts/push-and-jobs.md 第 1 节注册 repeatable 任务（cron 带 `tz: 'Asia/Shanghai'`，任务名固定，重复注册不产生多份）；各任务的 processor 先注册为「未实现」占位，由各故事替换
+  - 2026-09-27：`diagnosis`（并发 3）、`push-send`、`push-cron`（四个定时任务，`server/src/push/worker.ts`）、`push-events`（通知与删除）都已在 worker 中注册
 
 **Checkpoint**: 纯函数、表、配额接口、队列和接口框架就绪
 
@@ -158,7 +158,7 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 
 **Independent Test**: 手动触发两个定时任务，摘要数字与看板「昨天」一致；每周自动体检只执行一次且不扣手动次数
 
-- [ ] T038 [P] [US3] 编写 `server/tests/integration/push/us3-scheduled.test.ts`：
+- [X] T038 [P] [US3] 编写 `server/tests/integration/push/us3-scheduled.test.ts`：
   - 场景 1：`push.daily-fanout` 生成的 DAILY 消息中的数字，与用同一租户、`preset = yesterday`、全部店铺调用 006 `getOverviewView` / `getBreakevenView`（window = 1）的结果按展示规则取整后一致；亏钱计划只统计昨天，不含今天的实时花费
   - 场景 2：订单报表超过 24 小时未同步时，摘要开头有「数据可能不完整」及原因
   - 场景 3：关闭每日摘要 → 不生成消息；同一天重复触发 → 只有一条（dedupeKey `daily:{tenantId}:{date}`）
@@ -166,9 +166,9 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
   - 场景 6：未配置 Webhook 或关闭每周自动体检的租户不执行
   - 开关：关闭 enabledReport、开启 enabledWeeklyAuto → 每周自动体检的报告照常推送，手动体检的报告不推送
   - 用假时钟验证 cron 在北京时间 9:00 触发（UTC 1:00）
-- [ ] T039 [US3] 实现 `server/src/push/jobs/daily-fanout.ts`：按批查询 enabledDaily 的租户，逐个用 `systemDashboardScope`（全部 ACTIVE 店铺、昨天）取 006 的 overview、breakeven（window = 1）、alerts，按 DAILY 模板生成内容后 `enqueuePush`；单个租户失败只告警，不影响其他租户
-- [ ] T040 [US3] 实现 `server/src/diagnosis/jobs/weekly-fanout.ts`：查询 enabledWeeklyAuto 的租户，`checkAutoDiagnosis` 通过后调用 `startRun(systemScope, {storeIds: 'all', days: 7, trigger: 'WEEKLY_AUTO'})`，isoWeek 按北京时间计算；唯一索引冲突视为本周已执行
-- [ ] T041 [US3] 用 T039、T040 替换 T020 中 `push.daily-fanout`、`diagnosis.weekly-fanout` 的占位 processor，并在 `server/src/push/README.md` 中记录定时任务的时区和幂等规则
+- [X] T039 [US3] 实现 `server/src/push/jobs/daily-fanout.ts`：按批查询 enabledDaily 的租户，逐个用 `systemDashboardScope`（全部 ACTIVE 店铺、昨天）取 006 的 overview、breakeven（window = 1）、alerts，按 DAILY 模板生成内容后 `enqueuePush`；单个租户失败只告警，不影响其他租户
+- [X] T040 [US3] 实现 `server/src/diagnosis/jobs/weekly-fanout.ts`：查询 enabledWeeklyAuto 的租户，`checkAutoDiagnosis` 通过后调用 `startRun(systemScope, {storeIds: 'all', days: 7, trigger: 'WEEKLY_AUTO'})`，isoWeek 按北京时间计算；唯一索引冲突视为本周已执行
+- [X] T041 [US3] 用 T039、T040 替换 T020 中 `push.daily-fanout`、`diagnosis.weekly-fanout` 的占位 processor，并在 `server/src/push/README.md` 中记录定时任务的时区和幂等规则
 
 **Checkpoint**: 定时推送可用
 
@@ -180,15 +180,15 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 
 **Independent Test**: 分别触发四类事件，群消息内容正确；重复投递不重复推送；未配置 Webhook 时不报错
 
-- [ ] T042 [P] [US4] 编写 `server/tests/integration/push/us4-notices.test.ts`：
+- [X] T042 [P] [US4] 编写 `server/tests/integration/push/us4-notices.test.ts`：
   - 场景 1：`store.transferred` → 原租户收到 NOTICE_TRANSFER，新租户不收到
   - `notify.requested` 的 `QUOTA_NEAR_LIMIT` → NOTICE_QUOTA，`SYNC_PAUSED_BY_PLAN` → NOTICE_SYNC_PAUSED；`STORE_TRANSFERRED_OUT` 不再推送（已由 `store.transferred` 处理）；其他类型只保留站内信
   - 场景 2：订单报表超时 → 10 分钟内的扫描推送一次；后续扫描不重复；恢复后写 resolvedAt；再次超时（新的 staleSince）→ 再推送一次
   - 场景 3：同一事件重复投递 → 只有一条
   - 场景 4：未配置 Webhook → 不创建 PushMessage、不报错
   - 暂停同步（`syncEnabled = false`）的店铺不产生超时推送
-- [ ] T043 [US4] 实现 `server/src/push/jobs/events.ts`：通过 `shared/events.ts` 在队列 `push-events` 上订阅 `store.transferred`（推给 fromTenantId，dedupeKey `transfer:{fromStoreId}:{at}`）和 `notify.requested`（按上表映射，dedupeKey `notify:{outboxEventId}`）；只处理 enabledNotice 的租户
-- [ ] T044 [US4] 实现 `server/src/push/jobs/sync-stale-scan.ts`：每 10 分钟对 enabledNotice 的租户读取 SyncStatus 和 Store，用 006 的 `evaluateAlerts` 判定超时；新的超时段插入 SyncStaleNotice 并按 NOTICE_SYNC_STALE 模板 `enqueuePush`（dedupeKey `stale:{storeId}:{kind}:{staleSince}`）；已恢复的写 resolvedAt；替换 T020 中的占位 processor
+- [X] T043 [US4] 实现 `server/src/push/jobs/events.ts`：通过 `shared/events.ts` 在队列 `push-events` 上订阅 `store.transferred`（推给 fromTenantId，dedupeKey `transfer:{fromStoreId}:{at}`）和 `notify.requested`（按上表映射，dedupeKey `notify:{outboxEventId}`）；只处理 enabledNotice 的租户
+- [X] T044 [US4] 实现 `server/src/push/jobs/sync-stale-scan.ts`：每 10 分钟对 enabledNotice 的租户读取 SyncStatus 和 Store，用 006 的 `evaluateAlerts` 判定超时；新的超时段插入 SyncStaleNotice 并按 NOTICE_SYNC_STALE 模板 `enqueuePush`（dedupeKey `stale:{storeId}:{kind}:{staleSince}`）；已恢复的写 resolvedAt；替换 T020 中的占位 processor
 
 **Checkpoint**: 系统通知可推送
 
@@ -200,13 +200,13 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 
 **Independent Test**: 同一告警触发 10 次，运营群只收到一条并有累计次数；未配置运营群时只写日志
 
-- [ ] T045 [P] [US5] 编写 `server/tests/unit/push/ops-sink.test.ts` 和 `server/tests/integration/push/us5-ops.test.ts`：
+- [X] T045 [P] [US5] 编写 `server/tests/unit/push/ops-sink.test.ts` 和 `server/tests/integration/push/us5-ops.test.ts`：
   - 场景 1：报表格式变化告警 → 运营群消息包含报表类型、缺失字段、受影响店铺数
   - 场景 2：30 分钟内同一告警键 10 次 → 只发一条；窗口结束时补发「累计 10 次」
   - 场景 3：`OPS_WECOM_WEBHOOK` 为空 → 只写日志，业务流程不受影响
   - `OpsAlert` 类型只允许 `{code, reportKind?, fields?, storeCount, count, firstAt, lastAt}`：用 `// @ts-expect-error` 断言传入金额字段时编译失败
   - 告警首次发生到送达 ≤ 5 分钟（SC-007，用假时钟）
-- [ ] T046 [US5] 实现 `server/src/push/ops-sink.ts` 的 `WeComOpsSink`，通过 005 T088 的 `registerAlertSink` 在 worker 和 web 启动时注册；发送复用 T033 的 `sendToWebhook`（不写 PushMessage）；运营群地址不出现在日志中
+- [X] T046 [US5] 实现 `server/src/push/ops-sink.ts` 的 `WeComOpsSink`，通过 005 T088 的 `registerAlertSink` 在 worker 和 web 启动时注册；发送复用 T033 的 `sendToWebhook`（不写 PushMessage）；运营群地址不出现在日志中
 
 **Checkpoint**: 五个故事全部完成
 
@@ -214,8 +214,8 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 
 ## Phase 8: Polish & Cross-Cutting
 
-- [ ] T047 实现 `server/src/diagnosis/jobs/purge-handler.ts`（research R14）：在队列 `push-events` 上订阅 `store.purge`（删除 storeIds 包含该店铺的 DiagnosisRun 和该店的 SyncStaleNotice）和 `tenant.purge`（删除该租户的 DiagnosisRun、PushConfig、PushMessage、SyncStaleNotice）；删除必须幂等，完成后调用 `purgeAck(tenantId, storeId?, 'diagnosis')`；同时编写 `server/tests/integration/diagnosis/purge-handler.test.ts`
-- [ ] T048 [P] 实现 `server/src/diagnosis/jobs/retention.ts`：每天 3:30 删除 13 个月前的 DiagnosisRun、PushMessage、SyncStaleNotice（data-model §7），替换 T020 中的占位 processor；并编写测试
+- [X] T047 实现 `server/src/diagnosis/jobs/purge-handler.ts`（research R14）：在队列 `push-events` 上订阅 `store.purge`（删除 storeIds 包含该店铺的 DiagnosisRun 和该店的 SyncStaleNotice）和 `tenant.purge`（删除该租户的 DiagnosisRun、PushConfig、PushMessage、SyncStaleNotice）；删除必须幂等，完成后调用 `purgeAck(tenantId, storeId?, 'diagnosis')`；同时编写 `server/tests/integration/diagnosis/purge-handler.test.ts`
+- [X] T048 [P] 实现 `server/src/diagnosis/jobs/retention.ts`：每天 3:30 删除 13 个月前的 DiagnosisRun、PushMessage、SyncStaleNotice（data-model §7），替换 T020 中的占位 processor；并编写测试
 - [ ] T049 [P] 编写 `server/tests/integration/leak/webhook-leak.test.ts`（SC-006）：在测试期间捕获全部日志输出，运行 US2–US5 的主要流程（保存、测试、发送成功、各种失败、重试），断言任何日志和接口响应中都不出现完整 Webhook 地址或其中的 key；并确认 logger 的 redaction 配置包含 `webhookUrl`、`key`
 - [ ] T050 [P] 编写 `web/tests/api/isolation-007.test.ts`：扫描 `web/app/api/diagnosis/**` 和 `web/app/api/push/**` 下的全部 `route.ts`，对每个路由执行 contracts/http-api.md 第 3 节的负向清单；有路由没有登记测试参数时测试失败
 - [ ] T051 编写 `server/tests/integration/diagnosis/timing.test.ts`：FakeLlmProvider 模拟 20 秒响应，20 店 × 90 天的数据下，从 `startRun` 到 DONE ≤ 60 秒（SC-001）；模拟默认模型 25 秒超时 + 备用模型 20 秒，仍 ≤ 60 秒；超过 55 秒的预算时改用模板；另外先让 50 个 WEEKLY_AUTO run 排队，再发起一次 MANUAL 体检，该手动体检从发起到 DONE ≤ 60 秒（priority 生效）
