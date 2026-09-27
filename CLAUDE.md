@@ -1,7 +1,8 @@
 # CLAUDE.md — pdd-profit（多平台电商利润工作台，开发代号）
 
 > Claude Code 在本项目的执行规则。开始任务前先读本文件和 `docs/PRD.md`。
-> 当前阶段：**M0 验证**（第 1–2 周）。M0 判断点通过前，不写插件和业务代码。
+> 当前阶段：**M0 验证与并行开发**。M0 判断点通过前，只实现不依赖实测结论的部分（宪章 2.0.0 原则 VI）：
+> 002 插件的平台适配器、003 的 ReportSpec 列名、口径校准值等到 M0 之后；实现顺序：框架 → 005 核心 → 003 管道 → 004 → 001 → 006 → 007。
 
 ## 项目一句话
 面向国内中小卖家（1–20 店）的利润与推广分析 SaaS。首发拼多多：装一个浏览器插件，
@@ -51,7 +52,7 @@
 - 项目宪章：`.specify/memory/constitution.md`（原则 I–VI，plan 阶段逐条核对）
 - 每个功能：`/speckit-specify` → `/speckit-clarify` → `/speckit-plan` → `/speckit-tasks` → `/speckit-analyze` → `/speckit-implement`
 - 产物放 `specs/NNN-功能名/`（spec.md、plan.md、tasks.md 等）
-- M0 判断点通过前只跑到 tasks，不执行 implement
+- M0 判断点通过前，只对不依赖 M0 实测结论的任务执行 implement（范围见各功能 tasks.md 顶部的「执行门控」）；口径类占位值必须标注【M0 校准】
 
 ## 目录
 - `docs/PRD.md`：需求文档（线上版：https://claude.ai/artifact/73UrWVQZYQiUhY9pP5sELz，修改本地版时要同步线上版）

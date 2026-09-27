@@ -11,7 +11,7 @@ description: "Task list for 007-ai-diagnosis-push"
 **Tests**: 需要写测试。宪章原则 II 要求跨租户负向测试和配额校验；原则 III 要求报告数字可追溯（SC-002 由校验规则的单元测试保证）；
 SC-006 要求 Webhook 地址零泄露。每个故事都**先写测试，确认失败，再实现**。
 
-**⛔ 执行门控**：M0 判断点通过前，不执行本文件中的任何任务（宪章原则 VI）。
+**⛔ 执行门控**（宪章 2.0.0 原则 VI）：本功能不依赖 M0 实测结论，M0 前可以执行；清单阈值（T055）要等真实数据再校准。实现顺序最后。
 
 **上游前置任务**（Phase 2B 开始前必须完成）：
 - 003：T008（`shared/quota.ts` 的 QuotaChecker 接口与 `assertNoStubsInProduction`）、T025（`shared/events.ts`）

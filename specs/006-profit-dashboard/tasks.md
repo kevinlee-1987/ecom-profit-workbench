@@ -11,7 +11,7 @@ description: "Task list for 006-profit-dashboard"
 **Tests**: 需要写测试。宪章原则 II 要求每个数据接口都有跨租户负向测试；SC-002 要求看板数字与 005/003 的来源结果一致。
 每个故事都**先写测试，确认失败，再实现**。
 
-**⛔ 执行门控**：M0 判断点通过前，不执行本文件中的任何任务（宪章原则 VI）。
+**⛔ 执行门控**（宪章 2.0.0 原则 VI）：本功能不依赖 M0 实测结论，M0 前可以执行；页面先做简单可用的版本，界面细节后续迭代（原型见 https://claude.ai/artifact/5X5pnBqvukiJd3hSQrM87z）。实现顺序排在 001 之后。
 
 **上游前置任务**（Phase 2B 开始前必须完成）：
 - 003：T002（web 骨架）、T008（`assertNoStubsInProduction` 与替身登记）、T022（`SessionResolver` 替身）、T027（SyncStatus 读取）、T065（PromoRealtimeSnapshot 表）
