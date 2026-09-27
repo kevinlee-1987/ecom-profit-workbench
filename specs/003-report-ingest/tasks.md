@@ -79,16 +79,16 @@ description: "Task list for 003-report-ingest"
 
 ### 解析引擎（纯函数，接口见 contracts/report-spec.md）
 
-- [ ] T012 [P] 在 `server/src/ingest/core/types.ts` 中定义 ReportKind、ColumnDef、ReportSpec、PiiRules、ParsedRowError 类型，与 contracts/report-spec.md 完全一致
-- [ ] T013 [P] 实现 `server/src/ingest/core/money.ts` 的 `parseMoney`：去掉千分位和「元」，`(12.30)` 视为 `-12.30`，全角数字转半角，结果用 Decimal 表示；无法精确解析时抛错，不能返回 0。同时编写 `server/tests/unit/ingest/money.test.ts`，覆盖不变量 4
-- [ ] T014 [P] 实现 `server/src/ingest/core/readers.ts`：CSV 流式读取，按 BOM 和 GBK 探测识别编码；XLSX 流式读取第一个工作表；统一输出 `AsyncIterable<string[]>`；读不了时抛 `UnreadableFileError`。同时准备 fixtures `server/tests/fixtures/ingest/{utf8-bom.csv, gbk.csv, preamble.csv, sample.xlsx, corrupt.xlsx}`，并编写 `server/tests/unit/ingest/readers.test.ts`
-- [ ] T015 [P] 实现 `server/src/ingest/core/header.ts` 的 `detectHeader`：在前 20 行中选命中必需列最多、且命中数 ≥ 必需列数一半的那一行作为表头，都达不到时返回 `{found: false}`；比较列名前先去掉首尾空格、统一全角括号；返回 missing 和 unknown。同时编写 `server/tests/unit/ingest/header.test.ts`，覆盖不变量 1
-- [ ] T016 [P] 实现 `server/src/ingest/core/decide.ts` 的 `decide(total, errorCount)`，规则为「> 0.01 → FORMAT_MISMATCH，≤ 0.01 且 > 0 → PARTIAL，0 → SUCCEEDED」。同时编写 `server/tests/unit/ingest/decide.test.ts`，覆盖不变量 3
-- [ ] T017 实现 `server/src/ingest/core/parse-rows.ts` 的 `parseRows`，依赖 T012、T013：用 spec.rowSchema 逐行校验，错误记为 `{rowNumber, field, rawValue（截断到 200 字符）, reason}`，不填任何默认值。同时编写 `server/tests/unit/ingest/parse-rows.test.ts`，覆盖不变量 5，并验证空值和不合法值会进入 errors
-- [ ] T018 [P] 创建共享规则包 `packages/pdd-rules`（接口见 002 contracts/pdd-rules.md），并在 `pnpm-workspace.yaml` 中加入 `packages/*`。四类报表的列名别名（COLUMNS）也放在这个包里，T033、T044、T045、T049 的 ReportSpec 都从这里导入列名，不在 server 中另写一份。个人信息规则写在 `packages/pdd-rules/src/pii.ts`（research R5；002 research R6）：
+- [X] T012 [P] 在 `server/src/ingest/core/types.ts` 中定义 ReportKind、ColumnDef、ReportSpec、PiiRules、ParsedRowError 类型，与 contracts/report-spec.md 完全一致
+- [X] T013 [P] 实现 `server/src/ingest/core/money.ts` 的 `parseMoney`：去掉千分位和「元」，`(12.30)` 视为 `-12.30`，全角数字转半角，结果用 Decimal 表示；无法精确解析时抛错，不能返回 0。同时编写 `server/tests/unit/ingest/money.test.ts`，覆盖不变量 4
+- [X] T014 [P] 实现 `server/src/ingest/core/readers.ts`：CSV 流式读取，按 BOM 和 GBK 探测识别编码；XLSX 流式读取第一个工作表；统一输出 `AsyncIterable<string[]>`；读不了时抛 `UnreadableFileError`。同时准备 fixtures `server/tests/fixtures/ingest/{utf8-bom.csv, gbk.csv, preamble.csv, sample.xlsx, corrupt.xlsx}`，并编写 `server/tests/unit/ingest/readers.test.ts`
+- [X] T015 [P] 实现 `server/src/ingest/core/header.ts` 的 `detectHeader`：在前 20 行中选命中必需列最多、且命中数 ≥ 必需列数一半的那一行作为表头，都达不到时返回 `{found: false}`；比较列名前先去掉首尾空格、统一全角括号；返回 missing 和 unknown。同时编写 `server/tests/unit/ingest/header.test.ts`，覆盖不变量 1
+- [X] T016 [P] 实现 `server/src/ingest/core/decide.ts` 的 `decide(total, errorCount)`，规则为「> 0.01 → FORMAT_MISMATCH，≤ 0.01 且 > 0 → PARTIAL，0 → SUCCEEDED」。同时编写 `server/tests/unit/ingest/decide.test.ts`，覆盖不变量 3
+- [X] T017 实现 `server/src/ingest/core/parse-rows.ts` 的 `parseRows`，依赖 T012、T013：用 spec.rowSchema 逐行校验，错误记为 `{rowNumber, field, rawValue（截断到 200 字符）, reason}`，不填任何默认值。同时编写 `server/tests/unit/ingest/parse-rows.test.ts`，覆盖不变量 5，并验证空值和不合法值会进入 errors
+- [X] T018 [P] 创建共享规则包 `packages/pdd-rules`（接口见 002 contracts/pdd-rules.md），并在 `pnpm-workspace.yaml` 中加入 `packages/*`。四类报表的列名别名（COLUMNS）也放在这个包里，T033、T044、T045、T049 的 ReportSpec 都从这里导入列名，不在 server 中另写一份。个人信息规则写在 `packages/pdd-rules/src/pii.ts`（research R5；002 research R6）：
   - bannedHeaders：收货人、收件人、买家姓名、手机、电话、联系方式、收货地址、详细地址
   - contentPatterns：手机号 `(?<!\d)1[3-9]\d{9}(?!\d)`、脱敏手机号 `1[3-9]\d\*{4}\d{4}`，以及「省/市 + 区/县 + 路/街/号/弄/村」的地址规则
-- [ ] T019 在 `packages/pdd-rules/src/pii.ts` 中实现 `scanPii`（插件的自检也调用它），依赖 T018：同时检查列名和内容，跳过 `isId` 列，返回结果中只包含命中的列名和规则名。`server/src/ingest/core/pii.ts` 只负责把流式读取的行交给它，不自己实现检测逻辑。测试放在 `packages/pdd-rules/tests/pii.test.ts`，覆盖不变量 2，并包括脱敏手机号、地址，以及订单号、SKU ID 不误报的用例
+- [X] T019 在 `packages/pdd-rules/src/pii.ts` 中实现 `scanPii`（插件的自检也调用它），依赖 T018：同时检查列名和内容，跳过 `isId` 列，返回结果中只包含命中的列名和规则名。`server/src/ingest/core/pii.ts` 只负责把流式读取的行交给它，不自己实现检测逻辑。测试放在 `packages/pdd-rules/tests/pii.test.ts`，覆盖不变量 2，并包括脱敏手机号、地址，以及订单号、SKU ID 不误报的用例
 
 ### 管道与接口
 
