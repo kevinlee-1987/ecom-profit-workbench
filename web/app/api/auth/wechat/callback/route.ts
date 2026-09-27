@@ -34,7 +34,7 @@ export const GET = withPublic(async (request) => {
       return redirect('/login/bind-phone');
     }
     headers.append('set-cookie', sessionCookie(SESSION_COOKIE, r.login.token, secure));
-    return redirect('/costs');
+    return redirect('/dashboard');
   } catch (e) {
     if (e instanceof HttpError) return redirect(`/login?wx_error=${encodeURIComponent(e.code)}`);
     throw e;

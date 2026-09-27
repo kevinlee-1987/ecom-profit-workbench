@@ -17,7 +17,7 @@ export default function LoginLinkPage() {
     try {
       const t = new URLSearchParams(window.location.search).get('t') ?? '';
       await postJson('/api/auth/link/consume', { t, ...(agree ? { acceptTerms: TERMS } : {}) });
-      window.location.href = '/costs';
+      window.location.href = '/dashboard';
     } catch (e) {
       if (e instanceof ApiError && e.code === 'TERMS_REQUIRED') setMsg('请先勾选同意服务协议和隐私政策');
       else if (e instanceof ApiError && e.status === 410) setMsg('链接已失效或已被使用，请联系我们重新发送，或直接用手机验证码登录');

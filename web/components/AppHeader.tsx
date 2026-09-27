@@ -17,6 +17,7 @@ interface StoreItem {
 }
 
 const NAV = [
+  { href: '/dashboard', label: '利润看板' },
   { href: '/costs', label: '成本表' },
   { href: '/costs/import', label: '导入成本' },
   { href: '/costs/missing', label: '缺成本商品' },

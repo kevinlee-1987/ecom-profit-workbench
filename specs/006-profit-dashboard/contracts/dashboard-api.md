@@ -72,3 +72,11 @@ Query：`view=overview|products|loss-plans`，其余参数与对应看板相同�
 | 未登录 | 401 |
 | orderNo / productId 属于其他租户的店铺 | 404 |
 | 免费版请求 8 天前的数据 | 200，数据从 visibleFrom 开始，`clampedFrom = true` |
+
+## 5. 实现说明（2026-09-27）
+
+- `storeIds`、`storeId`、`stores`（逗号分隔或 `all`）三种写法都接受；按单店查询的接口（orders、variance、skus、订单追溯）必须带 `storeId`，否则 400
+- 日期口径参数 `dateBasis` 与 `basis` 同义
+- `GET /api/profit/products` 返回 `{total, page, pageSize, rows[], costMissing[]}`：`rows` 为参与排序的商品（按店铺 + 商品分行，带 storeName），`costMissing` 为全部订单都缺成本的商品
+- 利润率分母为计入利润的成交额（data-model C6）
+- 订单追溯响应：`{order, profit: {status, components[], ...} | null, events[]}`

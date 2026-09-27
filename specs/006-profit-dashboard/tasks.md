@@ -36,6 +36,7 @@ description: "Task list for 006-profit-dashboard"
 **Purpose**: 给 web 包补上看板需要的依赖和测试工具
 
 - [ ] T001 在 `web/package.json` 中加入 `recharts`（dependencies）以及 `vitest`、`@playwright/test`（devDependencies，已有则跳过），版本先用 Context7 核对当时最新的稳定版再锁定（research R12）；增加脚本 `test`（vitest）和 `e2e`（playwright）
+  - 2026-09-27：已加入 recharts 3.10.1（及 react-is）；vitest 早已配置。Playwright 与 e2e 脚本随 T060 再加
 - [ ] T002 [P] 创建 `web/vitest.config.ts`（project `api`：`tests/api/**`，使用 `DATABASE_URL_TEST`、`REDIS_URL_TEST`，与 `server/docker-compose.test.yml` 一致）和 `web/playwright.config.ts`（两个 project：桌面 Chrome 1440×900、手机视口 390×844；webServer 以测试环境启动 `next dev`，启动前运行 T012 的 seed）
 - [X] T003 [P] 在 `web/eslint.config.js` 中对 `web/app/(app)/dashboard/**` 和 `web/components/dashboard/**` 开启 `@typescript-eslint/no-explicit-any: error`，并用 `no-restricted-syntax` 禁止 `parseFloat(...)` 和 `Number(...)`，唯一例外是 `web/components/dashboard/TrendChart.tsx`（图表只在计算像素位置时转 Number，research R12）
 
@@ -86,7 +87,7 @@ description: "Task list for 006-profit-dashboard"
   4. 返回 `DashboardScope`，其中 `visibleFrom` 来自 VisibleRangeProvider，`canWrite = {cost: can('cost.write'), sellerFee: can('sellerFee.write')}`
 - [X] T017 编写 `server/tests/integration/dashboard/access.test.ts`：其他租户的 storeId → 404，且错误对象与不存在的 id 逐字段相等；列表中混入一个其他租户的 storeId → 404；只有 `op_sid` → 401；没有 Cookie → 401；VIEWER 通过且 `canWrite` 两项都为 false；本租户已永久删除、UNBOUND、PENDING_DELETE、TRANSFERRED_OUT 的店铺 → 404，且 `stores=all` 时不包含它们
 - [X] T018 实现 `web/lib/dashboard/route.ts` 的 `dashboardRoute({schema, handler})`（依赖 T006、T015、T016）：解析会话和筛选参数 → 加载 RunSnapshot → 调用 handler；响应统一带 `rebuildingStoreIds`、`visibleFrom`、`clampedFrom`；Decimal 一律序列化为字符串，序列化时发现金额字段是 JS number 就抛错；`DashboardHttpError` 和校验错误按 005 的错误格式 `{error:{code,message}}` 输出；只导出 `GET`（contracts/dashboard-api.md 第 1 节）
-- [ ] T019 实现 `web/lib/dashboard/prefs.ts` 和 `web/lib/dashboard/page-context.ts`（依赖 T006、T016），并编写 `web/tests/api/prefs.test.ts`：
+- [X] T019 实现 `web/lib/dashboard/prefs.ts` 和 `web/lib/dashboard/page-context.ts`（依赖 T006、T016），并编写 `web/tests/api/prefs.test.ts`：
   - Cookie `dash_pref`：按 tenantId 分键的 JSON，`SameSite=Lax`、`Path=/dashboard`、有效期 1 年；只保存 stores、preset、granularity、basis、window；读取时过滤掉不属于当前租户的 storeId；解析失败时当作没有偏好（research R8）
   - `getDashboardContext(searchParams)`：供 Server Component 使用；401 → `redirect('/login?next=...')`；404 → 返回 `{notFound: true}` 由页面渲染 NotFoundState；URL 没带筛选参数时用 Cookie 补全
 - [X] T020 实现 `server/src/dashboard/services/export.ts` 和 `web/app/api/dashboard/export/route.ts`（依赖 T018），并编写 `server/tests/unit/dashboard/export.test.ts`：
@@ -94,7 +95,7 @@ description: "Task list for 006-profit-dashboard"
   - 超过 20,000 行抛 `ExportTooLargeError`，路由返回 `413 EXPORT_TOO_LARGE`
   - 文件名 `{看板名}_{店铺名或"全部店铺"}_{from}_{to}.xlsx`，用 `filename*=UTF-8''` 编码
   - 路由按 `view` 参数查注册表，未注册的 view 返回 `400 VALIDATION`；各故事在自己的阶段注册 view（T027、T033、T045）
-- [ ] T021 实现看板框架（依赖 T011、T019），页面结构按 contracts/pages.md 第 1、2、4 节：
+- [X] T021 实现看板框架（依赖 T011、T019），页面结构按 contracts/pages.md 第 1、2、4 节：
   - `web/app/(app)/dashboard/layout.tsx`：筛选栏 + 提示区插槽（US3 填入）+ 正文 + 页脚插槽；导航包含六个看板，租户只有 1 家店时隐藏「多店汇总」
   - `web/app/(app)/dashboard/page.tsx`：重定向到 `/dashboard/breakeven`，带上 Cookie 中的筛选条件
   - `web/components/dashboard/FilterBar.tsx`（Client）：店铺全部 / 多选 / 单店、日期预设与自定义；各页面声明是否显示粒度、日期口径、统计期；修改后更新 URL 并写 Cookie
@@ -121,13 +122,13 @@ description: "Task list for 006-profit-dashboard"
 - [X] T023 [P] [US1] 实现 `server/src/dashboard/repo/promo-realtime.repo.ts` 的 `todayRealtime(scope, storeIds, now)`：只取北京时间今天的 PromoRealtimeSnapshot，返回 `{storeId, planId, spend, gmv, capturedAt}`
 - [X] T024 [US1] 实现 `server/src/dashboard/services/breakeven-view.ts` 的 `getBreakevenView(scope, filter, runs)`（依赖 T023 和 005 T086）：调用 005 breakeven 查询（传入 runs）；`lossPlans` = verdict ∈ {`LOSS`, `SPEND_NO_SALES`}，按 filter.sort 排序；按 (storeId, planId) 附加 realtime，只附加、不改任何值；商品列表带 productName；让 T022 通过
 - [X] T025 [US1] 实现 Route Handler `web/app/api/profit/breakeven/route.ts`（contracts/dashboard-api.md 第 2 节：plans 带 storeId 和 productDetail；window 超出套餐可查看天数时 `400 VALIDATION`）和 `web/app/api/dashboard/breakeven-realtime/route.ts`（第 3 节），都通过 T018 的 `dashboardRoute`
-- [ ] T026 [US1] 实现页面 `web/app/(app)/dashboard/breakeven/page.tsx` 及组件 `web/components/dashboard/breakeven/{LossPlanCard,PlanTable,ProductBreakevenTable,WindowSwitch}.tsx`，按 contracts/pages.md 第 5 节：
+- [X] T026 [US1] 实现页面 `web/app/(app)/dashboard/breakeven/page.tsx` 及组件 `web/components/dashboard/breakeven/{LossPlanCard,PlanTable,ProductBreakevenTable,WindowSwitch}.tsx`，按 contracts/pages.md 第 5 节：
   - 亏钱计划卡片：实际 ROI vs 保本 ROI、估算亏损、每 100 元亏损、「建议将目标 ROI 调至不低于 {x}」；lossWithoutPromo 显示「不推广也亏损，请先检查成本和售价」；SPEND_NO_SALES 显示「有花费无成交（全亏）」
   - 卡片右下角「今日实时：花费 {x}，成交 {y}（{时间}，不计入利润）」
   - 计划行可展开 productDetail；样本不足的商品显示「按近 {n} 天计算」
   - WindowSwitch：超过 visibleDays 的选项置灰，悬停说明「当前套餐可查看最近 {n} 天」
   - 页面上没有任何修改出价、暂停计划的按钮或链接（FR-005）
-- [ ] T027 [US1] 在 T020 的注册表中注册导出 view `loss-plans`，列按 contracts/dashboard-api.md 第 3 节；在亏钱计划卡片区加导出按钮 `web/components/dashboard/ExportButton.tsx`（带上当前筛选参数）
+- [X] T027 [US1] 在 T020 的注册表中注册导出 view `loss-plans`，列按 contracts/dashboard-api.md 第 3 节；在亏钱计划卡片区加导出按钮 `web/components/dashboard/ExportButton.tsx`（带上当前筛选参数）
 - [X] T028 [P] [US1] 编写 `web/tests/api/breakeven.test.ts`：两个接口的正常响应格式（金额为字符串）；contracts/dashboard-api.md 第 4 节的负向清单全部用例；`/api/dashboard/export?view=loss-plans` 的内容与页面数据一致
 
 **Checkpoint**: US1 可以单独演示——这就是 MVP
@@ -151,11 +152,11 @@ description: "Task list for 006-profit-dashboard"
   - 场景 7：overview 导出的「明细」和「合计」两个工作表与视图数据按展示规则取整后一致
 - [X] T030 [US2] 实现 `server/src/dashboard/services/overview-view.ts` 的 `getOverviewView(scope, filter, runs)`（依赖 005 T084、T086）：调用 005 summary（带 runs、granularity、dateBasis），返回 data-model C5（含 promoPendingOrderCount）；店铺层面一行附带未匹配流水和未分摊推广费的明细入口；让 T029 通过
 - [X] T031 [US2] 实现 Route Handler `web/app/api/profit/summary/route.ts`（按 contracts/dashboard-api.md 第 2 节扩充字段）和 `web/app/api/profit/variance/route.ts`（按 005 原样），都通过 `dashboardRoute`
-- [ ] T032 [US2] 实现页面 `web/app/(app)/dashboard/overview/page.tsx` 及组件 `web/components/dashboard/overview/{KpiCards,FeeBreakdownTable,VarianceDrawer,BasisSwitch,GranularitySwitch}.tsx` 和 `web/components/dashboard/TrendChart.tsx`（Client，Recharts），按 contracts/pages.md 第 6 节：
+- [X] T032 [US2] 实现页面 `web/app/(app)/dashboard/overview/page.tsx` 及组件 `web/components/dashboard/overview/{KpiCards,FeeBreakdownTable,VarianceDrawer,BasisSwitch,GranularitySwitch}.tsx` 和 `web/components/dashboard/TrendChart.tsx`（Client，Recharts），按 contracts/pages.md 第 6 节：
   - 指标卡的主数字是综合利润，旁边说明「已结算订单用实际利润，未结算订单用预估利润」；「展开预估 / 实际」后显示两列；显示已结算占比；`promoPendingOrderCount > 0` 时在指标卡下方提示「{n} 笔订单的推广费待更新，利润暂按不含推广费计算」
   - 趋势图：柱状为销售额、折线为综合利润，可切换显示预估、实际两条线；只在计算坐标时转 Number，坐标轴刻度和提示框用格式化函数（research R12）
   - 费用拆解表最后一行为店铺层面，可展开明细；标题旁显示当前日期口径
-- [ ] T033 [US2] 在 T020 的注册表中注册导出 view `overview`（「明细」「合计」两个工作表，列按 contracts/dashboard-api.md 第 3 节），并在页面放置 ExportButton
+- [X] T033 [US2] 在 T020 的注册表中注册导出 view `overview`（「明细」「合计」两个工作表，列按 contracts/dashboard-api.md 第 3 节），并在页面放置 ExportButton
 - [X] T034 [P] [US2] 编写 `web/tests/api/overview.test.ts`：summary、variance、`export?view=overview` 的正常响应和负向清单全部用例
 
 **Checkpoint**: US1、US2 都能单独工作
@@ -176,11 +177,11 @@ description: "Task list for 006-profit-dashboard"
   - 店铺 3（`syncEnabled = false`）只报已暂停，不报同步超时；刚绑定 2 小时、没有任何成功记录的店铺报首次同步中
 - [X] T036 [US3] 实现 `server/src/dashboard/repo/sync.repo.ts`（读取所选店铺的 SyncStatus）和 `server/src/dashboard/services/alerts.service.ts` 的 `collectAlerts(scope, filter, runs)`（依赖 T010、004 T049）：汇总 SyncStatus、Store、004 `getSellerFeeStatus`、005 summary 的 costCoverage 和 missingCostProducts、RunSnapshot，交给 `evaluateAlerts`；让 T035 通过
 - [X] T037 [US3] 实现 Route Handler `web/app/api/dashboard/alerts/route.ts`（contracts/dashboard-api.md 第 3 节），通过 `dashboardRoute`
-- [ ] T038 [US3] 实现 `web/components/dashboard/AlertStack.tsx` 并放入 T021 布局的提示区插槽，在页脚显示「数据更新于 {时间}」：
+- [X] T038 [US3] 实现 `web/components/dashboard/AlertStack.tsx` 并放入 T021 布局的提示区插槽，在页脚显示「数据更新于 {时间}」：
   - 顺序和文案按 contracts/pages.md 第 3 节：重算中 → 同步超时 → 已暂停同步 → 首次同步中 → 面单包材未设置 → 成本覆盖率不足 → 范围被截取
   - 同类提示按店铺合并成一条，可展开查看各店详情；「面单、包材未设置」复用 004 的 `SellerFeeBanner`
   - 入口按 `canWrite` 显示：有权限显示「去设置」「去补录成本」，没有权限显示「请联系管理员设置 / 补录」（FR-022）；「已暂停同步」的套餐页入口只对 OWNER 显示
-- [ ] T039 [US3] 在各看板页面中接入 contracts/pages.md 第 4 节的状态：新店还没有任何数据 → 「首次同步进行中」引导卡片（不画全 0 图表）；成本表为空（判断条件：所选店铺有订单，且所选范围 costCoverage = 0）→ 利润列显示「待补录成本」并突出导入成本入口（按权限）；所选范围没有订单 → 「所选时间内没有订单」。实现为 `web/components/dashboard/DataStateGate.tsx`，各页面用它包住正文
+- [X] T039 [US3] 在各看板页面中接入 contracts/pages.md 第 4 节的状态：新店还没有任何数据 → 「首次同步进行中」引导卡片（不画全 0 图表）；成本表为空（判断条件：所选店铺有订单，且所选范围 costCoverage = 0）→ 利润列显示「待补录成本」并突出导入成本入口（按权限）；所选范围没有订单 → 「所选时间内没有订单」。实现为 `web/components/dashboard/DataStateGate.tsx`，各页面用它包住正文
 - [X] T040 [P] [US3] 编写 `web/tests/api/alerts.test.ts`：正常响应和负向清单全部用例
 
 **Checkpoint**: 提示在所有已完成的看板上生效
@@ -202,8 +203,8 @@ description: "Task list for 006-profit-dashboard"
   - 多店时同一商家编码按店铺分成两行（US5 场景 5）
 - [X] T042 [US4] 实现 `server/src/dashboard/services/product-rank.ts`（`getProductRank`、`getProductDrilldown`）和 `server/src/dashboard/services/order-trace.ts`（`getOrderTrace`，依赖 005 T087）：成本缺失的商品单独分组；排序和分页在数据库中完成，作用于全部数据；让 T041 通过
 - [X] T043 [US4] 实现 Route Handler `web/app/api/profit/products/route.ts`、`web/app/api/profit/products/[productId]/skus/route.ts`、`web/app/api/profit/orders/route.ts`、`web/app/api/profit/orders/[orderId]/events/route.ts`（contracts/dashboard-api.md 第 2 节；`orderId` 为平台订单号，必须带 storeId，按 (storeId, orderNo) 查询）；productId、orderNo 属于其他租户的店铺时返回 404
-- [ ] T044 [US4] 实现页面 `web/app/(app)/dashboard/products/page.tsx`、`web/app/(app)/dashboard/products/[storeId]/[productId]/page.tsx`、`web/app/(app)/dashboard/orders/[storeId]/[orderNo]/page.tsx`，按 contracts/pages.md 第 7 节：搜索框、排序切换、LossBadge、成本缺失分组（补录入口按权限）；商品下钻显示 SKU 汇总和订单列表；订单追溯显示成交收入、每项费用（金额、来源中文名、参数）、利润状态和状态变化时间线
-- [ ] T045 [US4] 在 T020 的注册表中注册导出 view `products`（列按 contracts/dashboard-api.md 第 3 节），并在排行页放置 ExportButton
+- [X] T044 [US4] 实现页面 `web/app/(app)/dashboard/products/page.tsx`、`web/app/(app)/dashboard/products/[storeId]/[productId]/page.tsx`、`web/app/(app)/dashboard/orders/[storeId]/[orderNo]/page.tsx`，按 contracts/pages.md 第 7 节：搜索框、排序切换、LossBadge、成本缺失分组（补录入口按权限）；商品下钻显示 SKU 汇总和订单列表；订单追溯显示成交收入、每项费用（金额、来源中文名、参数）、利润状态和状态变化时间线
+- [X] T045 [US4] 在 T020 的注册表中注册导出 view `products`（列按 contracts/dashboard-api.md 第 3 节），并在排行页放置 ExportButton
 - [X] T046 [P] [US4] 编写 `web/tests/api/products.test.ts`：四个接口的正常响应和负向清单全部用例，另加「其他租户的 productId」「其他租户店铺的 orderNo」→ 404
 
 **Checkpoint**: US1–US4 都能单独工作
@@ -222,7 +223,7 @@ description: "Task list for 006-profit-dashboard"
   - 场景 4：店铺 3 `syncPaused = true`，数据照常返回
 - [X] T048 [US5] 实现 `server/src/dashboard/services/stores-overview.ts` 的 `getStoresOverview(scope, filter, runs)`（依赖 005 T087、T008、T036）：在 005 `storesOverview` 的结果上加 syncPaused、syncStale 和合计行；让 T047 通过
 - [X] T049 [US5] 实现 Route Handler `web/app/api/dashboard/stores-overview/route.ts`（contracts/dashboard-api.md 第 3 节）
-- [ ] T050 [US5] 实现页面 `web/app/(app)/dashboard/stores/page.tsx`，按 contracts/pages.md 第 8 节：每店一行 + 合计行，同步状态用图标加文字；点击店名把筛选栏切到该店并进入利润总览；在 FilterBar 中确认多选店铺在切换看板时保持、关闭浏览器再打开时从 Cookie 恢复（场景 3）
+- [X] T050 [US5] 实现页面 `web/app/(app)/dashboard/stores/page.tsx`，按 contracts/pages.md 第 8 节：每店一行 + 合计行，同步状态用图标加文字；点击店名把筛选栏切到该店并进入利润总览；在 FilterBar 中确认多选店铺在切换看板时保持、关闭浏览器再打开时从 Cookie 恢复（场景 3）
 - [X] T051 [P] [US5] 编写 `web/tests/api/stores-overview.test.ts`：正常响应和负向清单全部用例
 
 **Checkpoint**: 多店卖家可以合并看和切换
@@ -242,7 +243,7 @@ description: "Task list for 006-profit-dashboard"
   - 退款单数只统计所选范围内（按下单日）`refundType` 已有值的订单
 - [X] T053 [US6] 实现 `server/src/dashboard/repo/funnel.repo.ts`：按 (storeId, productId) 汇总所选范围内的 ProductDaily，以及 003 Order 中 `refundType` 不为空的订单数（按 bizDate）；函数第一个参数是 TenantScope
 - [X] T054 [US6] 实现 `server/src/dashboard/services/funnel.ts` 的 `getFunnelView(scope, filter, runs)`（依赖 T008、T053、005 T087）：与 005 的商品汇总按 (storeId, productId) 合并，比率用 `ratios.ts` 计算（research R10）；支持按 visitors、payConv、combinedProfit、margin 排序和分页；让 T052 通过
-- [ ] T055 [US6] 实现 Route Handler `web/app/api/dashboard/funnel/route.ts` 和页面 `web/app/(app)/dashboard/funnel/page.tsx`，按 contracts/pages.md 第 9 节：缺少商品日数据时漏斗列合并显示「暂无数据」，分母为 0 显示「—」
+- [X] T055 [US6] 实现 Route Handler `web/app/api/dashboard/funnel/route.ts` 和页面 `web/app/(app)/dashboard/funnel/page.tsx`，按 contracts/pages.md 第 9 节：缺少商品日数据时漏斗列合并显示「暂无数据」，分母为 0 显示「—」
 - [X] T056 [P] [US6] 编写 `web/tests/api/funnel.test.ts`：正常响应和负向清单全部用例
 
 **Checkpoint**: 六个看板全部可用
@@ -256,10 +257,10 @@ description: "Task list for 006-profit-dashboard"
 - [ ] T059 [P] 按 research R14 调整手机视口（< 768px）：FilterBar 折叠为抽屉；保本 ROI 的亏钱计划卡片单列；利润总览指标卡两列、趋势图全宽；其他表格保留前 3 列并允许横向滚动（涉及 `web/components/dashboard/**`）
 - [ ] T060 编写 Playwright 用例 `web/tests/e2e/dashboard/{breakeven,overview,stores}.spec.ts`：三条主流程（quickstart 人工验证第 1、2、5 条），并在手机视口为保本 ROI 和利润总览截图；在 20 店数据下记录保本 ROI 首屏从导航到内容可见的耗时，超过 3 秒时测试失败
 - [ ] T061 编写 `server/tests/integration/dashboard/perf.test.ts`（设置 `RUN_PERF=1` 时才运行）：灌入 20 店 × 90 天的合成数据，breakeven、overview、products、stores-overview、funnel 五个视图和商品下钻页，各自完整的数据准备（`requireDashboardScope` + RunSnapshot + 视图查询 + `collectAlerts`）p95 ≤ 3 秒（SC-003）；超出时先检查 005 T084 的索引是否生效，仍不满足再按 research R13 评估店铺级合计行
-- [ ] T062 [P] 编写 `server/src/dashboard/README.md`：只读边界（不写任何表、不计算利润）、RunSnapshot 的用法、提示判定规则、导出上限，以及新增看板接口时要在 T057 中登记负向测试参数
+- [X] T062 [P] 编写 `server/src/dashboard/README.md`：只读边界（不写任何表、不计算利润）、RunSnapshot 的用法、提示判定规则、导出上限，以及新增看板接口时要在 T057 中登记负向测试参数
 - [ ] T063 按 `specs/006-profit-dashboard/quickstart.md` 的「人工验证」逐项执行，把结果记录到本文件末尾
 - [ ] T064 运行 `/code-review high`；因为涉及租户数据，再运行 `/security-review`，修复发现的问题
-- [ ] T065 实现过程中如有口径、接口或文案变化，同步更新 `specs/006-profit-dashboard/` 下的 contracts 和 data-model、005 的 contracts/profit-api.md，以及本地和线上的 `docs/PRD.md`
+- [X] T065 实现过程中如有口径、接口或文案变化，同步更新 `specs/006-profit-dashboard/` 下的 contracts 和 data-model、005 的 contracts/profit-api.md，以及本地和线上的 `docs/PRD.md`
 
 ---
 
@@ -271,8 +272,8 @@ description: "Task list for 006-profit-dashboard"
 
 ## Phase 11: 来自 007 的配套任务
 
-- [ ] T067 在 `server/src/dashboard/access.ts` 中新增 `systemDashboardScope(tenantId, storeIds?)`（research R3，007 research R2）：供 worker 中没有会话的场景使用；只含本租户 ACTIVE 店铺，传入的 storeIds 中有不属于或非 ACTIVE 的店铺时抛 `DashboardHttpError(404)`；visibleFrom 照常按套餐计算；`canWrite` 全为 false；不能从任何 Route Handler 调用（加一条测试扫描 `web/app/**`，确认没有引用它）；同时在 T017 的测试中补充用例
-- [ ] T068 在 T021 的 `web/app/(app)/dashboard/layout.tsx` 中增加体检入口插槽（contracts/pages.md 第 2 节第 5 项）：渲染 `web/components/dashboard/DashboardExtras.tsx`，把筛选栏当前选中的店铺作为 props 传入；007 的 `DiagnoseEntry` 在这个组件中挂载，007 未实现时该组件为空
+- [X] T067 在 `server/src/dashboard/access.ts` 中新增 `systemDashboardScope(tenantId, storeIds?)`（research R3，007 research R2）：供 worker 中没有会话的场景使用；只含本租户 ACTIVE 店铺，传入的 storeIds 中有不属于或非 ACTIVE 的店铺时抛 `DashboardHttpError(404)`；visibleFrom 照常按套餐计算；`canWrite` 全为 false；不能从任何 Route Handler 调用（加一条测试扫描 `web/app/**`，确认没有引用它）；同时在 T017 的测试中补充用例
+- [X] T068 在 T021 的 `web/app/(app)/dashboard/layout.tsx` 中增加体检入口插槽（contracts/pages.md 第 2 节第 5 项）：渲染 `web/components/dashboard/DashboardExtras.tsx`，把筛选栏当前选中的店铺作为 props 传入；007 的 `DiagnoseEntry` 在这个组件中挂载，007 未实现时该组件为空
 
 ---
 

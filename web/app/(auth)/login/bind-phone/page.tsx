@@ -34,7 +34,7 @@ export default function BindPhonePage() {
     setMsg('');
     try {
       await postJson('/api/auth/wechat/bind-phone', { phone, code, ...(agree ? { acceptTerms: TERMS } : {}) });
-      window.location.href = '/costs';
+      window.location.href = '/dashboard';
     } catch (e) {
       if (e instanceof ApiError && e.code === 'TERMS_REQUIRED') setMsg('新用户请先勾选同意服务协议和隐私政策');
       else if (e instanceof ApiError && e.status === 410) setMsg('绑定已超时，请回到登录页重新扫码');

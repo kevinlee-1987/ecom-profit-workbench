@@ -26,7 +26,7 @@
 | PermissionChecker、MissingCostProvider | 已替换（004 T045） |
 | QuotaChecker（005 重算） | 已替换（005 T077） |
 | DeviceTokenResolver、店铺绑定接口、`/extension/connect`（002 fake-001） | 服务端正式实现已完成；插件端到端验证待 002 T042（M0 后） |
-| VisibleRangeProvider | 待 006 实现（006 T066） |
+| VisibleRangeProvider | 已替换（006 T066）：005 查询与 006 看板直接用按套餐计算的 `PlanVisibleRangeProvider`，没有经过替身阶段 |
 | QuotaChecker（007 体检） | 待 007 实现（007 T058） |
 
 生产配置下组装 003、004、005 与 001 的依赖不登记任何替身：`server/tests/integration/auth/no-stubs.test.ts`。

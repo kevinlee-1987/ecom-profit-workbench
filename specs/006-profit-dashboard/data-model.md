@@ -106,9 +106,12 @@
 
 ### C6. ProductRankView（US4）
 `rows[]`：`{storeId, storeName, productId, productName, income, combinedProfit, estimatedProfit, actualProfit, margin?, isLoss, costMissing}`，
-margin = combinedProfit ÷ income（income = 0 时为空）；`costMissing = true` 的行排在排序结果之外，单独分组。
+margin = combinedProfit ÷ **计入利润的成交额**（costedIncome，成本缺失订单的成交额不计入分母，与 005 一致；为 0 时为空）；全部订单都缺成本的商品 `costMissing = true`，不参与排序，单独分组。
 
 ### C7. StoresOverviewView（US5）
+
+（所有视图的利润率分母都是计入利润的成交额，见 C6。）
+
 `rows[]`：`{storeId, storeName, income, combinedProfit, estimatedProfit, actualProfit, margin?, lossPlanCount, syncPaused, syncStale: boolean}`，
 外加合计行：金额求和、margin 用合计重新计算（FR-025）。
 

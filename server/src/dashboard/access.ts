@@ -79,6 +79,16 @@ export async function openDashboard(
   return { ...parsed, scope, tenantScope: who.scope, runs, visible, now };
 }
 
+/**
+ * 系统场景（worker 中没有会话，007 的体检和每日摘要）的看板范围（006 T067、research R3）：
+ * 只含本租户 ACTIVE 店铺；传入的店铺中有不属于或非 ACTIVE 的一律 404；可查看范围照常按套餐计算；canWrite 全为 false。
+ * **不能从任何 Route Handler 调用**（web/tests/readonly.test.ts 扫描确认）。
+ */
+export async function systemDashboardScope(deps: DashboardDeps, tenantId: string, storeIds?: readonly string[]): Promise<DashboardScope> {
+  const s = await requireDashboardScope(deps, { scope: { tenantId }, userId: 'system', role: 'VIEWER' }, storeIds ?? 'all');
+  return { ...s, canWrite: { cost: false, sellerFee: false, plan: false } };
+}
+
 /** 本次请求中正在重算的店铺 */
 export const rebuildingStoreIds = (runs: RunSnapshot) => Object.entries(runs).filter(([, r]) => r.rebuilding).map(([id]) => id);
 

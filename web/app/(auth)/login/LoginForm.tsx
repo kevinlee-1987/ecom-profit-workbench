@@ -58,7 +58,7 @@ export function LoginForm({ wechat }: { wechat: boolean }) {
     try {
       await postJson('/api/auth/otp/verify', { phone, code, ...(agree ? { acceptTerms: TERMS } : {}) });
       const next = new URLSearchParams(window.location.search).get('next');
-      window.location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/costs';
+      window.location.href = next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard';
     } catch (e) {
       if (e instanceof ApiError && e.code === 'TERMS_REQUIRED') setMsg('首次登录请先勾选同意服务协议和隐私政策');
       else setMsg(e instanceof Error ? e.message : '登录失败');

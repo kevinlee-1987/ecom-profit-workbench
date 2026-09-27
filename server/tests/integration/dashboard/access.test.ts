@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
-import { openDashboard, requireDashboardScope } from '../../../src/dashboard/access.js';
+import { openDashboard, requireDashboardScope, systemDashboardScope } from '../../../src/dashboard/access.js';
 import { bindStore, transferStore, unbindStore } from '../../../src/tenancy/store.js';
 import { resolveSessionUser } from '../../../src/auth/session-resolver.js';
 import { closeShared, login, randomPhone } from '../auth/helpers.js';
@@ -53,5 +53,14 @@ describe('看板鉴权入口（006 T017）', () => {
     expect(gone.scope.storeIds.sort()).toEqual([...a.stores].sort());
     await expect(openDashboard(a.deps, a.who, { stores: b.stores[0] as string }, { view: 'overview' })).rejects.toMatchObject({ status: 404 });
     expect(Object.keys(ctx.runs)).toEqual([a.stores[0]]);
+  });
+
+  it('systemDashboardScope（007 用）：只含 ACTIVE 店铺；他租户店铺 404；canWrite 全为 false', async () => {
+    const a = await makeDashEnv(2);
+    const b = await makeDashEnv(1);
+    const s = await systemDashboardScope(a.deps, a.tenantId);
+    expect(s.storeIds.sort()).toEqual([...a.stores].sort());
+    expect(s.canWrite).toEqual({ cost: false, sellerFee: false, plan: false });
+    await expect(systemDashboardScope(a.deps, a.tenantId, [b.stores[0] as string])).rejects.toMatchObject({ status: 404 });
   });
 });
