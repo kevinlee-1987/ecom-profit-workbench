@@ -118,23 +118,23 @@ description: "Task list for 001-tenant-auth"
 
 **Independent Test**: quickstart 2.4；US3-1 到 US3-5
 
-- [ ] T027 [US3] 在 `server/prisma/schema.prisma` 中新增 Invitation（「7 天有效」，status 为 `PENDING, ACCEPTED, REVOKED, EXPIRED`）和 OwnershipTransfer（status 为 `PENDING, ACCEPTED, CANCELLED`），执行 `prisma migrate dev --name auth_members`
-- [ ] T028 [P] [US3] 编写 `server/tests/integration/tenancy/us3-members.test.ts`：
+- [X] T027 [US3] 在 `server/prisma/schema.prisma` 中新增 Invitation（「7 天有效」，status 为 `PENDING, ACCEPTED, REVOKED, EXPIRED`）和 OwnershipTransfer（status 为 `PENDING, ACCEPTED, CANCELLED`），执行 `prisma migrate dev --name auth_members`
+- [X] T028 [P] [US3] 编写 `server/tests/integration/tenancy/us3-members.test.ts`：
   - US3-1 到 US3-4
   - US1-6：被邀请的新手机号第一次登录后，只属于邀请他的租户，没有多出一个空租户
   - FR-030：移除 OWNER、修改 OWNER 自己的角色都被拒绝
   - ADMIN 不能移除 OWNER 或其他 ADMIN
   - 被移除的成员，下一次请求返回 401，他在这个租户的设备令牌也失效（SC-003）
   - US3-5：VIEWER 能看到全部店铺
-- [ ] T029 [US3] 实现 `server/src/tenancy/membership.ts`：
+- [X] T029 [US3] 实现 `server/src/tenancy/membership.ts`：
   - `invite`、`revokeInvitation`、`acceptPendingInvitations(tx, userId, phoneHash)`：返回加入的租户列表，由 T020 在注册和每次登录时调用
   - `changeRole`：不能修改 OWNER 的角色；OWNER 不能被移除（FR-030）
   - `removeMember`：在一个事务中删除 Membership，清空这个用户在该租户下所有会话的 activeTenantId，撤销他在该租户的全部 DeviceToken（T041 实现 DeviceToken 之前先预留调用位置），并写 AuditLog
   - `requestOwnershipTransfer`、`acceptOwnershipTransfer`：在一个事务中交换角色、更新 Tenant.ownerUserId，并写 AuditLog
 
   每个操作都先调用 `PermissionChecker.can`
-- [ ] T030 [US3] 实现 Route Handler `web/app/api/tenants/current/**`（成员、邀请、所有权转让、租户改名），以及页面 `web/app/(app)/settings/members/page.tsx`
-- [ ] T031 [US3] 在 T015 中补充成员相关的跨租户用例：租户 B 的 ADMIN 不能邀请、移除租户 A 的成员
+- [X] T030 [US3] 实现 Route Handler `web/app/api/tenants/current/**`（成员、邀请、所有权转让、租户改名），以及页面 `web/app/(app)/settings/members/page.tsx`
+- [X] T031 [US3] 在 T015 中补充成员相关的跨租户用例：租户 B 的 ADMIN 不能邀请、移除租户 A 的成员
 
 ---
 
