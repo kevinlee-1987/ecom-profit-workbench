@@ -1,7 +1,7 @@
 import { loadAuthConfig } from '@pdd-profit/server/auth/config.js';
 import { resolveRequestUser, type RequestAuthDeps } from '@pdd-profit/server/auth/request-auth.js';
-import type { UserContext } from '@pdd-profit/server/auth/session-resolver.js';
-import { assertSameOrigin } from '@pdd-profit/server/auth/session.js';
+import { resolveSession, type SessionIdentity, type UserContext } from '@pdd-profit/server/auth/session-resolver.js';
+import { assertSameOrigin, readCookie, SESSION_COOKIE } from '@pdd-profit/server/auth/session.js';
 import { roleCan, type Action } from '@pdd-profit/server/shared/permissions.js';
 import { ingestDeps } from './deps.js';
 import { errorResponse, toResponse } from './http.js';
@@ -12,12 +12,13 @@ import { errorResponse, toResponse } from './http.js';
  * - 网页会话发起的写请求校验来源（防 CSRF）
  * - 按权限矩阵校验 action；null 表示只要求登录并选中租户
  */
-export type { UserContext };
+export type { SessionIdentity, UserContext };
 
 /** 标记在包装后的函数上，供 T061 的覆盖测试检查 */
 export const ROUTE_GUARD = Symbol.for('pdd-profit.route-guard');
 export interface RouteGuardInfo {
-  kind: 'user' | 'operator';
+  /** user：业务接口；session：已登录即可（不要求选中租户）；public：明确不需要登录（登录接口本身）；operator：运营方 */
+  kind: 'user' | 'session' | 'operator' | 'public';
   action: Action | null;
 }
 
@@ -48,4 +49,39 @@ export function withUser<C = unknown>(action: Action | null, handler: (request: 
   };
   const info: RouteGuardInfo = { kind: 'user', action };
   return Object.assign(wrapped, { [ROUTE_GUARD]: info });
+}
+
+/** 已登录即可（切换租户、新建租户、退出、我的资料）：只接受网页会话 */
+export function withSession<C = unknown>(handler: (request: Request, s: SessionIdentity & { token: string }, ctx: C) => Promise<Response>) {
+  const wrapped = async (request: Request, ctx: C = undefined as C): Promise<Response> => {
+    try {
+      const token = readCookie(request.headers.get('cookie'), SESSION_COOKIE);
+      const s = await resolveSession(requestAuthDeps().db, token);
+      assertSameOrigin(request, allowedOrigins(request));
+      return await handler(request, { ...s, token: token ?? '' }, ctx);
+    } catch (e) {
+      return toResponse(e);
+    }
+  };
+  const info: RouteGuardInfo = { kind: 'session', action: null };
+  return Object.assign(wrapped, { [ROUTE_GUARD]: info });
+}
+
+/** 明确不需要登录的接口（发送验证码、验证码登录）：写请求同样校验来源 */
+export function withPublic<C = unknown>(handler: (request: Request, ctx: C) => Promise<Response>) {
+  const wrapped = async (request: Request, ctx: C = undefined as C): Promise<Response> => {
+    try {
+      assertSameOrigin(request, allowedOrigins(request));
+      return await handler(request, ctx);
+    } catch (e) {
+      return toResponse(e);
+    }
+  };
+  const info: RouteGuardInfo = { kind: 'public', action: null };
+  return Object.assign(wrapped, { [ROUTE_GUARD]: info });
+}
+
+/** 客户端 IP（反向代理之后取 X-Forwarded-For 的第一个） */
+export function clientIp(request: Request): string {
+  return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || request.headers.get('x-real-ip') || 'unknown';
 }

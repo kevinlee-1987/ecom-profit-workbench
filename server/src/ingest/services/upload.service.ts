@@ -15,8 +15,8 @@ import * as batches from '../repo/batch.repo.js';
  */
 export class UploadError extends Error {
   constructor(
-    readonly status: 400 | 404 | 409 | 413 | 429,
-    readonly code: 'VALIDATION' | 'NOT_FOUND' | 'STORE_BINDING_MISMATCH' | 'FILE_TOO_LARGE' | 'QUOTA_EXCEEDED',
+    readonly status: 400 | 403 | 404 | 409 | 413 | 429,
+    readonly code: 'VALIDATION' | 'NOT_FOUND' | 'STORE_BINDING_MISMATCH' | 'SYNC_PAUSED' | 'FILE_TOO_LARGE' | 'QUOTA_EXCEEDED',
     message: string,
     readonly extra: Record<string, unknown> = {},
   ) {
@@ -84,6 +84,10 @@ export async function handleUpload(
   if (binding.platformStoreId !== f.platformStoreId) {
     file.stream.resume();
     throw new UploadError(409, 'STORE_BINDING_MISMATCH', '当前登录的拼多多店铺与绑定的店铺不一致');
+  }
+  if (binding.status !== 'ACTIVE' || !binding.syncEnabled) {
+    file.stream.resume();
+    throw new UploadError(403, 'SYNC_PAUSED', '这家店铺的同步已暂停（已解绑、待删除或超出套餐店铺数）');
   }
 
   const batchId = randomUUID();

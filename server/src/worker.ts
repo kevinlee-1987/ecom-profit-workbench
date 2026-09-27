@@ -18,7 +18,8 @@ import { subscribeCostPurge } from './costs/jobs/purge-handler.js';
 import { startCostWorker, subscribeCostEvents } from './costs/worker.js';
 import { flushAlertWindows } from './shared/alert.js';
 import { startOutboxLoop } from './shared/outbox.js';
-import { LogPurgeAcker } from './shared/purge-ack.js';
+import { ensurePlans } from './tenancy/plans.js';
+import { DbPurgeAcker, requestDuePurges } from './tenancy/purge.js';
 import { reparse } from './ingest/jobs/reparse.js';
 import { replayUnemitted } from './ingest/jobs/outbox.js';
 import { sweepIncoming } from './ingest/jobs/sweep-incoming.js';
@@ -41,6 +42,8 @@ export async function ingestProcessor(deps: IngestDeps, job: Job, token?: string
       return purgeExpiredRaw(deps);
     case 'alert.flush-windows':
       return flushAlertWindows(deps.redis);
+    case 'tenant.purge-due':
+      return requestDuePurges(deps.db, deps.redis);
     default:
       throw new UnrecoverableError(`未知的入库任务：${job.name}`);
   }
@@ -81,13 +84,15 @@ async function main(): Promise<void> {
   const deps = createIngestDeps();
   const profitDeps = createProfitDeps(deps);
   const costDeps = createCostDeps(deps, process.env, { missing: profitMissingCostProvider(profitDeps) });
-  const acker = new LogPurgeAcker();
+  const acker = new DbPurgeAcker(deps.db);
+  await ensurePlans(deps.db);
   assertNoStubsInProduction(); // 组装依赖时替身才会登记，再检查一次
   await replayUnemitted(deps);
   const scheduler = new Queue(INGEST_QUEUE, { connection: deps.redis });
   await scheduler.upsertJobScheduler('ingest-sweep-incoming', { pattern: '0 * * * *' }, { name: 'ingest.sweep-incoming' });
   await scheduler.upsertJobScheduler('ingest-purge', { pattern: '30 3 * * *', tz: 'Asia/Shanghai' }, { name: 'ingest.purge' });
   await scheduler.upsertJobScheduler('alert-flush-windows', { pattern: '*/5 * * * *' }, { name: 'alert.flush-windows' });
+  await scheduler.upsertJobScheduler('tenant-purge-due', { pattern: '0 4 * * *', tz: 'Asia/Shanghai' }, { name: 'tenant.purge-due' });
   const costScheduler = new Queue(COSTS_QUEUE, { connection: deps.redis });
   await costScheduler.upsertJobScheduler('cost-expire-imports', { pattern: '15 * * * *' }, { name: 'cost.expire-imports' });
   startIngestWorker(deps);

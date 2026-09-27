@@ -1,3 +1,7 @@
+import { createCaptchaVerifier } from '@pdd-profit/server/auth/captcha/index.js';
+import { loadAuthConfig } from '@pdd-profit/server/auth/config.js';
+import type { AuthDeps } from '@pdd-profit/server/auth/signup.js';
+import { createSmsSender } from '@pdd-profit/server/auth/sms/index.js';
 import type { IngestDeps } from '@pdd-profit/server/ingest/deps.js';
 import { createIngestDeps } from '@pdd-profit/server/ingest/factory.js';
 import type { CostDeps } from '@pdd-profit/server/costs/deps.js';
@@ -37,4 +41,27 @@ let profit: ProfitDeps | null = null;
 export function profitDeps(): ProfitDeps {
   profit ??= createProfitDeps(ingestDeps());
   return profit;
+}
+
+/** 001 登录的依赖 */
+let auth: AuthDeps | null = null;
+
+export function authDeps(): AuthDeps {
+  if (!auth) {
+    const cfg = loadAuthConfig();
+    const base = ingestDeps();
+    auth = { db: base.db, redis: base.redis, cfg, sms: createSmsSender(cfg), captcha: createCaptchaVerifier(cfg) };
+  }
+  return auth;
+}
+
+/** 仅供测试 */
+export function setAuthDepsForTest(d: AuthDeps | null): void {
+  auth = d;
+}
+
+/** Cookie 是否加 Secure：生产环境或对外地址是 https */
+export function secureCookies(): boolean {
+  const cfg = authDeps().cfg;
+  return cfg.production || cfg.publicOrigin.startsWith('https://');
 }

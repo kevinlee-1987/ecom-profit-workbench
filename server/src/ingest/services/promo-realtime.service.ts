@@ -48,6 +48,7 @@ export async function savePromoRealtime(deps: Pick<IngestDeps, 'db' | 'stores'>,
   const binding = await deps.stores.getBinding(scope, b.storeId);
   if (!binding) throw new UploadError(404, 'NOT_FOUND', '店铺不存在');
   if (binding.platformStoreId !== b.platformStoreId) throw new UploadError(409, 'STORE_BINDING_MISMATCH', '当前登录的店铺与绑定的店铺不一致');
+  if (binding.status !== 'ACTIVE' || !binding.syncEnabled) throw new UploadError(403, 'SYNC_PAUSED', '这家店铺的同步已暂停');
   if (b.plans.length === 0) return { written: 0 };
 
   // 同一请求中同一个计划重复出现时，保留最后一条

@@ -1,0 +1,110 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { api, postJson, readCurrentStore, writeCurrentStore } from '../lib/client.js';
+
+interface Me {
+  user: { nickname: string; phoneMasked: string };
+  tenants: Array<{ id: string; name: string; role: string }>;
+  activeTenantId: string | null;
+  role: string | null;
+}
+interface StoreItem {
+  storeId: string;
+  name: string;
+  status: string;
+}
+
+const NAV = [
+  { href: '/costs', label: '成本表' },
+  { href: '/costs/import', label: '导入成本' },
+  { href: '/costs/missing', label: '缺成本商品' },
+  { href: '/settings/seller-fee', label: '面单包材' },
+  { href: '/settings/stores', label: '店铺' },
+  { href: '/settings/members', label: '成员' },
+];
+
+/** 登录后的顶部栏（001 T022）：导航、租户切换 / 新建、店铺切换、退出 */
+export function AppHeader() {
+  const [me, setMe] = useState<Me | null>(null);
+  const [stores, setStores] = useState<StoreItem[]>([]);
+  const [store, setStore] = useState('');
+
+  useEffect(() => {
+    api<Me>('/api/me')
+      .then(setMe)
+      .catch(() => (window.location.href = `/login?next=${encodeURIComponent(window.location.pathname)}`));
+    api<{ items: StoreItem[] }>('/api/stores')
+      .then((r) => {
+        const active = r.items.filter((s) => s.status === 'ACTIVE' || s.status === 'UNBOUND');
+        setStores(active);
+        const cur = readCurrentStore();
+        const pick = active.find((s) => s.storeId === cur)?.storeId ?? active[0]?.storeId ?? '';
+        if (pick !== cur) writeCurrentStore(pick);
+        setStore(pick);
+      })
+      .catch(() => setStores([]));
+  }, []);
+
+  const switchTenant = async (tenantId: string) => {
+    if (tenantId === '__new') {
+      const name = window.prompt('新租户名称（例如公司名）');
+      if (name) await postJson('/api/tenants', { name });
+    } else await postJson('/api/auth/switch-tenant', { tenantId });
+    writeCurrentStore('');
+    window.location.reload();
+  };
+
+  const logout = async () => {
+    await postJson('/api/auth/logout', {});
+    window.location.href = '/login';
+  };
+
+  const select = 'rounded border border-gray-300 px-2 py-1 text-sm';
+  return (
+    <header className="border-b border-gray-200 bg-white">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+        <span className="font-semibold">利润工作台</span>
+        <nav className="flex flex-wrap gap-4 text-sm">
+          {NAV.map((n) => (
+            <a key={n.href} href={n.href} className="text-gray-600 hover:text-gray-900">
+              {n.label}
+            </a>
+          ))}
+        </nav>
+        <div className="ml-auto flex flex-wrap items-center gap-2 text-sm">
+          {me && (
+            <select className={select} value={me.activeTenantId ?? ''} onChange={(e) => void switchTenant(e.target.value)}>
+              {me.tenants.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+              <option value="__new">＋ 新建租户</option>
+            </select>
+          )}
+          {stores.length > 0 && (
+            <select
+              className={select}
+              value={store}
+              onChange={(e) => {
+                writeCurrentStore(e.target.value);
+                window.location.reload();
+              }}
+            >
+              {stores.map((s) => (
+                <option key={s.storeId} value={s.storeId}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          )}
+          {me && <span className="text-gray-500">{me.user.phoneMasked}</span>}
+          <button onClick={() => void logout()} className="text-gray-500 hover:text-gray-900">
+            退出
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

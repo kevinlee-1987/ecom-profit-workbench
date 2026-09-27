@@ -1,6 +1,6 @@
 /**
  * 浏览器端的小工具：调用本站接口、读取当前店铺。
- * 身份靠 cookie（001 之前是开发替身 `dev_session`），接口返回 `{error:{code,message}}` 时抛出 ApiError。
+ * 身份靠会话 Cookie（httpOnly 的 sid），接口返回 `{error:{code,message}}` 时抛出 ApiError。
  */
 export class ApiError extends Error {
   constructor(
@@ -32,18 +32,15 @@ function cookie(name: string): string {
   return m?.[1] ? decodeURIComponent(m[1]) : '';
 }
 
-export function readDevIdentity(): { tenantId: string; userId: string; storeId: string } {
-  const [tenantId = '', userId = ''] = cookie('dev_session').split(':');
-  return { tenantId, userId, storeId: cookie('dev_store') };
+/** 当前选中的店铺（只影响页面显示哪家店的数据；接口仍按会话中的租户校验店铺归属） */
+export function readCurrentStore(): string {
+  return cookie('current_store');
 }
 
-export function writeDevIdentity(v: { tenantId: string; userId: string; storeId: string }): void {
-  const opts = '; path=/; max-age=2592000; samesite=lax';
-  document.cookie = `dev_session=${encodeURIComponent(`${v.tenantId}:${v.userId}`)}${opts}`;
-  document.cookie = `dev_store=${encodeURIComponent(v.storeId)}${opts}`;
+export function writeCurrentStore(storeId: string): void {
+  document.cookie = `current_store=${encodeURIComponent(storeId)}; path=/; max-age=31536000; samesite=lax`;
 }
 
-/** 当前店铺（001 之前取开发替身 cookie） */
 export function currentStoreId(): string {
-  return cookie('dev_store');
+  return readCurrentStore();
 }

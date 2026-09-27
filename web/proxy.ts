@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server.js';
 
 /**
- * 路由粗筛（001 research R12，T014）：跑在边缘运行时，不能访问数据库，只按 Cookie 种类分流、拒绝混用、校验写请求来源。
+ * 路由粗筛（001 research R12，T014；Next 16 起叫 proxy）：不访问数据库，只按 Cookie 种类分流、拒绝混用、校验写请求来源。
  * 真正的会话解析和权限校验在各个 Route Handler 的 withUser / withOperator 中完成。
  */
 const SAFE = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -10,7 +10,7 @@ const PUBLIC_API = ['/api/auth/'];
 
 const json = (status: number, code: string, message: string) => NextResponse.json({ error: { code, message } }, { status });
 
-export function middleware(req: NextRequest): NextResponse {
+export function proxy(req: NextRequest): NextResponse {
   const { pathname } = req.nextUrl;
   const sid = req.cookies.get('sid')?.value;
   const opSid = req.cookies.get('op_sid')?.value;

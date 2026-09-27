@@ -67,7 +67,7 @@ description: "Task list for 001-tenant-auth"
   - 所有写请求校验 Origin 或 Referer
 
   真正的会话解析和校验由各个 Route Handler 调用 `SessionResolver` 或 `OperatorAuth` 完成：在 `web/lib/route-context.ts` 中提供 `withUser(handler)` 和 `withOperator(handler)` 两个包装函数，所有 Route Handler 都必须通过它们
-- [ ] T015 编写 `server/tests/integration/tenancy/isolation.test.ts`（这是基础用例，后面各故事都往里补充）：用户 A 的会话切换到不属于自己的租户返回 404；会话中的 activeTenantId 被篡改后，SessionResolver 拒绝；运营方会话访问业务接口返回 401
+- [X] T015 编写 `server/tests/integration/tenancy/isolation.test.ts`（这是基础用例，后面各故事都往里补充）：用户 A 的会话切换到不属于自己的租户返回 404；会话中的 activeTenantId 被篡改后，SessionResolver 拒绝；运营方会话访问业务接口返回 401
 
 **Checkpoint**: 各故事可以开始
 
@@ -92,11 +92,11 @@ description: "Task list for 001-tenant-auth"
   - 老用户：进入 lastTenantId 对应的租户
   - 最后创建 Session
   - 老用户每次登录时，也调用一次 `acceptPendingInvitations`，这样后来收到的邀请也能自动加入
-- [ ] T021 [US1] 实现 Route Handler：`web/app/api/auth/otp/send/route.ts`、`otp/verify/route.ts`、`logout/route.ts`、`logout-all/route.ts`、`switch-tenant/route.ts`，以及另建租户的 `web/app/api/tenants/route.ts`（POST，本人已拥有 5 个租户时返回 409 `TENANT_LIMIT`，FR-029），行为与 contracts/http-api.md 一致；在布局的租户切换菜单中加入「新建租户」
-- [ ] T022 [US1] 实现页面：
+- [X] T021 [US1] 实现 Route Handler：`web/app/api/auth/otp/send/route.ts`、`otp/verify/route.ts`、`logout/route.ts`、`logout-all/route.ts`、`switch-tenant/route.ts`，以及另建租户的 `web/app/api/tenants/route.ts`（POST，本人已拥有 5 个租户时返回 409 `TENANT_LIMIT`，FR-029），行为与 contracts/http-api.md 一致；在布局的租户切换菜单中加入「新建租户」
+- [X] T022 [US1] 实现页面：
   - `web/app/(auth)/login/page.tsx`：手机号、验证码、服务端返回 428 时弹出人机验证、协议勾选和链接
   - 替换 004 T003 的最简外壳，实现真正的 `web/app/(app)/layout.tsx`：租户切换、通知入口、导航
-- [ ] T023 [US1] 编写 `server/tests/integration/auth/us1-otp-login.test.ts`：quickstart 2.1、2.2；属于多个租户的用户登录后进入上次使用的租户，并且可以切换；另建租户，以及拥有 5 个租户后返回 TENANT_LIMIT（US1-7）。US1-6（被邀请的新人不会得到空租户）在 T028 中验证
+- [X] T023 [US1] 编写 `server/tests/integration/auth/us1-otp-login.test.ts`：quickstart 2.1、2.2；属于多个租户的用户登录后进入上次使用的租户，并且可以切换；另建租户，以及拥有 5 个租户后返回 TENANT_LIMIT（US1-7）。US1-6（被邀请的新人不会得到空租户）在 T028 中验证
 
 ---
 
@@ -144,24 +144,24 @@ description: "Task list for 001-tenant-auth"
 
 **Independent Test**: quickstart 2.6、2.7；US4-1 到 US4-5
 
-- [ ] T032 [US4] 在 `server/prisma/schema.prisma` 中新增 Store、StoreTransferAudit 和 PurgeAck（`tenantId, storeId?, module: ingest | costs | profit | diagnosis, ackedAt`，唯一键 (tenantId, storeId, module)），字段与 data-model §3 一致，执行 `prisma migrate dev --name tenancy_stores`。在迁移 SQL 中手写：
+- [X] T032 [US4] 在 `server/prisma/schema.prisma` 中新增 Store、StoreTransferAudit 和 PurgeAck（`tenantId, storeId?, module: ingest | costs | profit | diagnosis, ackedAt`，唯一键 (tenantId, storeId, module)），字段与 data-model §3 一致，执行 `prisma migrate dev --name tenancy_stores`。在迁移 SQL 中手写：
   - 部分唯一索引「`status = 'ACTIVE'` 时 (platform, platformStoreId) 唯一」
   - 索引 StoreTransferAudit (platform, platformStoreId, at DESC)
-- [ ] T033 [P] [US4] 编写 `server/tests/unit/tenancy/store-state.test.ts`：店铺状态机中的所有合法和非法迁移；冷却期边界（6 天 23 小时算在冷却期内，7 天整不算）
-- [ ] T034 [US4] 实现 `server/src/tenancy/store.ts`（research R9、R10）：
+- [X] T033 [P] [US4] 编写 `server/tests/unit/tenancy/store-state.test.ts`：店铺状态机中的所有合法和非法迁移；冷却期边界（6 天 23 小时算在冷却期内，7 天整不算）
+- [X] T034 [US4] 实现 `server/src/tenancy/store.ts`（research R9、R10）：
   - `bind`：先调用 `can('store.bind')` 和 `QuotaChecker.checkBind`；同一租户重复绑定时幂等；被其他租户绑定时返回 409 `BOUND_TO_OTHER_TENANT`，处于冷却期时返回 `TRANSFER_COOLDOWN`；同一账号每小时超过 10 次时返回 429
   - `transfer`：在一个事务中把原 Store 改为 TRANSFERRED_OUT，新建一条 ACTIVE 的 Store（新的 storeId），写 StoreTransferAudit、AuditLog，调用 `notify` 通知原租户，并通过 outbox 发出 `store.transferred`
   - `unbind(deleteData)`：选择保留数据时改为 UNBOUND；选择删除时改为 PENDING_DELETE，设置 deleteAfter = 当前时间 + 30 天、syncEnabled = false，并 notify
   - `cancelDelete`：恢复为 UNBOUND
   - `approveTransferByOperator`：供 T054 的运营方接口使用
-- [ ] T035 [US4] 实现 `server/src/tenancy/store-lookup.ts`，这是 003 `StoreBindingLookup` 的正式实现：只有 storeId 属于 scope.tenantId、status = ACTIVE、syncEnabled = true，并且 platformStoreId 与记录一致时才放行，否则分别返回 404、409 STORE_BINDING_MISMATCH 或 403 SYNC_PAUSED；在 T011 的登记表中注册
-- [ ] T036 [US4] 实现 `server/src/tenancy/purge.ts`：
+- [X] T035 [US4] 实现 `server/src/tenancy/store-lookup.ts`，这是 003 `StoreBindingLookup` 的正式实现：只有 storeId 属于 scope.tenantId、status = ACTIVE、syncEnabled = true，并且 platformStoreId 与记录一致时才放行，否则分别返回 404、409 STORE_BINDING_MISMATCH 或 403 SYNC_PAUSED；在 T011 的登记表中注册
+- [X] T036 [US4] 实现 `server/src/tenancy/purge.ts`：
   - 每天运行的任务 `tenant.purge-due`：找出 deleteAfter 已到期的 PENDING_DELETE 店铺，通过 outbox 发出 `store.purge {tenantId, storeId}`
   - `purgeAck(tenantId, storeId, module)`：写入 PurgeAck；ingest、costs、profit、diagnosis 四个模块都确认后，设置 Store.purgedAt 并写 AuditLog `store.purged`
   - 超过 24 小时仍有模块没有确认时告警
   - 在 `server/src/worker.ts` 中注册
-- [ ] T037 [US4] 实现 Route Handler `web/app/api/stores/**`（按 contracts/http-api.md 的「店铺」一节，同时支持会话和设备令牌两种身份），以及页面 `web/app/(app)/settings/stores/page.tsx`：店铺列表、解绑（可选择是否删除数据，并写明 30 天内可以撤销）、撤销删除
-- [ ] T038 [US4] 编写 `server/tests/integration/tenancy/us4-stores.test.ts`：quickstart 2.6、2.7；转移后 1 分钟内原租户的 Notification 已写入、`store.transferred` 已发出（SC-004）；把 003、004、005、007 的 purge 处理替换为桩，检查四个模块都 ack 之后才设置 purgedAt；重复投递同一个 purge 事件时幂等
+- [X] T037 [US4] 实现 Route Handler `web/app/api/stores/**`（按 contracts/http-api.md 的「店铺」一节，同时支持会话和设备令牌两种身份），以及页面 `web/app/(app)/settings/stores/page.tsx`：店铺列表、解绑（可选择是否删除数据，并写明 30 天内可以撤销）、撤销删除
+- [X] T038 [US4] 编写 `server/tests/integration/tenancy/us4-stores.test.ts`：quickstart 2.6、2.7；转移后 1 分钟内原租户的 Notification 已写入、`store.transferred` 已发出（SC-004）；把 003、004、005、007 的 purge 处理替换为桩，检查四个模块都 ack 之后才设置 purgedAt；重复投递同一个 purge 事件时幂等
 
 ---
 
