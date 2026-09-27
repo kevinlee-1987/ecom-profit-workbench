@@ -273,8 +273,8 @@ description: "Task list for 005-profit-engine"
 - [X] T077 001 落地后，在 `server/src/profit/services/rebuild.service.ts` 中把 `AllowAllQuotaChecker` 替换为 001 的配额服务，并补充超额返回 429 的集成测试 `server/tests/integration/profit/quota.test.ts`（上线前必须完成）。2026-09-27：`createProfitDeps` 使用 003 依赖中的 `DbQuotaChecker`，测试按真实套餐额度验证 429
 - [ ] T078 001 落地后，在 `server/prisma/schema.prisma` 中为 005 各表的 tenantId、storeId 补上指向 Tenant、Store 的外键，执行 `prisma migrate dev --name profit_fk`
 - [X] T079 按 `specs/005-profit-engine/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾
-- [ ] T080 运行 `/code-review high`；因为涉及租户数据，再运行 `/security-review`，修复发现的问题
-  - 进度（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）已完成，10 条问题已修复并补测试；`/security-review` 待运行
+- [X] T080 运行 `/code-review high`；因为涉及租户数据，再运行 `/security-review`，修复发现的问题
+  - 结果（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）10 条问题已修复（bf359cb、3e335b4）；安全审查（ded7bbb..3e335b4，按模块 5 路并行）发现 2 条——登录后 `next` 开放重定向、订单追溯不受可查看范围限制——已修复并补测试。低于门槛未修：未登录可判断手机号是否已注册（otp/verify 的 TERMS_REQUIRED 与 OTP_INVALID 区别）
 - [ ] T081 实现过程中如有口径或决定变化，同步更新 `specs/005-profit-engine/data-model.md`、`research.md` 和 `docs/PRD.md`「利润口径与成本模型」一节
 
 ---

@@ -474,13 +474,16 @@ const orderTraceQuery = z.object({ storeId: z.string().min(1), orderNo: z.string
 export async function orderTrace(deps: Deps, scope: TenantScope, query: z.input<typeof orderTraceQuery>, opts: QueryOptions = {}) {
   const q = validate(orderTraceQuery, query);
   const [run] = await resolveRuns(deps, scope, [q.storeId], opts.runs);
-  const order = await deps.db.order.findFirst({ where: { tenantId: scope.tenantId, storeId: q.storeId, orderNo: q.orderNo }, select: { id: true, orderNo: true, productId: true, productName: true, skuId: true, skuSpec: true, merchantCode: true } });
+  const order = await deps.db.order.findFirst({ where: { tenantId: scope.tenantId, storeId: q.storeId, orderNo: q.orderNo }, select: { id: true, bizDate: true, orderNo: true, productId: true, productName: true, skuId: true, skuSpec: true, merchantCode: true } });
   if (!order) throw notFoundError('订单');
+  // 超出套餐可查看范围的订单按不存在处理（001 FR-023、006 SC-006），否则免费版可以逐笔查到 7 天以前的利润明细
+  const visible = opts.visible ?? (await deps.visible.get(scope));
+  if (visible.visibleFrom !== null && order.bizDate < day(visible.visibleFrom)) throw notFoundError('订单');
   const profit = run
     ? await deps.db.orderProfit.findFirst({ where: { tenantId: scope.tenantId, runId: run.runId, storeId: q.storeId, orderId: order.id }, include: { components: true } })
     : null;
   const { items } = await orderEvents(deps, scope, order.id);
-  const { id: _id, ...info } = order;
+  const { id: _id, bizDate: _bizDate, ...info } = order;
   return {
     rebuilding: run?.rebuilding ?? false,
     order: info,

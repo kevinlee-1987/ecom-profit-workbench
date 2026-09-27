@@ -105,7 +105,7 @@ describe('利润查询为 006 看板的扩充（005 T083、T086、T087）', () =
     await expect(summary(env.deps, env.scope, { from: D2, to: D1 })).rejects.toMatchObject({ status: 400 });
   });
 
-  it('订单追溯按 (storeId, 平台订单号) 查询：费用来源和状态历史；其他店铺或其他租户一律 404', async () => {
+  it('订单追溯按 (storeId, 平台订单号) 查询：费用来源和状态历史；其他店铺、其他租户、超出可查看范围一律 404', async () => {
     const env = await seeded();
     const [s0, s1] = env.stores;
     const t = await orderTrace(env.deps, env.scope, { storeId: s0, orderNo: 'O1' });
@@ -115,5 +115,9 @@ describe('利润查询为 006 看板的扩充（005 T083、T086、T087）', () =
     await expect(orderTrace(env.deps, env.scope, { storeId: s1, orderNo: 'O1' })).rejects.toMatchObject({ status: 404 });
     const other = await makeProfitEnv();
     await expect(orderTrace(other.deps, tenantScope(other.tenantId), { storeId: s0, orderNo: 'O1' })).rejects.toMatchObject({ status: 404 });
+    // 超出套餐可查看范围的订单按不存在处理：免费版不能逐笔查到更早的利润明细
+    const visible = { visibleFrom: D2, visibleDays: 7 };
+    await expect(orderTrace(env.deps, env.scope, { storeId: s0, orderNo: 'O1' }, { visible })).rejects.toMatchObject({ status: 404 });
+    expect((await orderTrace(env.deps, env.scope, { storeId: s0, orderNo: 'O2' }, { visible })).order.orderNo).toBe('O2');
   });
 });

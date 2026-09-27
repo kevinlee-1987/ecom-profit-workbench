@@ -224,8 +224,8 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 - [X] T053 [P] 编写 `server/src/diagnosis/README.md` 和 `server/src/push/README.md`：清单与阈值的修改流程（同时改 contracts/checks.md、thresholds.ts、模板句式和测试）、占位符与校验规则、代号化、配额扣减规则、推送去重键和重试规则
 - [ ] T054 按 `specs/007-ai-diagnosis-push/quickstart.md` 的「人工验证」逐项执行（使用真实的 DeepSeek、通义千问和测试群机器人），把结果记录到本文件末尾；抽查 50 份报告核对 SC-002
 - [ ] T055 用 M0/M2 卖家的真实（脱敏）数据校准 `thresholds.ts`，同步修改 contracts/checks.md，并在本文件末尾记录校准前后的阈值和依据
-- [ ] T056 运行 `/code-review high`；因为涉及租户数据、密钥和外部调用，再运行 `/security-review`，修复发现的问题
-  - 进度（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）已完成，10 条问题已修复并补测试；`/security-review` 待运行
+- [X] T056 运行 `/code-review high`；因为涉及租户数据、密钥和外部调用，再运行 `/security-review`，修复发现的问题
+  - 结果（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）10 条问题已修复（bf359cb、3e335b4）；安全审查（ded7bbb..3e335b4，按模块 5 路并行）发现 2 条——登录后 `next` 开放重定向、订单追溯不受可查看范围限制——已修复并补测试。低于门槛未修：未登录可判断手机号是否已注册（otp/verify 的 TERMS_REQUIRED 与 OTP_INVALID 区别）
 - [ ] T057 实现过程中如有口径、模板或决定变化，同步更新 `specs/007-ai-diagnosis-push/` 下的 contracts 和 data-model，以及本地和线上的 `docs/PRD.md`
 
 ---
