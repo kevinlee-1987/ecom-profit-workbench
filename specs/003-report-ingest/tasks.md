@@ -52,24 +52,24 @@ description: "Task list for 003-report-ingest"
 
 ### 基础设施
 
-- [ ] T005 [P] 实现 `server/src/shared/storage.ts`，它是对象存储的唯一入口：
+- [X] T005 [P] 实现 `server/src/shared/storage.ts`，它是对象存储的唯一入口：
   - S3 客户端的 endpoint 和 region 走配置
   - `rawKey(scope, storeId, kind, batchId, ext, date)` 生成 `tenants/{tenantId}/stores/{storeId}/raw/{kind}/{yyyy-mm}/{batchId}.{ext}`
   - `putRaw`、`getRawStream`、`deleteRaw`、`deleteStorePrefix` 的第一个参数都是 TenantScope，并且校验 key 前缀属于这个租户，不属于就抛错
-- [ ] T006 [P] 编写 `server/tests/unit/shared/storage.test.ts`：key 格式正确；传入其他租户的 key 时抛错
-- [ ] T007 [P] 实现 `server/src/shared/incoming.ts`：路径为 `{INCOMING_DIR}/{tenantId}/{storeId}/{batchId}`；提供流式写入（同时计算 sha256）、读取、删除，以及 `listOlderThan(hours)`
+- [X] T006 [P] 编写 `server/tests/unit/shared/storage.test.ts`：key 格式正确；传入其他租户的 key 时抛错
+- [X] T007 [P] 实现 `server/src/shared/incoming.ts`：路径为 `{INCOMING_DIR}/{tenantId}/{storeId}/{batchId}`；提供流式写入（同时计算 sha256）、读取、删除，以及 `listOlderThan(hours)`
 - [X] T008 [P] 实现 `server/src/shared/quota.ts`：
   - `QuotaChecker` 接口：`checkUpload(scope, storeId, kind)`、`checkRebuild(scope, storeId)`
   - `AllowAllQuotaChecker` 替身
   - `assertNoStubsInProduction()`：`NODE_ENV=production` 时如果检测到替身，直接抛错（research R11）
-- [ ] T009 [P] 实现 `server/src/shared/alert.ts`：`alert({code, tenantId, storeId, kind, details})` 写结构化日志；用 Redis 键 `alert:{code}:{storeId}:{kind}` 做合并，30 分钟内同一个键只发一次，重复次数累加（research R12）
+- [X] T009 [P] 实现 `server/src/shared/alert.ts`：`alert({code, tenantId, storeId, kind, details})` 写结构化日志；用 Redis 键 `alert:{code}:{storeId}:{kind}` 做合并，30 分钟内同一个键只发一次，重复次数累加（research R12）
 - [X] T010 在 `server/prisma/schema.prisma` 中新增 IngestBatch（字段与 data-model §1 一致，包括 `eventEmittedAt`）、IngestRowError、SyncStatus，以及以下枚举：
   - IngestKind：`ORDER, BILL, PROMO, PRODUCT`
   - IngestStatus：`RECEIVED, SCANNING, PARSING, SUCCEEDED, PARTIAL, FORMAT_MISMATCH, REJECTED_PII, REJECTED_STORE_MISMATCH, UNREADABLE, FAILED, DUPLICATE, REJECTED_QUOTA`
   - TriggeredBy：`PLUGIN, REPARSE`
 
   执行 `prisma migrate dev --name ingest_base`，并在迁移 SQL 中手写部分唯一索引「(tenantId, storeId, kind, fileSha256) WHERE status IN ('SUCCEEDED','PARTIAL') AND triggeredBy = 'PLUGIN'」
-- [ ] T011 实现 `server/src/ingest/repo/batch.repo.ts`，所有函数的第一个参数都是 TenantScope：
+- [X] T011 实现 `server/src/ingest/repo/batch.repo.ts`，所有函数的第一个参数都是 TenantScope：
   - `create`
   - `transition(from, to)`：按 data-model 中的状态机校验，非法迁移抛错
   - `findDuplicate`
@@ -92,7 +92,7 @@ description: "Task list for 003-report-ingest"
 
 ### 管道与接口
 
-- [ ] T020 [P] 实现 `server/src/ingest/services/seller-message.ts`：按 contracts/http-api.md 的对照表，把 `PII_DETECTED`、`STORE_MISMATCH`、`MISSING_COLUMNS`、`ROW_ERROR_RATE`、`UNREADABLE`、`INTERNAL` 以及成功、部分成功转成卖家能看懂的文案，文案中带报表中文名
+- [X] T020 [P] 实现 `server/src/ingest/services/seller-message.ts`：按 contracts/http-api.md 的对照表，把 `PII_DETECTED`、`STORE_MISMATCH`、`MISSING_COLUMNS`、`ROW_ERROR_RATE`、`UNREADABLE`、`INTERNAL` 以及成功、部分成功转成卖家能看懂的文案，文案中带报表中文名
 - [ ] T021 实现 `server/src/ingest/services/upload.service.ts`（contracts/http-api.md 中的 POST uploads）：
   - 用 zod 校验字段
   - storeId 不属于当前租户 → 404
