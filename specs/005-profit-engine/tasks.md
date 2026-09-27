@@ -43,7 +43,7 @@ description: "Task list for 005-profit-engine"
 
 - [X] T006 [P] 实现 `server/src/shared/decimal.ts`：全局 Decimal 配置（precision 40，ROUND_HALF_UP）；`money(str)`；`sum(list)`；`largestRemainder(total, weights, unit = '0.0001')`，返回的各份之和必须严格等于 total，权重全为 0 时全部作为未分摊部分返回；展示取整 `fmtMoney`（2 位）、`fmtRoi`（2 位）、`fmtPct`（1 位百分比），对应 FR-023
 - [X] T007 [P] 编写 `server/tests/unit/shared/decimal.test.ts`：最大余数法在 1000 组随机输入下合计都严格相等；权重全为 0；total 为 0；展示取整的边界值（0.005 → 0.01）
-- [X] T008 [P] 定义 `server/src/profit/core/types.ts` 中的枚举和结果类型，与 contracts/core.md 一致：FeeKind `INCOME, GOODS_COST, TECH_SERVICE, COMMISSION, SHIPPING_INSURANCE, WAYBILL, PACKAGING, PROMO, REFUND_LOSS_EST, REFUND_REVERSAL, OTHER`；RefundType `BEFORE_SHIP, REFUND_ONLY, RETURN_REFUND, PARTIAL`；ProfitStatus `ESTIMATED, PENDING_SETTLEMENT, ACTUAL, REVERSED`；Source `COST_TABLE, FEE_RULE, SELLER_CONFIG, PROMO_REPORT, HISTORICAL_RATE, BILL, REFUND`；PlanVerdict `PROFIT, NEAR_BREAKEVEN, LOSS, NO_SPEND, SPEND_NO_SALES, UNKNOWN`；BreakevenFlag `OK, LOSS_WITHOUT_PROMO, INSUFFICIENT_DATA`；以及 `ComponentResult`、`OrderProfitResult`
+- [X] T008 [P] 定义 `server/src/profit/core/types.ts` 中的枚举和结果类型，与 contracts/core.md 一致：FeeKind `INCOME, GOODS_COST, TECH_SERVICE, COMMISSION, SHIPPING_INSURANCE, WAYBILL, PACKAGING, PROMO, REFUND_LOSS_EST, REFUND_REVERSAL, OTHER`；RefundType `BEFORE_SHIP, REFUND_ONLY, RETURN_REFUND, PARTIAL`；ProfitStatus `ESTIMATED, PENDING_SETTLEMENT, ACTUAL, REVERSED`；Source `ORDER, COST_TABLE, FEE_RULE, SELLER_CONFIG, PROMO_REPORT, HISTORICAL_RATE, BILL, REFUND`（`ORDER` 在实现时补充：预估成交收入的来源）；PlanVerdict `PROFIT, NEAR_BREAKEVEN, LOSS, NO_SPEND, SPEND_NO_SALES, UNKNOWN`；BreakevenFlag `OK, LOSS_WITHOUT_PROMO, INSUFFICIENT_DATA`；以及 `ComponentResult`、`OrderProfitResult`
 - [X] T009 实现 `server/src/profit/core/schemas.ts` 和 `server/src/profit/core/errors.ts`，依赖 T008：
   - 用 zod 定义 OrderInput、CostRecordInput、FeeRuleInput、SellerFeeInput、PromoDailyInput、BillFlowInput，字段与 data-model A1–A4、B1–B2 一致，金额字段为 string 并转成 Decimal
   - 约束原文照写：「quantity ≥ 1；unitCost ≥ 0；returnRecoveryRatio ∈ [0,1]；FeeRule.value ≥ 0」，CostRecord 的「keyType ∈ {MERCHANT_CODE, SKU_ID, PRODUCT_ID}；SKU_ID 和 PRODUCT_ID 必须有 storeId」
@@ -93,14 +93,14 @@ description: "Task list for 005-profit-engine"
 
 ### 核心 — 测试先行
 
-- [ ] T022 [P] [US1] 编写 `server/tests/unit/profit/match-cost.test.ts`：
+- [X] T022 [P] [US1] 编写 `server/tests/unit/profit/match-cost.test.ts`：
   - US1-2：成本 9/10 从 20 改为 22 时，9/5 的订单取 20，9/15 的订单取 22
   - US1-4：商家编码优先于 SKU ID
   - SKU ID 优先于商品 ID；只有商品级成本时，该商品下所有 SKU 都匹配到它
   - 店铺级成本优先于跨店成本
   - 三种键都匹配不到时返回 null
-- [ ] T023 [P] [US1] 编写 `server/tests/unit/profit/fee-rules.test.ts`：覆盖优先级「店铺 + 类目覆盖 > 店铺覆盖 > 类目覆盖 > 适配器默认值」，以及按 effectiveFrom 取值
-- [ ] T024 [P] [US1] 编写 `server/tests/unit/profit/estimate.test.ts`：
+- [X] T023 [P] [US1] 编写 `server/tests/unit/profit/fee-rules.test.ts`：覆盖优先级「店铺 + 类目覆盖 > 店铺覆盖 > 类目覆盖 > 适配器默认值」，以及按 effectiveFrom 取值
+- [X] T024 [P] [US1] 编写 `server/tests/unit/profit/estimate.test.ts`：
   - US1-1：每个费用项都有 source 和 params
   - US1-3：成本缺失时 `costMissing = true`，不出现 GOODS_COST 项，其他项照常计算
   - quantity = 3 时成本和包材按 3 件计算，面单只算 1 票
@@ -109,19 +109,19 @@ description: "Task list for 005-profit-engine"
   - 商品样本 ≥ 30 单时用商品退款率，少于 30 单时用店铺退款率（FR-006）
   - 预估售后损耗 = 退款率 × (成交收入 − 可退还平台费)，不重复扣成本
   - 不变量 2：estimatedProfit 等于各 ESTIMATED 项之和，prePromoProfit 等于前者减去 PROMO 项
-- [ ] T025 [P] [US1] 编写 `server/tests/unit/profit/allocate-promo.test.ts`：按订单收入比例分摊；不变量 1（分摊之和加未分摊部分严格等于 spend）；商品当日没有订单时全部进入 unallocated
-- [ ] T026 [P] [US1] 编写 `server/tests/unit/profit/compute-order.test.ts`：同样的输入得到同样的输出（不变量 6）；对当前状态为 ACTUAL 或 REVERSED 的订单重新调用，结果只由输入决定、与当前状态无关；`promoShare = null` 时 `promoPending = true` 且不出现 PROMO 项
+- [X] T025 [P] [US1] 编写 `server/tests/unit/profit/allocate-promo.test.ts`：按订单收入比例分摊；不变量 1（分摊之和加未分摊部分严格等于 spend）；商品当日没有订单时全部进入 unallocated
+- [X] T026 [P] [US1] 编写 `server/tests/unit/profit/compute-order.test.ts`：同样的输入得到同样的输出（不变量 6）；对当前状态为 ACTUAL 或 REVERSED 的订单重新调用，结果只由输入决定、与当前状态无关；`promoShare = null` 时 `promoPending = true` 且不出现 PROMO 项
 
 ### 核心 — 实现
 
-- [ ] T027 [P] [US1] 实现 `server/src/adapters/pdd/fee-defaults.ts`：TECH_SERVICE `RATE_OF_INCOME 0.006`、COMMISSION `RATE_OF_INCOME 0`、SHIPPING_INSURANCE `FIXED_PER_ORDER`（先放占位值），每条带 effectiveFrom，文件头注明「M0 校准」
-- [ ] T028 [P] [US1] 实现 `server/src/profit/core/match-cost.ts` 的 `matchCost()`，让 T022 通过
-- [ ] T029 [P] [US1] 实现 `server/src/profit/core/fee-rules.ts` 的 `resolveFeeRules(order, overrides, defaults)`，让 T023 通过
-- [ ] T030 [P] [US1] 实现 `server/src/profit/core/refund-rate.ts`：根据近 30 天订单计算 RefundRateStats（productRate、productSample、storeRate）
-- [ ] T031 [US1] 实现 `server/src/profit/core/estimate.ts` 的 `estimateOrder()`，按 data-model F 节的预估列计算，依赖 T028–T030，让 T024 通过
-- [ ] T032 [P] [US1] 实现 `server/src/profit/core/allocate-promo.ts` 的 `allocatePromo()`，基于 `largestRemainder`，让 T025 通过
-- [ ] T033 [US1] 实现 `server/src/profit/core/compute-order.ts` 的 `computeOrder()`（contracts/core.md、research R15）：本阶段依次执行 estimateOrder → 加入 promoShare 作为 PROMO 项；预留退款与对账两步的调用位置（由 T066、T056 接入），让 T026 通过
-- [ ] T034 [US1] 实现 `server/tests/golden/m0.test.ts`：读取 `m0-validation/samples/*/`（inputs 和 expected.json），断言 SC-001「店铺月合计差异 ≤ 1%，逐单差异 ≤ 0.01 元的订单占比 ≥ 99%」；目录不存在时打印 `SKIPPED: no M0 samples` 并通过
+- [X] T027 [P] [US1] 实现 `server/src/adapters/pdd/fee-defaults.ts`：TECH_SERVICE `RATE_OF_INCOME 0.006`、COMMISSION `RATE_OF_INCOME 0`、SHIPPING_INSURANCE `FIXED_PER_ORDER`（先放占位值），每条带 effectiveFrom，文件头注明「M0 校准」
+- [X] T028 [P] [US1] 实现 `server/src/profit/core/match-cost.ts` 的 `matchCost()`，让 T022 通过
+- [X] T029 [P] [US1] 实现 `server/src/profit/core/fee-rules.ts` 的 `resolveFeeRules(order, overrides, defaults)`，让 T023 通过
+- [X] T030 [P] [US1] 实现 `server/src/profit/core/refund-rate.ts`：根据近 30 天订单计算 RefundRateStats（productRate、productSample、storeRate）
+- [X] T031 [US1] 实现 `server/src/profit/core/estimate.ts` 的 `estimateOrder()`，按 data-model F 节的预估列计算，依赖 T028–T030，让 T024 通过
+- [X] T032 [P] [US1] 实现 `server/src/profit/core/allocate-promo.ts` 的 `allocatePromo()`，基于 `largestRemainder`，让 T025 通过
+- [X] T033 [US1] 实现 `server/src/profit/core/compute-order.ts` 的 `computeOrder()`（contracts/core.md、research R15）：本阶段依次执行 estimateOrder → 加入 promoShare 作为 PROMO 项；预留退款与对账两步的调用位置（由 T066、T056 接入），让 T026 通过
+- [X] T034 [US1] 实现 `server/tests/golden/m0.test.ts`：读取 `m0-validation/samples/*/`（inputs 和 expected.json），断言 SC-001「店铺月合计差异 ≤ 1%，逐单差异 ≤ 0.01 元的订单占比 ≥ 99%」；目录不存在时打印 `SKIPPED: no M0 samples` 并通过
 
 ### 接入（依赖 Phase 2B）
 

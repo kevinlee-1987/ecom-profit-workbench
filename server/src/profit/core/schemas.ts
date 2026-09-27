@@ -99,6 +99,8 @@ export const feeRuleSchema = z.object({
   method: z.enum(['RATE_OF_INCOME', 'FIXED_PER_ORDER']),
   value: nonNegativeMoney,
   effectiveFrom: date,
+  /** 适配器默认值在 M0 校准前为 false；租户自己设置的覆盖值视为已确认 */
+  calibrated: z.boolean().default(true),
 });
 export type FeeRuleInput = z.output<typeof feeRuleSchema>;
 

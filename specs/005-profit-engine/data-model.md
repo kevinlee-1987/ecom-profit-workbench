@@ -72,8 +72,9 @@
 | method | `RATE_OF_INCOME` \| `FIXED_PER_ORDER` | |
 | value | Decimal | 费率或固定金额 |
 | effectiveFrom | timestamp | |
+| calibrated | boolean | 适配器默认值在 M0 校准前为 false；租户覆盖值为 true。费用项的 params 中带出这个标记，界面不得把未校准的值表述为已校准 |
 
-> 取值优先级：租户的店铺 + 类目覆盖 > 店铺覆盖 > 类目覆盖 > 适配器默认值。默认值随代码版本管理，校准后改代码并补 fixture。
+> 取值优先级：租户的店铺 + 类目覆盖 > 店铺覆盖 > 类目覆盖 > 租户通用覆盖 > 适配器默认值。默认值随代码版本管理，校准后改代码并补 fixture。
 
 ### B2. SellerFeeConfig — 卖家费用配置（FR-005，**由 004 维护**，schema 与读写见 004 data-model §4）
 | 字段 | 类型 | 说明 |
@@ -130,7 +131,7 @@
 | feeKind | FeeKind | 见枚举 |
 | basis | `ESTIMATED` / `ACTUAL` | 同一 feeKind 可能同时有两行 |
 | amount | Money | 成本类为负数 |
-| source | Source | `COST_TABLE`、`FEE_RULE`、`SELLER_CONFIG`、`PROMO_REPORT`、`HISTORICAL_RATE`、`BILL`、`REFUND` |
+| source | Source | `ORDER`（预估的成交收入，来自订单报表）、`COST_TABLE`、`FEE_RULE`、`SELLER_CONFIG`、`PROMO_REPORT`、`HISTORICAL_RATE`、`BILL`、`REFUND` |
 | params | JSON | 参数快照，如 `{costRecordId, unitCost, qty}`、`{feeRuleId, rate}`、`{refundRate, sampleSize, scope}` |
 
 ### C5. OrderProfitEvent（只追加）

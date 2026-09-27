@@ -27,6 +27,7 @@ export const PROFIT_STATUSES = ['ESTIMATED', 'PENDING_SETTLEMENT', 'ACTUAL', 'RE
 export type ProfitStatus = (typeof PROFIT_STATUSES)[number];
 
 export const SOURCES = [
+  'ORDER',
   'COST_TABLE',
   'FEE_RULE',
   'SELLER_CONFIG',

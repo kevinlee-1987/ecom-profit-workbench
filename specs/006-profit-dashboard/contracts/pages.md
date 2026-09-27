@@ -78,7 +78,7 @@
 - 点击行进入商品下钻；订单行进入订单追溯
 - 订单追溯页：成交收入、每项费用（金额、来源中文名、参数）、利润状态、状态变化时间线
 
-费用来源中文名：`COST_TABLE` 成本表｜`FEE_RULE` 费率规则｜`SELLER_CONFIG` 卖家费用设置｜`PROMO_REPORT` 推广报表｜`HISTORICAL_RATE` 历史退款率估算｜`BILL` 平台账单｜`REFUND` 退款冲回。
+费用来源中文名：`ORDER` 订单报表｜`COST_TABLE` 成本表｜`FEE_RULE` 费率规则｜`SELLER_CONFIG` 卖家费用设置｜`PROMO_REPORT` 推广报表｜`HISTORICAL_RATE` 历史退款率估算｜`BILL` 平台账单｜`REFUND` 退款冲回。
 
 ## 8. 多店汇总（US5）
 

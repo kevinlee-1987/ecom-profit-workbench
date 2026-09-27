@@ -65,7 +65,7 @@ description: "Task list for 006-profit-dashboard"
   - RunSnapshot 中 `rebuilding = true` → 只对该店报重算中
   - `dataUpdatedAt` = 所选店铺 ORDER 类 `lastSuccessAt` 中最早的一个；有店铺从未成功时为 null
 - [ ] T010 实现 `server/src/dashboard/alerts.ts` 的纯函数 `evaluateAlerts(input, now)`：输入为各来源的原始值，输出 data-model C3 的 AlertSet，让 T009 通过（依赖 T004）
-- [ ] T011 [P] 实现 `web/lib/dashboard/labels.ts`：005 的 Verdict（`PROFIT` 盈利｜`NEAR_BREAKEVEN` 接近保本｜`LOSS` 亏钱｜`NO_SPEND` 无花费｜`SPEND_NO_SALES` 有花费无成交（全亏）｜`UNKNOWN` 无法判断（成本缺失））、商品 flag（`LOSS_WITHOUT_PROMO` 不推广也亏损｜`INSUFFICIENT_DATA` 数据不足｜`OK`）、Source（`COST_TABLE` 成本表｜`FEE_RULE` 费率规则｜`SELLER_CONFIG` 卖家费用设置｜`PROMO_REPORT` 推广报表｜`HISTORICAL_RATE` 历史退款率估算｜`BILL` 平台账单｜`REFUND` 退款冲回）、FeeKind、ProfitStatus、003 的报表 kind（订单 / 资金 / 推广 / 商品）的中文文案；每张表都用 `satisfies Record<枚举, string>` 保证不漏值（contracts/pages.md 第 5、7 节）
+- [ ] T011 [P] 实现 `web/lib/dashboard/labels.ts`：005 的 Verdict（`PROFIT` 盈利｜`NEAR_BREAKEVEN` 接近保本｜`LOSS` 亏钱｜`NO_SPEND` 无花费｜`SPEND_NO_SALES` 有花费无成交（全亏）｜`UNKNOWN` 无法判断（成本缺失））、商品 flag（`LOSS_WITHOUT_PROMO` 不推广也亏损｜`INSUFFICIENT_DATA` 数据不足｜`OK`）、Source（`ORDER` 订单报表｜`COST_TABLE` 成本表｜`FEE_RULE` 费率规则｜`SELLER_CONFIG` 卖家费用设置｜`PROMO_REPORT` 推广报表｜`HISTORICAL_RATE` 历史退款率估算｜`BILL` 平台账单｜`REFUND` 退款冲回）、FeeKind、ProfitStatus、003 的报表 kind（订单 / 资金 / 推广 / 商品）的中文文案；每张表都用 `satisfies Record<枚举, string>` 保证不漏值（contracts/pages.md 第 5、7 节）
 - [ ] T012 [P] 实现 `server/tests/fixtures/dashboard/builders.ts`（ProfitDaily、PlanProfitability、ProductBreakeven、OrderProfit、SyncStatus、ProductDaily、PromoRealtimeSnapshot 的构造器，金额一律用字符串）和 `server/tests/fixtures/dashboard/seed.ts`，按 quickstart.md「前置条件」生成：租户 A 3 家店 × 90 天 × 约 200 个商品，六种计划标记各至少一例；店铺 1 面单包材未设置、成本覆盖率 90%、订单报表最后成功在 25 小时前；店铺 3 `syncEnabled = false`；租户 B 1 家店、免费版
 
 ---
