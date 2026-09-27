@@ -34,7 +34,7 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 ## Phase 1: Setup
 
 - [X] T001 在 `server/.env.example` 中增加 `LLM_PROVIDERS`、`DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`、`PUSH_SECRET_KEY`、`OPS_WECOM_WEBHOOK`、`APP_BASE_URL`；实现 `server/src/shared/config/diagnosis-push.ts`，用 zod 在启动时校验：`LLM_PROVIDERS` 是至少 1 项的 JSON 数组，每项 `{name, baseUrl, model, apiKeyEnv}` 且对应的 apiKey 环境变量存在；`PUSH_SECRET_KEY` 是 base64 编码的 32 字节；`APP_BASE_URL` 是 https 地址（开发环境允许 http://localhost）；`OPS_WECOM_WEBHOOK` 可以为空
-- [ ] T002 [P] 实现本地 mock 企业微信服务 `server/tests/mocks/wecom.ts`：记录收到的消息（含原始字节长度）；可按脚本返回 `{errcode: 0}`、`{errcode: 93000}`（Webhook 无效）、`{errcode: 45009}`（频率超限）、HTTP 500、超时
+- [X] T002 [P] 实现本地 mock 企业微信服务 `server/tests/mocks/wecom.ts`：记录收到的消息（含原始字节长度）；可按脚本返回 `{errcode: 0}`、`{errcode: 93000}`（Webhook 无效）、`{errcode: 45009}`（频率超限）、HTTP 500、超时
 - [X] T003 [P] 实现 `server/tests/fixtures/diagnosis/builders.ts` 和 `seed.ts`（在 006 的 seed 基础上）：租户 A 店铺 1 有 2 个亏钱计划（估算亏损合计 `"480.0000"`）、1 个退款率偏高的商品（订单 40、退款率为店铺的 2.2 倍）、订单报表 25 小时未同步；店铺 2 没有 ProductDaily；租户 B 用于跨租户测试
 
 ---
@@ -82,8 +82,8 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 - [X] T017 [P] 扩展 `server/src/shared/quota.ts`（003 T008）的 `QuotaChecker` 接口：新增 `peekAiDiagnosis(scope) → {ok, resetAt}`、`consumeAiDiagnosis(scope, tx) → {ok}`、`checkAutoDiagnosis(scope) → {ok}`；`AllowAllQuotaChecker` 替身实现这三个方法（全部放行），仍受 `assertNoStubsInProduction` 约束（research R6）。注：这里直接修改 003 的文件，只在接口上增加方法、给替身补实现，不改变 003 已有方法的行为，因此没有另列为 003 的配套任务
   - 2026-09-27：001 的 DbQuotaChecker 早已实现这三个方法；007 在 `server/src/diagnosis/deps.ts` 定义 `DiagnosisQuota` 接口直接使用它，不再改 003 的 `shared/quota.ts`
 - [X] T018 [P] 实现 repo：`server/src/diagnosis/repo/run.repo.ts`（创建时捕获部分唯一索引冲突并返回已有的进行中 run；按状态机推进；只读的历史查询不返回 aliasMap 和 validationLog）、`server/src/push/repo/{config,message,stale}.repo.ts`；函数第一个参数都是 TenantScope
-- [ ] T019 实现 `web/lib/app-route.ts` 的 `appRoute({method, permission, schema, handler})`：复用 006 的 `requireDashboardScope`（会话、401、店铺归属与 404 规则），按 `PermissionChecker.can` 校验 permission（403），非 GET 请求校验 Origin（001 R1），错误按 `{error:{code,message}}` 输出；错误信息和日志经过 `redactSecrets()`，去掉任何 Webhook 查询串
-  - 2026-09-27 进度：体检接口直接用 001 的 `withUser(permission)`（会话、401、403、Origin 已包含）+ 006 的 `systemDashboardScope` 校验店铺；推送接口做完后再决定是否需要单独的 appRoute（redactSecrets）
+- [X] T019 实现 `web/lib/app-route.ts` 的 `appRoute({method, permission, schema, handler})`：复用 006 的 `requireDashboardScope`（会话、401、店铺归属与 404 规则），按 `PermissionChecker.can` 校验 permission（403），非 GET 请求校验 Origin（001 R1），错误按 `{error:{code,message}}` 输出；错误信息和日志经过 `redactSecrets()`，去掉任何 Webhook 查询串
+  - 2026-09-27 进度：体检接口直接用 001 的 `withUser(permission)`（会话、401、403、Origin 已包含）+ 006 的 `systemDashboardScope` 校验店铺；推送接口同样直接用 withUser；Webhook 地址只在发送函数内解密使用，错误信息在服务层经过 redactSecrets，不需要单独的 appRoute
 - [ ] T020 在 `server/src/worker.ts` 中注册队列 `diagnosis`（并发 3）、`push-send`、`push-cron`、`push-events`，按 contracts/push-and-jobs.md 第 1 节注册 repeatable 任务（cron 带 `tz: 'Asia/Shanghai'`，任务名固定，重复注册不产生多份）；各任务的 processor 先注册为「未实现」占位，由各故事替换
   - 2026-09-27 进度：`diagnosis` 队列与 worker（并发 3）已注册；push-send、push-cron、push-events 随 US2–US4 注册
 
@@ -133,20 +133,20 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 
 **Independent Test**: 用 mock 企业微信服务配置 Webhook、发测试消息、完成一次体检，检查收到的消息格式、长度、链接，以及失败重试和脱敏
 
-- [ ] T030 [P] [US2] 编写 `server/tests/integration/push/us2-push.test.ts`（mock 企业微信）：
+- [X] T030 [P] [US2] 编写 `server/tests/integration/push/us2-push.test.ts`（mock 企业微信）：
   - 场景 1、2：合法地址保存成功、测试消息送达；非法地址被拒绝
   - 场景 3：体检完成后 1 分钟内收到 REPORT 消息（dedupeKey `report:{runId}`）；超长时截断并以链接结尾；再次触发同一 run 的推送不重复
   - 场景 4：errcode 93000 → 不重试，PushConfig.lastSendOk = false、lastError 可读；HTTP 500 → 按 30 秒、2 分钟、10 分钟重试 3 次后标记 FAILED（用假时钟）
   - 场景 5、6：VIEWER 只能拿到 `configured` 和脱敏地址
   - 限流：同一 Webhook 一分钟内第 21 条被延后到下一分钟发送，不丢失；errcode 45009 时同样延后
   - 关闭「体检报告」开关后，体检完成不创建 PushMessage；删除 Webhook 时 PENDING 的消息被取消
-- [ ] T031 [US2] 实现 `server/src/push/services/config.service.ts`：`getConfig(scope)` 只返回脱敏信息；`saveConfig(scope, {webhookUrl?, enabled?, expectedVersion?})` 用 T006 校验、T005 加密，version 不一致抛 409；`deleteConfig(scope)` 同时把 PENDING 的 PushMessage 标为取消；`sendTest(scope)` 同步发送 TEST 消息并更新 lastTest（依赖 T005、T006、T018）
-- [ ] T032 [US2] 实现 `server/src/push/services/enqueue.service.ts` 的 `enqueuePush(scope, {type, dedupeKey, refId, content})`：没有配置或对应开关关闭时直接返回；`INSERT ... ON CONFLICT (tenantId, dedupeKey) DO NOTHING`，只有真正插入时才入队 `push.send`（research R11）
-- [ ] T033 [US2] 实现 `server/src/push/webhook.ts` 的 `sendToWebhook(url, markdown)` 和 `server/src/push/jobs/push-send.ts`（research R10）：Redis 计数 `push:rate:{pushConfigId}:{minute}` 超过 20 时延后到下一分钟；HTTP 200 但 errcode ≠ 0 视为失败；Webhook 无效类 errcode 不重试；其他失败按 30 秒、2 分钟、10 分钟退避，最多重试 3 次；更新 PushMessage 与 PushConfig 的最近结果；任何错误信息都经过 `redactSecrets()`
-- [ ] T034 [US2] 在 T024 的体检任务中，run 进入 DONE 并提交事务后，用 REPORT 模板生成内容并调用 `enqueuePush`（dedupeKey `report:{runId}`）；开关按 contracts/push-and-jobs.md 的 REPORT 规则：MANUAL 看 enabledReport，WEEKLY_AUTO 只看 enabledWeeklyAuto；推送失败不影响 run 的状态
-- [ ] T035 [US2] 实现 Route Handler `web/app/api/push/config/route.ts`（GET、PUT、DELETE）和 `web/app/api/push/test/route.ts`（POST，每租户每分钟最多 3 次，超出 429），按 contracts/http-api.md 第 2 节
-- [ ] T036 [US2] 实现页面 `web/app/(app)/settings/push/page.tsx`：Webhook 输入（保存后只显示脱敏地址）、四个开关、「发送测试消息」、最近一次测试和推送的结果；没有 `push.configure` 权限时只读显示「已配置 / 未配置」
-- [ ] T037 [P] [US2] 编写 `web/tests/api/push.test.ts`：正常响应；VIEWER 调用 PUT、DELETE、test → 403；跨租户与未登录用例；**所有响应体中都不出现完整 Webhook 地址**
+- [X] T031 [US2] 实现 `server/src/push/services/config.service.ts`：`getConfig(scope)` 只返回脱敏信息；`saveConfig(scope, {webhookUrl?, enabled?, expectedVersion?})` 用 T006 校验、T005 加密，version 不一致抛 409；`deleteConfig(scope)` 同时把 PENDING 的 PushMessage 标为取消；`sendTest(scope)` 同步发送 TEST 消息并更新 lastTest（依赖 T005、T006、T018）
+- [X] T032 [US2] 实现 `server/src/push/services/enqueue.service.ts` 的 `enqueuePush(scope, {type, dedupeKey, refId, content})`：没有配置或对应开关关闭时直接返回；`INSERT ... ON CONFLICT (tenantId, dedupeKey) DO NOTHING`，只有真正插入时才入队 `push.send`（research R11）
+- [X] T033 [US2] 实现 `server/src/push/webhook.ts` 的 `sendToWebhook(url, markdown)` 和 `server/src/push/jobs/push-send.ts`（research R10）：Redis 计数 `push:rate:{pushConfigId}:{minute}` 超过 20 时延后到下一分钟；HTTP 200 但 errcode ≠ 0 视为失败；Webhook 无效类 errcode 不重试；其他失败按 30 秒、2 分钟、10 分钟退避，最多重试 3 次；更新 PushMessage 与 PushConfig 的最近结果；任何错误信息都经过 `redactSecrets()`
+- [X] T034 [US2] 在 T024 的体检任务中，run 进入 DONE 并提交事务后，用 REPORT 模板生成内容并调用 `enqueuePush`（dedupeKey `report:{runId}`）；开关按 contracts/push-and-jobs.md 的 REPORT 规则：MANUAL 看 enabledReport，WEEKLY_AUTO 只看 enabledWeeklyAuto；推送失败不影响 run 的状态
+- [X] T035 [US2] 实现 Route Handler `web/app/api/push/config/route.ts`（GET、PUT、DELETE）和 `web/app/api/push/test/route.ts`（POST，每租户每分钟最多 3 次，超出 429），按 contracts/http-api.md 第 2 节
+- [X] T036 [US2] 实现页面 `web/app/(app)/settings/push/page.tsx`：Webhook 输入（保存后只显示脱敏地址）、四个开关、「发送测试消息」、最近一次测试和推送的结果；没有 `push.configure` 权限时只读显示「已配置 / 未配置」
+- [X] T037 [P] [US2] 编写 `web/tests/api/push.test.ts`：正常响应；VIEWER 调用 PUT、DELETE、test → 403；跨租户与未登录用例；**所有响应体中都不出现完整 Webhook 地址**
 
 **Checkpoint**: 体检报告能推送到群
 

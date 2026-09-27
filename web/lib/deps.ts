@@ -11,6 +11,8 @@ import type { ProfitDeps } from '@pdd-profit/server/profit/deps.js';
 import { createProfitDeps, profitMissingCostProvider } from '@pdd-profit/server/profit/factory.js';
 import type { DiagnosisDeps } from '@pdd-profit/server/diagnosis/deps.js';
 import { createDiagnosisDeps } from '@pdd-profit/server/diagnosis/factory.js';
+import type { PushDeps } from '@pdd-profit/server/push/deps.js';
+import { createPushDeps } from '@pdd-profit/server/push/factory.js';
 
 /** 003 依赖的进程内单例（web 与 worker 同机部署、共享 incoming 目录，research R2） */
 let deps: IngestDeps | null = null;
@@ -100,4 +102,20 @@ export function diagnosisDeps(): DiagnosisDeps {
 /** 仅供测试 */
 export function setDiagnosisDepsForTest(d: DiagnosisDeps | null): void {
   diagnosis = d;
+}
+
+/** 007 推送的依赖（设置、测试消息） */
+let push: PushDeps | null = null;
+
+export function pushDeps(): PushDeps {
+  if (!push) {
+    const p = profitDeps();
+    push = createPushDeps({ db: p.db, redis: p.redis });
+  }
+  return push;
+}
+
+/** 仅供测试 */
+export function setPushDepsForTest(d: PushDeps | null): void {
+  push = d;
 }
