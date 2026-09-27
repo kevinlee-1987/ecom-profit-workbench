@@ -1,0 +1,23 @@
+import { Queue, Worker } from 'bullmq';
+import type { ProfitDeps } from '../profit/deps.js';
+import { createLlmProviders, loadDiagnosisPushConfig } from '../shared/config/diagnosis-push.js';
+import type { Redis } from '../shared/redis.js';
+import { DbQuotaChecker } from '../tenancy/quota.js';
+import { DIAGNOSIS_QUEUE, type DiagnosisDeps, type ReportPushHook } from './deps.js';
+import { runDiagnosis } from './jobs/diagnosis-run.js';
+
+/** 组装 007 体检的依赖（web 与 worker 各一份）：查询层与 005/006 共用，配额用 001 的正式实现 */
+export function createDiagnosisDeps(base: Pick<ProfitDeps, 'db' | 'stores' | 'visible'> & { redis: Redis }, env: NodeJS.ProcessEnv = process.env, onReportDone?: ReportPushHook): DiagnosisDeps {
+  return {
+    ...base,
+    queue: new Queue(DIAGNOSIS_QUEUE, { connection: base.redis }),
+    quota: new DbQuotaChecker(base.db, base.redis),
+    llm: createLlmProviders(loadDiagnosisPushConfig(env)),
+    ...(onReportDone ? { onReportDone } : {}),
+  };
+}
+
+/** worker：并发 3；手动体检 priority 1，每周自动体检 10 */
+export function startDiagnosisWorker(deps: DiagnosisDeps): Worker {
+  return new Worker(DIAGNOSIS_QUEUE, (job) => runDiagnosis(deps, job.data), { connection: deps.redis, concurrency: 3 });
+}

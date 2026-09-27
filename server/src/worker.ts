@@ -26,6 +26,7 @@ import { replayUnemitted } from './ingest/jobs/outbox.js';
 import { sweepIncoming } from './ingest/jobs/sweep-incoming.js';
 import { safeLog } from './ingest/core/safe-log.js';
 import { assertNoStubsInProduction } from './shared/stubs.js';
+import { createDiagnosisDeps, startDiagnosisWorker } from './diagnosis/factory.js';
 
 /**
  * worker 进程入口（005 T021、003 T026）。与 web 分进程部署，但必须同机（共享 incoming 目录）。
@@ -100,6 +101,9 @@ async function main(): Promise<void> {
   startCostWorker(costDeps);
   await registerProfitSchedulers(profitDeps);
   startProfitWorker(profitDeps);
+  // 007：AI 体检（推送接入后由 push 模块提供 onReportDone）
+  const diagnosisDeps = createDiagnosisDeps({ db: deps.db, redis: deps.redis, stores: deps.stores, visible: profitDeps.visible });
+  startDiagnosisWorker(diagnosisDeps);
   const bus = new EventBus(deps.redis);
   subscribeIngestEvents(bus, deps, acker);
   subscribeCostEvents(bus, costDeps);

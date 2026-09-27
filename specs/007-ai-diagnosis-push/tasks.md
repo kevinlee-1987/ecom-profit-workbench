@@ -35,7 +35,7 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 
 - [X] T001 在 `server/.env.example` 中增加 `LLM_PROVIDERS`、`DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`、`PUSH_SECRET_KEY`、`OPS_WECOM_WEBHOOK`、`APP_BASE_URL`；实现 `server/src/shared/config/diagnosis-push.ts`，用 zod 在启动时校验：`LLM_PROVIDERS` 是至少 1 项的 JSON 数组，每项 `{name, baseUrl, model, apiKeyEnv}` 且对应的 apiKey 环境变量存在；`PUSH_SECRET_KEY` 是 base64 编码的 32 字节；`APP_BASE_URL` 是 https 地址（开发环境允许 http://localhost）；`OPS_WECOM_WEBHOOK` 可以为空
 - [ ] T002 [P] 实现本地 mock 企业微信服务 `server/tests/mocks/wecom.ts`：记录收到的消息（含原始字节长度）；可按脚本返回 `{errcode: 0}`、`{errcode: 93000}`（Webhook 无效）、`{errcode: 45009}`（频率超限）、HTTP 500、超时
-- [ ] T003 [P] 实现 `server/tests/fixtures/diagnosis/builders.ts` 和 `seed.ts`（在 006 的 seed 基础上）：租户 A 店铺 1 有 2 个亏钱计划（估算亏损合计 `"480.0000"`）、1 个退款率偏高的商品（订单 40、退款率为店铺的 2.2 倍）、订单报表 25 小时未同步；店铺 2 没有 ProductDaily；租户 B 用于跨租户测试
+- [X] T003 [P] 实现 `server/tests/fixtures/diagnosis/builders.ts` 和 `seed.ts`（在 006 的 seed 基础上）：租户 A 店铺 1 有 2 个亏钱计划（估算亏损合计 `"480.0000"`）、1 个退款率偏高的商品（订单 40、退款率为店铺的 2.2 倍）、订单报表 25 小时未同步；店铺 2 没有 ProductDaily；租户 B 用于跨租户测试
 
 ---
 
@@ -75,14 +75,17 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 
 **⚠️ CRITICAL**: 本阶段完成前，不能开始任何用户故事
 
-- [ ] T016 在 `server/prisma/schema.prisma` 中新增 DiagnosisRun、PushConfig、PushMessage、SyncStaleNotice，字段与 data-model §1–§4 一致，执行 `prisma migrate dev --name diagnosis_push`。在迁移 SQL 中手写：
+- [X] T016 在 `server/prisma/schema.prisma` 中新增 DiagnosisRun、PushConfig、PushMessage、SyncStaleNotice，字段与 data-model §1–§4 一致，执行 `prisma migrate dev --name diagnosis_push`。在迁移 SQL 中手写：
   - `CREATE UNIQUE INDEX ... ON "DiagnosisRun"("tenantId") WHERE status IN ('QUEUED','GATHERING','WRITING')`
   - `CREATE UNIQUE INDEX ... ON "DiagnosisRun"("tenantId","isoWeek") WHERE trigger = 'WEEKLY_AUTO'`
   - `PushMessage (tenantId, dedupeKey)` 唯一；`PushConfig.tenantId` 唯一；`SyncStaleNotice (tenantId, storeId, kind, staleSince)` 唯一
-- [ ] T017 [P] 扩展 `server/src/shared/quota.ts`（003 T008）的 `QuotaChecker` 接口：新增 `peekAiDiagnosis(scope) → {ok, resetAt}`、`consumeAiDiagnosis(scope, tx) → {ok}`、`checkAutoDiagnosis(scope) → {ok}`；`AllowAllQuotaChecker` 替身实现这三个方法（全部放行），仍受 `assertNoStubsInProduction` 约束（research R6）。注：这里直接修改 003 的文件，只在接口上增加方法、给替身补实现，不改变 003 已有方法的行为，因此没有另列为 003 的配套任务
-- [ ] T018 [P] 实现 repo：`server/src/diagnosis/repo/run.repo.ts`（创建时捕获部分唯一索引冲突并返回已有的进行中 run；按状态机推进；只读的历史查询不返回 aliasMap 和 validationLog）、`server/src/push/repo/{config,message,stale}.repo.ts`；函数第一个参数都是 TenantScope
+- [X] T017 [P] 扩展 `server/src/shared/quota.ts`（003 T008）的 `QuotaChecker` 接口：新增 `peekAiDiagnosis(scope) → {ok, resetAt}`、`consumeAiDiagnosis(scope, tx) → {ok}`、`checkAutoDiagnosis(scope) → {ok}`；`AllowAllQuotaChecker` 替身实现这三个方法（全部放行），仍受 `assertNoStubsInProduction` 约束（research R6）。注：这里直接修改 003 的文件，只在接口上增加方法、给替身补实现，不改变 003 已有方法的行为，因此没有另列为 003 的配套任务
+  - 2026-09-27：001 的 DbQuotaChecker 早已实现这三个方法；007 在 `server/src/diagnosis/deps.ts` 定义 `DiagnosisQuota` 接口直接使用它，不再改 003 的 `shared/quota.ts`
+- [X] T018 [P] 实现 repo：`server/src/diagnosis/repo/run.repo.ts`（创建时捕获部分唯一索引冲突并返回已有的进行中 run；按状态机推进；只读的历史查询不返回 aliasMap 和 validationLog）、`server/src/push/repo/{config,message,stale}.repo.ts`；函数第一个参数都是 TenantScope
 - [ ] T019 实现 `web/lib/app-route.ts` 的 `appRoute({method, permission, schema, handler})`：复用 006 的 `requireDashboardScope`（会话、401、店铺归属与 404 规则），按 `PermissionChecker.can` 校验 permission（403），非 GET 请求校验 Origin（001 R1），错误按 `{error:{code,message}}` 输出；错误信息和日志经过 `redactSecrets()`，去掉任何 Webhook 查询串
+  - 2026-09-27 进度：体检接口直接用 001 的 `withUser(permission)`（会话、401、403、Origin 已包含）+ 006 的 `systemDashboardScope` 校验店铺；推送接口做完后再决定是否需要单独的 appRoute（redactSecrets）
 - [ ] T020 在 `server/src/worker.ts` 中注册队列 `diagnosis`（并发 3）、`push-send`、`push-cron`、`push-events`，按 contracts/push-and-jobs.md 第 1 节注册 repeatable 任务（cron 带 `tz: 'Asia/Shanghai'`，任务名固定，重复注册不产生多份）；各任务的 processor 先注册为「未实现」占位，由各故事替换
+  - 2026-09-27 进度：`diagnosis` 队列与 worker（并发 3）已注册；push-send、push-cron、push-events 随 US2–US4 注册
 
 **Checkpoint**: 纯函数、表、配额接口、队列和接口框架就绪
 
@@ -94,7 +97,7 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 
 **Independent Test**: 用 T003 的数据和 FakeLlmProvider 发起体检，清单结论与数据一致；合格输出被采用、不合格输出重写或改用模板；配额按规则扣减；历史报告不随数据变化
 
-- [ ] T021 [P] [US1] 编写 `server/tests/integration/diagnosis/us1-run.test.ts`（FakeLlmProvider）：
+- [X] T021 [P] [US1] 编写 `server/tests/integration/diagnosis/us1-run.test.ts`（FakeLlmProvider）：
   - 场景 1：店铺 1 的报告中「推广 ROI」引用 2 个计划，总体判断引用合计 480.00 元的 Fact；报告全文中的数字都来自 Facts
   - 场景 3：第一次输出含裸数字 → 带失败原因重写一次 → 合格则采用；两次都不合格 → `generator = TEMPLATE`、`templateReason = VALIDATION_FAILED`、`charged = true`
   - 场景 4：默认 provider 超时 → 备用 provider 生成；两个都不可用 → 模板报告、`LLM_UNAVAILABLE`、`charged = false`；总耗时超过 55 秒 → 模板报告
@@ -104,9 +107,9 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
   - 同一租户连续发起两次 → 第二次返回第一次的 runId，只扣一次；gather 阶段抛错 → FAILED、`charged = false`
   - 体检期间店铺 2 正在重算 → `rebuildingStoreIds` 含店铺 2
   - 免费版（visibleDays = 7）发起 7 天体检 → 没有对比期，`profit.trend` 为 OK；发起 30 天 → 400
-- [ ] T022 [US1] 实现 `server/src/diagnosis/gather.ts` 的 `gatherInputs(tenantId, storeIds, period, compare)`（依赖 006 T067）：用 `systemDashboardScope` 构造 scope，读取一次 RunSnapshot，调用 006 的 `getOverviewView`（本期、对比期）、`getBreakevenView`（window = 统计期天数）、`getProductRank`、`getFunnelView`、`collectAlerts`，组装 `CheckInput`；variance 数据来自 005 variance 查询（同一 RunSnapshot）
-- [ ] T023 [US1] 实现 `server/src/diagnosis/services/run.service.ts` 的 `startRun(scope, {storeIds, days, trigger})`：校验 `days ∈ {7, 30}` 且不超过套餐可查看天数；MANUAL 时调用 `peekAiDiagnosis`，不足则抛 `QuotaExceededError(resetAt)`；计算对比期（超出可查看范围时为空，data-model §7）；插入 QUEUED run（冲突时返回已有 run）并入队 `diagnosis.run`（payload `{tenantId, runId}`；priority：MANUAL = 1、WEEKLY_AUTO = 10）
-- [ ] T024 [US1] 实现 `server/src/diagnosis/jobs/diagnosis-run.ts`（依赖 T008、T009、T011、T012、T015、T022），按 contracts/llm.md：
+- [X] T022 [US1] 实现 `server/src/diagnosis/gather.ts` 的 `gatherInputs(tenantId, storeIds, period, compare)`（依赖 006 T067）：用 `systemDashboardScope` 构造 scope，读取一次 RunSnapshot，调用 006 的 `getOverviewView`（本期、对比期）、`getBreakevenView`（window = 统计期天数）、`getProductRank`、`getFunnelView`、`collectAlerts`，组装 `CheckInput`；variance 数据来自 005 variance 查询（同一 RunSnapshot）
+- [X] T023 [US1] 实现 `server/src/diagnosis/services/run.service.ts` 的 `startRun(scope, {storeIds, days, trigger})`：校验 `days ∈ {7, 30}` 且不超过套餐可查看天数；MANUAL 时调用 `peekAiDiagnosis`，不足则抛 `QuotaExceededError(resetAt)`；计算对比期（超出可查看范围时为空，data-model §7）；插入 QUEUED run（冲突时返回已有 run）并入队 `diagnosis.run`（payload `{tenantId, runId}`；priority：MANUAL = 1、WEEKLY_AUTO = 10）
+- [X] T024 [US1] 实现 `server/src/diagnosis/jobs/diagnosis-run.ts`（依赖 T008、T009、T011、T012、T015、T022），按 contracts/llm.md：
   1. 校验 run 属于 payload 中的 tenantId；状态 → GATHERING；`gatherInputs` → `runChecks`，保存 findings
   2. 状态 → WRITING；`buildAliasMap` → 发送前 `scanForLeaks`，命中则中止并告警 `LLM_ALIAS_LEAK`、改用模板
   3. 按 `LLM_PROVIDERS` 顺序调用；每次输出经 `validateLlmOutput`，失败则同一 provider 重写一次；provider 出错则换下一个；总预算从 `run.createdAt` 起算 55 秒（含排队时间），到时立即改用模板、不再发起新的调用
@@ -114,11 +117,11 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
   5. 在同一事务中写入 report、`status = DONE`，MANUAL 且（generator = LLM 或 templateReason = VALIDATION_FAILED）时调用 `consumeAiDiagnosis` 并设 `charged = true`
   6. 任何未预期错误 → FAILED（`charged = false`），通过 `shared/alert.ts` 告警
   记录 `diagnosis.duration_ms`；让 T021 通过
-- [ ] T025 [US1] 实现 Route Handler（通过 T019 的 `appRoute`，按 contracts/http-api.md 第 1 节）：`web/app/api/diagnosis/runs/route.ts`（POST、GET）、`web/app/api/diagnosis/runs/[runId]/route.ts`（GET，不返回 aliasMap、validationLog、token 用量）、`web/app/api/diagnosis/intent/route.ts`（text ≤ 200 字；体检意图 → 同 POST runs，days = 7；否则返回固定回复）
-- [ ] T026 [US1] 实现页面 `web/app/(app)/diagnosis/page.tsx`（体检历史，按时间倒序，标注「每周自动体检」「模板生成」）和 `web/app/(app)/diagnosis/[runId]/page.tsx`，组件 `web/components/diagnosis/{ReportView,FactChip,RunProgress}.tsx`：总体判断、按严重程度排列的问题（问题、依据、建议）、数据不足未检查的项目、统计期与对比期、生成时间、「本报告由模板生成」、「部分店铺正在重算」；点击数字（FactChip）展开对应 Fact；进行中每 2 秒轮询状态
-- [ ] T027 [US1] 实现 `web/components/diagnosis/DiagnoseEntry.tsx`，放入 006 T068 的看板布局插槽：「一键体检」按钮与输入框，使用筛选栏当前选中的店铺；统计期默认 7 天、可选 30 天（超出套餐可查看天数时置灰）；次数不足时显示「本月体检次数已用完，{resetAt} 重置」和升级入口；按钮旁固定说明「体检会把去除名称后的经营数值发送给第三方大模型生成文字」（FR-009）；非体检意图显示固定回复
-- [ ] T028 [P] [US1] 编写 `web/tests/api/diagnosis.test.ts`：三个接口的正常响应；contracts/http-api.md 第 3 节中与体检相关的负向用例；响应中不出现 aliasMap、真实名称以外的内部字段
-- [ ] T029 [P] [US1] 编写 `server/tests/integration/diagnosis/alias-leak.test.ts`：记录 FakeLlmProvider 收到的全部请求体，断言不包含 T003 数据中的任何店铺名、商品名、计划名、商品 ID、商家编码（research R4）；人为在 Finding 中塞入真实名称时，调用被中止并告警 `LLM_ALIAS_LEAK`
+- [X] T025 [US1] 实现 Route Handler（通过 T019 的 `appRoute`，按 contracts/http-api.md 第 1 节）：`web/app/api/diagnosis/runs/route.ts`（POST、GET）、`web/app/api/diagnosis/runs/[runId]/route.ts`（GET，不返回 aliasMap、validationLog、token 用量）、`web/app/api/diagnosis/intent/route.ts`（text ≤ 200 字；体检意图 → 同 POST runs，days = 7；否则返回固定回复）
+- [X] T026 [US1] 实现页面 `web/app/(app)/diagnosis/page.tsx`（体检历史，按时间倒序，标注「每周自动体检」「模板生成」）和 `web/app/(app)/diagnosis/[runId]/page.tsx`，组件 `web/components/diagnosis/{ReportView,FactChip,RunProgress}.tsx`：总体判断、按严重程度排列的问题（问题、依据、建议）、数据不足未检查的项目、统计期与对比期、生成时间、「本报告由模板生成」、「部分店铺正在重算」；点击数字（FactChip）展开对应 Fact；进行中每 2 秒轮询状态
+- [X] T027 [US1] 实现 `web/components/diagnosis/DiagnoseEntry.tsx`，放入 006 T068 的看板布局插槽：「一键体检」按钮与输入框，使用筛选栏当前选中的店铺；统计期默认 7 天、可选 30 天（超出套餐可查看天数时置灰）；次数不足时显示「本月体检次数已用完，{resetAt} 重置」和升级入口；按钮旁固定说明「体检会把去除名称后的经营数值发送给第三方大模型生成文字」（FR-009）；非体检意图显示固定回复
+- [X] T028 [P] [US1] 编写 `web/tests/api/diagnosis.test.ts`：三个接口的正常响应；contracts/http-api.md 第 3 节中与体检相关的负向用例；响应中不出现 aliasMap、真实名称以外的内部字段
+- [X] T029 [P] [US1] 编写 `server/tests/integration/diagnosis/alias-leak.test.ts`：记录 FakeLlmProvider 收到的全部请求体，断言不包含 T003 数据中的任何店铺名、商品名、计划名、商品 ID、商家编码（research R4）；人为在 Finding 中塞入真实名称时，调用被中止并告警 `LLM_ALIAS_LEAK`
 
 **Checkpoint**: US1 可以单独演示——这就是 MVP
 

@@ -24,6 +24,8 @@ const VIEWER_ALLOWED: Record<string, string> = {
   'POST extension/sync-rounds': '插件上报一轮同步的汇总，只写状态记录',
   'DELETE devices/[id]': '撤销自己的插件令牌；撤销别人的令牌在服务层按 device.revokeOthers 判断',
   'POST tenants/current/ownership-transfer/[id]/accept': '只有被转让的人本人可以接受（服务层校验，对方必须是 ADMIN）',
+  'POST diagnosis/runs': 'permissions.md：aiDiagnosis.run 所有角色都有（仍受配额限制）',
+  'POST diagnosis/intent': 'permissions.md：aiDiagnosis.run 所有角色都有（仍受配额限制）',
 };
 
 type Handler = ((req: Request, ctx?: unknown) => Promise<Response>) & { [ROUTE_GUARD]?: RouteGuardInfo };

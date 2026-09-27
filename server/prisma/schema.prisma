@@ -1016,3 +1016,125 @@ model OneTimeLoginLink {
   createdUserId       String?
   createdAt           DateTime  @default(now())
 }
+
+// ---------------------------------------------------------------------------
+// 007 AI 体检与企业微信推送
+// ---------------------------------------------------------------------------
+
+enum DiagnosisTrigger {
+  MANUAL
+  WEEKLY_AUTO
+}
+
+enum DiagnosisStatus {
+  QUEUED
+  GATHERING
+  WRITING
+  DONE
+  FAILED
+}
+
+/// 体检任务 + 快照（007 data-model §1）；历史报告只读这里，不随之后的数据变化
+model DiagnosisRun {
+  id                 String           @id @default(uuid())
+  tenantId           String
+  trigger            DiagnosisTrigger
+  requestedBy        String?
+  storeIds           String[]
+  periodFrom         DateTime         @db.Date
+  periodTo           DateTime         @db.Date
+  compareFrom        DateTime?        @db.Date
+  compareTo          DateTime?        @db.Date
+  /// 仅 WEEKLY_AUTO，如 2026-W40
+  isoWeek            String?
+  status             DiagnosisStatus
+  /// LLM / TEMPLATE
+  generator          String?
+  /// LLM_UNAVAILABLE / VALIDATION_FAILED
+  templateReason     String?
+  provider           String?
+  charged            Boolean          @default(false)
+  findings           Json             @default("[]")
+  /// 代号表：只在服务端使用，接口不返回
+  aliasMap           Json             @default("{}")
+  report             Json?
+  /// 每次模型输出的校验结果（不含 prompt 正文），接口不返回
+  validationLog      Json             @default("[]")
+  rebuildingStoreIds String[]         @default([])
+  failureCode        String?
+  createdAt          DateTime         @default(now())
+  startedAt          DateTime?
+  finishedAt         DateTime?
+
+  @@index([tenantId, createdAt(sort: Desc)])
+}
+
+/// 企业微信推送设置（007 data-model §2），每租户一条；Webhook 地址只存密文
+model PushConfig {
+  id                String    @id @default(uuid())
+  tenantId          String    @unique
+  webhookCipher     Bytes
+  webhookMasked     String
+  enabledReport     Boolean   @default(true)
+  enabledDaily      Boolean   @default(true)
+  enabledWeeklyAuto Boolean   @default(true)
+  enabledNotice     Boolean   @default(true)
+  lastTestAt        DateTime?
+  lastTestOk        Boolean?
+  lastSendAt        DateTime?
+  lastSendOk        Boolean?
+  lastError         String?
+  updatedBy         String
+  updatedAt         DateTime  @updatedAt
+  version           Int       @default(1)
+}
+
+enum PushType {
+  REPORT
+  DAILY
+  NOTICE_TRANSFER
+  NOTICE_QUOTA
+  NOTICE_SYNC_PAUSED
+  NOTICE_SYNC_STALE
+  TEST
+}
+
+enum PushStatus {
+  PENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+/// 推送记录（007 data-model §3）：同一 dedupeKey 只有一条
+model PushMessage {
+  id        String     @id @default(uuid())
+  tenantId  String
+  type      PushType
+  dedupeKey String
+  refId     String?
+  /// 已渲染的 markdown（≤ 4,096 字节）
+  content   String
+  status    PushStatus @default(PENDING)
+  attempts  Int        @default(0)
+  lastError String?
+  createdAt DateTime   @default(now())
+  sentAt    DateTime?
+
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, createdAt])
+}
+
+/// 报表超时推送的状态（007 data-model §4）：每段超时只推一次，恢复后写 resolvedAt
+model SyncStaleNotice {
+  id         String     @id @default(uuid())
+  tenantId   String
+  storeId    String
+  kind       IngestKind
+  staleSince DateTime
+  notifiedAt DateTime?
+  resolvedAt DateTime?
+
+  @@unique([tenantId, storeId, kind, staleSince])
+  @@index([tenantId, resolvedAt])
+}

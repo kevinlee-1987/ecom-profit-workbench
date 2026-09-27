@@ -50,7 +50,9 @@ export async function getFunnelView(deps: DashboardDeps, ctx: DashboardContext) 
     };
   });
 
-  const key = f.sort as 'visitors' | 'payConv' | 'combinedProfit' | 'margin';
+  // 排序字段不在白名单内（例如其他看板的筛选条件）时回退为访客
+  const SORTS = ['visitors', 'payConv', 'combinedProfit', 'margin'] as const;
+  const key: (typeof SORTS)[number] = (SORTS as readonly string[]).includes(f.sort) ? (f.sort as (typeof SORTS)[number]) : 'visitors';
   const val = (r: (typeof rows)[number]) => {
     const v = r[key];
     return v === null ? null : D(v);

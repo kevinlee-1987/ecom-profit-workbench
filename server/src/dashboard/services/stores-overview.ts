@@ -41,7 +41,8 @@ export async function getStoresOverview(deps: DashboardDeps, ctx: DashboardConte
     syncStale: (st.get(id)?.syncStale.length ?? 0) > 0,
     firstSyncPending: st.get(id)?.firstSyncPending ?? false,
   }));
-  const key = f.sort as 'combinedProfit' | 'income' | 'margin' | 'lossPlanCount';
+  const SORTS = ['combinedProfit', 'income', 'margin', 'lossPlanCount'] as const;
+  const key: (typeof SORTS)[number] = (SORTS as readonly string[]).includes(f.sort) ? (f.sort as (typeof SORTS)[number]) : 'combinedProfit';
   rows.sort((a, b) => {
     if (key === 'lossPlanCount') return f.order === 'desc' ? b.lossPlanCount - a.lossPlanCount : a.lossPlanCount - b.lossPlanCount;
     const x = a[key];

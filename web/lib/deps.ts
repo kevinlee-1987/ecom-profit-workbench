@@ -9,6 +9,8 @@ import type { CostDeps } from '@pdd-profit/server/costs/deps.js';
 import { createCostDeps } from '@pdd-profit/server/costs/factory.js';
 import type { ProfitDeps } from '@pdd-profit/server/profit/deps.js';
 import { createProfitDeps, profitMissingCostProvider } from '@pdd-profit/server/profit/factory.js';
+import type { DiagnosisDeps } from '@pdd-profit/server/diagnosis/deps.js';
+import { createDiagnosisDeps } from '@pdd-profit/server/diagnosis/factory.js';
 
 /** 003 依赖的进程内单例（web 与 worker 同机部署、共享 incoming 目录，research R2） */
 let deps: IngestDeps | null = null;
@@ -82,4 +84,20 @@ export function setWechatDepsForTest(d: WechatDeps | null): void {
 export function secureCookies(): boolean {
   const cfg = authDeps().cfg;
   return cfg.production || cfg.publicOrigin.startsWith('https://');
+}
+
+/** 007 体检的依赖：查询层、店铺、可查看范围与 005/006 共用 */
+let diagnosis: DiagnosisDeps | null = null;
+
+export function diagnosisDeps(): DiagnosisDeps {
+  if (!diagnosis) {
+    const p = profitDeps();
+    diagnosis = createDiagnosisDeps({ db: p.db, redis: p.redis, stores: p.stores, visible: p.visible });
+  }
+  return diagnosis;
+}
+
+/** 仅供测试 */
+export function setDiagnosisDepsForTest(d: DiagnosisDeps | null): void {
+  diagnosis = d;
 }

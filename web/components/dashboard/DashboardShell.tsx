@@ -58,7 +58,7 @@ export function DashboardShell({
         数据更新于 {alerts?.dataUpdatedAt ? new Date(alerts.dataUpdatedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) : '—'}
         （金额单位：元；利润为综合利润：已结算订单用实际利润，未结算订单用预估利润）
       </footer>
-      <DashboardExtras storeIds={ctx.scope.storeIds} />
+      <DashboardExtras storeIds={ctx.scope.storeIds} allStores={ctx.filter.stores === 'all'} visibleDays={ctx.visible.visibleDays} />
     </div>
   );
 }
