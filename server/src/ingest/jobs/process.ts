@@ -4,7 +4,7 @@ import type { IngestBatch } from '../../generated/prisma/client.js';
 import type { IngestStatus } from '../../generated/prisma/enums.js';
 import { guardJob } from '../../profit/jobs/guard.js';
 import { alert } from '../../shared/alert.js';
-import { log } from '../../shared/log.js';
+import { safeLog } from '../core/safe-log.js';
 import { rawKey } from '../../shared/storage.js';
 import type { TenantScope } from '../../shared/tenant/scope.js';
 import { SUCCESS, TERMINAL } from '../core/batch-status.js';
@@ -52,7 +52,7 @@ export async function processBatch(deps: IngestDeps, payload: ProcessPayload): P
 
   const status = await run(deps, scope, batch);
   const done = await batches.get(deps.db, scope, batch.id);
-  log('info', 'ingest.process', {
+  safeLog('info', 'ingest.process', {
     job: 'ingest.process',
     tenantId: scope.tenantId,
     storeId: batch.storeId,

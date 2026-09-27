@@ -1,7 +1,8 @@
-import type { BillRow, OrderRow, PromoRow } from './core/rows.js';
+import type { BillRow, OrderRow, ProductDailyRow, PromoRow } from './core/rows.js';
 import type { ReportRegistry, Writer, WriterWarning } from './registry.js';
 import { upsertBills } from './repo/bill.sql.js';
 import { upsertOrders } from './repo/order.sql.js';
+import { upsertProductDaily } from './repo/product.sql.js';
 import { upsertPromos } from './repo/promo.sql.js';
 
 /**
@@ -35,8 +36,13 @@ export const promoWriter: Writer = async (tx, scope, ctx, rows) => ({
   changedDates: await upsertPromos(tx, scope, ctx, rows as readonly PromoRow[]),
 });
 
+export const productWriter: Writer = async (tx, scope, ctx, rows) => ({
+  changedDates: await upsertProductDaily(tx, scope, ctx, rows as readonly ProductDailyRow[]),
+});
+
 export function registerWriters(registry: ReportRegistry): void {
   registry.registerWriter('ORDER', orderWriter);
   registry.registerWriter('BILL', billWriter);
   registry.registerWriter('PROMO', promoWriter);
+  registry.registerWriter('PRODUCT', productWriter);
 }

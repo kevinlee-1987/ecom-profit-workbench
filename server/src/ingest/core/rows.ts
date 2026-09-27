@@ -62,3 +62,14 @@ export interface PromoRow {
   /** 推广成交额 */
   gmv: string;
 }
+
+/** 商品 × 日的漏斗指标（003 FR-017，供 006 使用）。计数类字段为 int ≥ 0 */
+export interface ProductDailyRow {
+  productId: string;
+  bizDate: string;
+  visitors: number;
+  orderBuyers: number;
+  paidBuyers: number;
+  paidUnits: number;
+  paidAmount: string;
+}

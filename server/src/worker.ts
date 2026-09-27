@@ -6,7 +6,7 @@ import { markFailed, processBatch, RetryLaterError } from './ingest/jobs/process
 import { INGEST_JOB_OPTIONS, INGEST_QUEUE, processPayload } from './ingest/jobs/queue.js';
 import { replayUnemitted } from './ingest/jobs/outbox.js';
 import { sweepIncoming } from './ingest/jobs/sweep-incoming.js';
-import { log } from './shared/log.js';
+import { safeLog } from './ingest/core/safe-log.js';
 import { assertNoStubsInProduction } from './shared/stubs.js';
 
 /**
@@ -45,7 +45,7 @@ export function startIngestWorker(deps: IngestDeps, concurrency = 4): Worker {
     if (!exhausted || err instanceof UnrecoverableError) return;
     const parsed = processPayload.safeParse(job.data);
     if (parsed.success) {
-      markFailed(deps, parsed.data, err).catch((e: Error) => log('error', 'ingest.markFailed', { error: e.message }));
+      markFailed(deps, parsed.data, err).catch((e: Error) => safeLog('error', 'ingest.markFailed', {}, e));
     }
   });
   return worker;
@@ -59,12 +59,12 @@ async function main(): Promise<void> {
   const scheduler = new Queue(INGEST_QUEUE, { connection: deps.redis });
   await scheduler.upsertJobScheduler('ingest-sweep-incoming', { pattern: '0 * * * *' }, { name: 'ingest.sweep-incoming' });
   startIngestWorker(deps);
-  log('info', 'worker.started', { queues: [INGEST_QUEUE] });
+  safeLog('info', 'worker.started', { queues: [INGEST_QUEUE] });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e: Error) => {
-    log('error', 'worker.crashed', { error: e.message });
+    safeLog('error', 'worker.crashed', {}, e);
     process.exit(1);
   });
 }

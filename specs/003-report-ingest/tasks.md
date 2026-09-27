@@ -229,8 +229,8 @@ description: "Task list for 003-report-ingest"
 **Independent Test**: 上传商品数据样本，每个商品每天一条记录，重复上传不产生重复
 
 - [ ] T049 [P] [US4] 准备 fixture `server/tests/fixtures/ingest/pdd/product-daily.csv`，实现 `server/src/adapters/pdd/reports/product.ts` 的 ReportSpec（「计数类字段为 int ≥ 0」），并编写 `server/tests/unit/adapters/pdd/product-spec.test.ts`
-- [ ] T050 [US4] 在 `server/prisma/schema.prisma` 中新增 ProductDaily（唯一键 (storeId, productId, bizDate)），执行 `prisma migrate dev --name ingest_product`；实现 `server/src/ingest/repo/product.sql.ts`，并在 `writers.ts` 中注册 PRODUCT 写入器
-- [ ] T051 [US4] 编写 `server/tests/integration/ingest/us4-product.test.ts`：US4-1；在 T029 中补充商品写入器的跨租户用例
+- [X] T050 [US4] 在 `server/prisma/schema.prisma` 中新增 ProductDaily（唯一键 (storeId, productId, bizDate)），执行 `prisma migrate dev --name ingest_product`；实现 `server/src/ingest/repo/product.sql.ts`，并在 `writers.ts` 中注册 PRODUCT 写入器
+- [X] T051 [US4] 编写 `server/tests/integration/ingest/us4-product.test.ts`：US4-1；在 T029 中补充商品写入器的跨租户用例
 
 ---
 
@@ -240,13 +240,13 @@ description: "Task list for 003-report-ingest"
 
 **Independent Test**: quickstart 3.6
 
-- [ ] T052 [P] [US5] 准备 fixtures `server/tests/fixtures/ingest/pii/`：
+- [X] T052 [P] [US5] 准备 fixtures `server/tests/fixtures/ingest/pii/`：
   - `with-receiver-cols.csv`（收货人、手机号、详细地址列）
   - `phone-in-remark.csv`（备注中有手机号）
   - `masked-phone.csv`（脱敏手机号）
   - `title-with-road.csv`（商品标题中有「路」字但不是地址，用来测误报）
-- [ ] T053 [US5] 实现 `server/src/ingest/core/safe-log.ts`：给 ingest 用的日志封装，只输出白名单字段，其他字段一律丢弃；把 `process.ts` 中所有日志改为通过它输出
-- [ ] T054 [US5] 编写 `server/tests/integration/ingest/us5-pii.test.ts`：
+- [X] T053 [US5] 实现 `server/src/ingest/core/safe-log.ts`：给 ingest 用的日志封装，只输出白名单字段，其他字段一律丢弃；把 `process.ts` 中所有日志改为通过它输出
+- [X] T054 [US5] 编写 `server/tests/integration/ingest/us5-pii.test.ts`：
   - US5-1、US5-2：被拒收，对象存储和 incoming 目录中都没有文件
   - `failure.details` 中只有列名和规则名
   - 捕获的日志中不出现任何单元格原文

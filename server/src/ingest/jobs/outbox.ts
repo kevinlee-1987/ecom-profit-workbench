@@ -1,5 +1,5 @@
 import type { IngestBatch } from '../../generated/prisma/client.js';
-import { log } from '../../shared/log.js';
+import { safeLog } from '../core/safe-log.js';
 import { tenantScope, type TenantScope } from '../../shared/tenant/scope.js';
 import type { IngestDeps } from '../deps.js';
 import * as batches from '../repo/batch.repo.js';
@@ -40,6 +40,6 @@ export async function replayUnemitted(deps: Pick<IngestDeps, 'db' | 'events'>): 
     const batch = await batches.get(deps.db, scope, p.id);
     if (batch) await emitIngestCompleted(deps, scope, batch);
   }
-  if (pending.length > 0) log('info', 'ingest.outbox.replayed', { count: pending.length });
+  if (pending.length > 0) safeLog('info', 'ingest.outbox.replayed', { count: pending.length });
   return pending.length;
 }
