@@ -12,8 +12,12 @@ export interface AlertInput {
   tenantId?: string;
   storeId?: string;
   kind?: string;
-  details?: Record<string, string | number | boolean | string[]>;
+  /** 默认 warn；报表新增了未知列这类不影响入库的情况用 info */
+  level?: 'warn' | 'info';
+  details?: AlertDetails;
 }
+
+export type AlertDetails = Record<string, string | number | boolean | string[]>;
 
 export const ALERT_WINDOW_SEC = 30 * 60;
 
@@ -26,7 +30,7 @@ export async function alert(redis: Redis, a: AlertInput): Promise<{ sent: boolea
   const key = alertKey(a);
   const first = await redis.set(key, '1', 'EX', ALERT_WINDOW_SEC, 'NX');
   if (first === 'OK') {
-    log('warn', 'alert', {
+    log(a.level ?? 'warn', 'alert', {
       code: a.code,
       tenantId: a.tenantId,
       storeId: a.storeId,

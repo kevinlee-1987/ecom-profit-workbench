@@ -1,4 +1,5 @@
 import type { IngestKind } from '../generated/prisma/enums.js';
+import type { AlertDetails } from '../shared/alert.js';
 import type { Tx } from '../shared/db.js';
 import type { TenantScope } from '../shared/tenant/scope.js';
 import type { ReportSpec } from './core/types.js';
@@ -18,7 +19,7 @@ export interface WriterContext {
 /** 写入器发现的问题，由处理任务在事务提交后统一告警（写入器在事务里，不直接访问 Redis） */
 export interface WriterWarning {
   code: 'UNRECOGNIZED_ENUM';
-  details: Record<string, string | number>;
+  details: AlertDetails;
 }
 
 /** 写入器：在入库事务中写入标准化的行，返回实际发生变化的 bizDate（用于事件的日期范围，FR-018） */

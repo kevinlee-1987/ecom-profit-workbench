@@ -162,6 +162,7 @@ async function run(deps: IngestDeps, scope: TenantScope, batch: IngestBatch): Pr
   if (header.unknown.length > 0) {
     await alert(deps.redis, {
       code: 'UNKNOWN_COLUMNS',
+      level: 'info',
       tenantId: scope.tenantId,
       storeId: batch.storeId,
       kind: batch.kind,

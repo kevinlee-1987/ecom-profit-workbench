@@ -12,8 +12,11 @@ export const orderWriter: Writer = async (tx, scope, ctx, rows) => {
   const warnings: WriterWarning[] = [];
   const statusUnrec = orders.filter((o) => o.orderStatusUnrecognized).length;
   const refundUnrec = orders.filter((o) => o.refundStatusUnrecognized).length;
-  if (statusUnrec > 0) warnings.push({ code: 'UNRECOGNIZED_ENUM', details: { field: 'orderStatus', rows: statusUnrec } });
-  if (refundUnrec > 0) warnings.push({ code: 'UNRECOGNIZED_ENUM', details: { field: 'refundStatus', rows: refundUnrec } });
+  // 同一批次合并成一条告警（告警键按 code + 店铺 + 报表类型合并，分开发会被 30 分钟窗口吞掉）
+  if (statusUnrec + refundUnrec > 0) {
+    const fields = [...(statusUnrec > 0 ? ['orderStatus'] : []), ...(refundUnrec > 0 ? ['refundStatus'] : [])];
+    warnings.push({ code: 'UNRECOGNIZED_ENUM', details: { fields, orderStatusRows: statusUnrec, refundStatusRows: refundUnrec } });
+  }
   return { changedDates, warnings };
 };
 

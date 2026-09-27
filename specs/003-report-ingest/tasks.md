@@ -186,14 +186,14 @@ description: "Task list for 003-report-ingest"
 
 **Independent Test**: quickstart 3.4、3.5
 
-- [ ] T038 [P] [US2] 编写 `server/tests/unit/ingest/format-mismatch.test.ts`：
+- [X] T038 [P] [US2] 编写 `server/tests/unit/ingest/format-mismatch.test.ts`：
   - 缺列时 missing 列表正确
   - 未知列被记录
   - 错误行占 0.5% → PARTIAL，占 2% → FORMAT_MISMATCH
   - 对应的 sellerMessage 中带报表中文名
-- [ ] T039 [P] [US2] 编写 `server/tests/unit/shared/alert.test.ts`：30 分钟内同一个键只发一次，count 正确累加；不同店铺各自发送
-- [ ] T040 [US2] 在 `server/src/ingest/jobs/process.ts` 中统一告警：`MISSING_COLUMNS`、`ROW_ERROR_RATE`、`UNKNOWN_COLUMNS`（info 级）、`UNRECOGNIZED_ENUM`；每种情况第一次出现时立即发送（SC-003 要求 10 分钟内）
-- [ ] T041 [US2] 编写 `server/tests/integration/ingest/us2-format.test.ts`：
+- [X] T039 [P] [US2] 编写 `server/tests/unit/shared/alert.test.ts`：30 分钟内同一个键只发一次，count 正确累加；不同店铺各自发送
+- [X] T040 [US2] 在 `server/src/ingest/jobs/process.ts` 中统一告警：`MISSING_COLUMNS`、`ROW_ERROR_RATE`、`UNKNOWN_COLUMNS`（info 级）、`UNRECOGNIZED_ENUM`；每种情况第一次出现时立即发送（SC-003 要求 10 分钟内）
+- [X] T041 [US2] 编写 `server/tests/integration/ingest/us2-format.test.ts`：
   - 缺列 → FORMAT_MISMATCH，0 行写入，原始文件已保存，产生告警
   - 错误行 > 1% → 同样处理
   - 错误行 ≤ 1% → PARTIAL，出错行可以通过 errors 接口查到
