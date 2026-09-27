@@ -33,7 +33,7 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 
 ## Phase 1: Setup
 
-- [ ] T001 在 `server/.env.example` 中增加 `LLM_PROVIDERS`、`DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`、`PUSH_SECRET_KEY`、`OPS_WECOM_WEBHOOK`、`APP_BASE_URL`；实现 `server/src/shared/config/diagnosis-push.ts`，用 zod 在启动时校验：`LLM_PROVIDERS` 是至少 1 项的 JSON 数组，每项 `{name, baseUrl, model, apiKeyEnv}` 且对应的 apiKey 环境变量存在；`PUSH_SECRET_KEY` 是 base64 编码的 32 字节；`APP_BASE_URL` 是 https 地址（开发环境允许 http://localhost）；`OPS_WECOM_WEBHOOK` 可以为空
+- [X] T001 在 `server/.env.example` 中增加 `LLM_PROVIDERS`、`DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`、`PUSH_SECRET_KEY`、`OPS_WECOM_WEBHOOK`、`APP_BASE_URL`；实现 `server/src/shared/config/diagnosis-push.ts`，用 zod 在启动时校验：`LLM_PROVIDERS` 是至少 1 项的 JSON 数组，每项 `{name, baseUrl, model, apiKeyEnv}` 且对应的 apiKey 环境变量存在；`PUSH_SECRET_KEY` 是 base64 编码的 32 字节；`APP_BASE_URL` 是 https 地址（开发环境允许 http://localhost）；`OPS_WECOM_WEBHOOK` 可以为空
 - [ ] T002 [P] 实现本地 mock 企业微信服务 `server/tests/mocks/wecom.ts`：记录收到的消息（含原始字节长度）；可按脚本返回 `{errcode: 0}`、`{errcode: 93000}`（Webhook 无效）、`{errcode: 45009}`（频率超限）、HTTP 500、超时
 - [ ] T003 [P] 实现 `server/tests/fixtures/diagnosis/builders.ts` 和 `seed.ts`（在 006 的 seed 基础上）：租户 A 店铺 1 有 2 个亏钱计划（估算亏损合计 `"480.0000"`）、1 个退款率偏高的商品（订单 40、退款率为店铺的 2.2 倍）、订单报表 25 小时未同步；店铺 2 没有 ProductDaily；租户 B 用于跨租户测试
 
@@ -41,10 +41,10 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 
 ## Phase 2A: Foundational — 纯函数（不依赖上游）
 
-- [ ] T004 [P] 在 `server/src/diagnosis/types.ts` 中定义 data-model §5、§6 的类型：`Finding`、`Fact`（kind：`money | roi | pct | count | days | date`）、`Report`、`AliasMap`、`CheckInput`、严重程度 `HIGH | MEDIUM | LOW | OK | INSUFFICIENT_DATA`、类别 `PROFIT | ROI | CONVERSION | AFTERSALES | DATA_QUALITY`；金额和比率一律是 `DecimalString`
-- [ ] T005 [P] 实现 `server/src/shared/secret-box.ts`（research R10）：`seal(plaintext) → bytes`、`open(bytes) → plaintext`，AES-256-GCM、每次随机 12 字节 IV、密钥来自 `PUSH_SECRET_KEY`；同时编写 `server/tests/unit/shared/secret-box.test.ts`：往返一致；篡改任一字节解密失败；同一明文两次加密结果不同
-- [ ] T006 [P] 实现 `server/src/push/webhook.ts` 的 `parseWebhookUrl(input)` 和 `maskWebhook(url)`，并编写 `server/tests/unit/push/webhook-url.test.ts`：只接受「`https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=` + 36 位 UUID（小写或大写十六进制与连字符）」；拒绝 http、其他主机（含 `qyapi.weixin.qq.com.evil.com`）、端口、其他路径、多余参数、URL 中带用户名密码；脱敏格式 `…key=1a2b****9f0e`（data-model §7）
-- [ ] T007 [P] 编写 `server/tests/unit/diagnosis/checks.test.ts`，按 contracts/checks.md 逐项覆盖判定和阈值边界：
+- [X] T004 [P] 在 `server/src/diagnosis/types.ts` 中定义 data-model §5、§6 的类型：`Finding`、`Fact`（kind：`money | roi | pct | count | days | date`）、`Report`、`AliasMap`、`CheckInput`、严重程度 `HIGH | MEDIUM | LOW | OK | INSUFFICIENT_DATA`、类别 `PROFIT | ROI | CONVERSION | AFTERSALES | DATA_QUALITY`；金额和比率一律是 `DecimalString`
+- [X] T005 [P] 实现 `server/src/shared/secret-box.ts`（research R10）：`seal(plaintext) → bytes`、`open(bytes) → plaintext`，AES-256-GCM、每次随机 12 字节 IV、密钥来自 `PUSH_SECRET_KEY`；同时编写 `server/tests/unit/shared/secret-box.test.ts`：往返一致；篡改任一字节解密失败；同一明文两次加密结果不同
+- [X] T006 [P] 实现 `server/src/push/webhook.ts` 的 `parseWebhookUrl(input)` 和 `maskWebhook(url)`，并编写 `server/tests/unit/push/webhook-url.test.ts`：只接受「`https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=` + 36 位 UUID（小写或大写十六进制与连字符）」；拒绝 http、其他主机（含 `qyapi.weixin.qq.com.evil.com`）、端口、其他路径、多余参数、URL 中带用户名密码；脱敏格式 `…key=1a2b****9f0e`（data-model §7）
+- [X] T007 [P] 编写 `server/tests/unit/diagnosis/checks.test.ts`，按 contracts/checks.md 逐项覆盖判定和阈值边界：
   - `profit.trend`：下降 49.99% → MEDIUM，50% → HIGH，由正转负 → HIGH，无对比期 → OK
   - `profit.lossProducts`：亏损合计恰好为销售额 5% → HIGH；最多列 5 个，按亏损额排序
   - `profit.costCoverage` 0.80 / 0.7999 / 0.95 / 0.9499 的边界；`profit.sellerFee`
@@ -54,20 +54,20 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
   - `data.syncStale`、`data.variance`（差额 50 元且 10% 的边界，≥ 30% → HIGH）、`data.rebuilding`
   - 多店：按店分别判定，另有 `profit.trend`、`roi.lossPlans` 的合计 Finding；没有任何数据的店铺只产生一条 INSUFFICIENT_DATA
   - Fact key 按 Finding 顺序从 `F1` 连续编号；每个 Finding 的 Facts ≤ 30；Fact.text 与 005 的格式化函数输出一致
-- [ ] T008 实现 `server/src/diagnosis/thresholds.ts`（默认值与 contracts/checks.md 一致）、`server/src/diagnosis/checks/{profit,roi,conversion,aftersales,data-quality}.ts` 和聚合函数 `server/src/diagnosis/checks/index.ts` 的 `runChecks(input, thresholds)`，让 T007 通过（依赖 T004）
-- [ ] T009 [P] 实现 `server/src/diagnosis/alias.ts`（research R4），并编写 `server/tests/unit/diagnosis/alias.test.ts`：`buildAliasMap(findings)` 生成 `店铺1…`、`商品A…Z、AA…`、`计划1…`（同一对象在一次体检中代号唯一且稳定）；`toAliased(findings)` 输出中不含商品 ID、商家编码、SKU 规格和任何真实名称；`scanForLeaks(text, aliasMap)` 发现真实名称时返回命中项；`restore(text, aliasMap)` 把代号换回真实名称，遇到代号表之外的代号时报错
-- [ ] T010 [P] 编写 `server/tests/unit/diagnosis/validate.test.ts`，覆盖 contracts/llm.md 第 4 节六条规则，每条都有通过和失败用例：
+- [X] T008 实现 `server/src/diagnosis/thresholds.ts`（默认值与 contracts/checks.md 一致）、`server/src/diagnosis/checks/{profit,roi,conversion,aftersales,data-quality}.ts` 和聚合函数 `server/src/diagnosis/checks/index.ts` 的 `runChecks(input, thresholds)`，让 T007 通过（依赖 T004）
+- [X] T009 [P] 实现 `server/src/diagnosis/alias.ts`（research R4），并编写 `server/tests/unit/diagnosis/alias.test.ts`：`buildAliasMap(findings)` 生成 `店铺1…`、`商品A…Z、AA…`、`计划1…`（同一对象在一次体检中代号唯一且稳定）；`toAliased(findings)` 输出中不含商品 ID、商家编码、SKU 规格和任何真实名称；`scanForLeaks(text, aliasMap)` 发现真实名称时返回命中项；`restore(text, aliasMap)` 把代号换回真实名称，遇到代号表之外的代号时报错
+- [X] T010 [P] 编写 `server/tests/unit/diagnosis/validate.test.ts`，覆盖 contracts/llm.md 第 4 节六条规则，每条都有通过和失败用例：
   - `SCHEMA`：缺字段、title 超过 30 字、issues 超过 12 条
   - `RAW_NUMBER`：正文中有「250 元」「3.5 倍」「２５０」（全角）→ 失败；「近 7 天」且统计期为 7 → 通过，统计期为 30 时「近 7 天」→ 失败；占位符 `{F12}` 内的数字不算
   - `UNKNOWN_REF`：`{F99}` 不存在、factRefs 中有不存在的 key、checkId 不存在
   - `UNKNOWN_ALIAS`：出现「商品Z」但代号表只到「商品C」
   - `WRITE_CLAIM`：词表中的每个词各一例
   - `MISSING_HIGH`：有 HIGH Finding 未被任何 issue 引用
-- [ ] T011 实现 `server/src/diagnosis/report/validate.ts` 的 `validateLlmOutput(text, {findings, aliasMap, periodDays}) → {ok, failures[]}`，让 T010 通过（依赖 T004、T009）
-- [ ] T012 [P] 实现 `server/src/diagnosis/report/render.ts`（把占位符替换为 Fact.text、代号换回真实名称、issues 按 severity 重排，输出 data-model §6 的 Report）和 `server/src/diagnosis/report/template.ts`（research R7，使用 contracts/checks.md 的模板句式，总体判断为「本期发现 {高} 个高风险、{中} 个中风险问题」，标注模板生成），并编写 `server/tests/unit/diagnosis/render.test.ts`：渲染后的报告中每个数字都能在 Facts 的 text 中找到（SC-002）；模板报告覆盖全部 HIGH 和 MEDIUM Finding（依赖 T004、T009）
-- [ ] T013 [P] 实现 `server/src/diagnosis/intent.ts` 的 `matchDiagnosisIntent(text)`（research R9），并编写 `server/tests/unit/diagnosis/intent.test.ts`：「帮我体检」「体检一下」「帮我看看店铺有什么问题」「哪里亏了？」为体检意图；「昨天卖了多少」「你好」不是；去掉空白和标点后再匹配；超过 200 字直接判为非体检意图
-- [ ] T014 [P] 实现 `server/src/push/templates/*.ts`（REPORT、DAILY、NOTICE_TRANSFER、NOTICE_QUOTA、NOTICE_SYNC_PAUSED、NOTICE_SYNC_STALE、TEST、运营告警，文案按 contracts/push-and-jobs.md 第 2 节）和 `server/src/push/templates/truncate.ts`（第 3 节），并编写 `server/tests/unit/push/templates.test.ts`：各模板的输出与示例一致；按 UTF-8 字节计算长度；超过 4,096 字节时从最后一个编号条目删起，结尾保留「查看完整报告」链接；不在多字节字符中间截断
-- [ ] T015 [P] 实现 `server/src/diagnosis/llm/provider.ts`（接口）、`openai-compatible.ts`（`fetch` + `AbortController` 超时、`response_format` 要求 JSON 输出、按 contracts/llm.md 第 1 节把错误分为 `TIMEOUT`、`RATE_LIMIT`、`SERVER`、`CONFIG`）、`fake.ts`（`FakeLlmProvider(script)`）、`prompt.ts`（system 文本带版本号；`buildUserPayload(aliasedFindings, periodDays, hasCompare)`；`buildRewriteHint(failures)`），并编写 `server/tests/unit/diagnosis/llm.test.ts`（用 mock fetch 覆盖 200、超时、429、500、401）；日志只记录 provider、耗时、token 用量，不记录请求和响应正文
+- [X] T011 实现 `server/src/diagnosis/report/validate.ts` 的 `validateLlmOutput(text, {findings, aliasMap, periodDays}) → {ok, failures[]}`，让 T010 通过（依赖 T004、T009）
+- [X] T012 [P] 实现 `server/src/diagnosis/report/render.ts`（把占位符替换为 Fact.text、代号换回真实名称、issues 按 severity 重排，输出 data-model §6 的 Report）和 `server/src/diagnosis/report/template.ts`（research R7，使用 contracts/checks.md 的模板句式，总体判断为「本期发现 {高} 个高风险、{中} 个中风险问题」，标注模板生成），并编写 `server/tests/unit/diagnosis/render.test.ts`：渲染后的报告中每个数字都能在 Facts 的 text 中找到（SC-002）；模板报告覆盖全部 HIGH 和 MEDIUM Finding（依赖 T004、T009）
+- [X] T013 [P] 实现 `server/src/diagnosis/intent.ts` 的 `matchDiagnosisIntent(text)`（research R9），并编写 `server/tests/unit/diagnosis/intent.test.ts`：「帮我体检」「体检一下」「帮我看看店铺有什么问题」「哪里亏了？」为体检意图；「昨天卖了多少」「你好」不是；去掉空白和标点后再匹配；超过 200 字直接判为非体检意图
+- [X] T014 [P] 实现 `server/src/push/templates/*.ts`（REPORT、DAILY、NOTICE_TRANSFER、NOTICE_QUOTA、NOTICE_SYNC_PAUSED、NOTICE_SYNC_STALE、TEST、运营告警，文案按 contracts/push-and-jobs.md 第 2 节）和 `server/src/push/templates/truncate.ts`（第 3 节），并编写 `server/tests/unit/push/templates.test.ts`：各模板的输出与示例一致；按 UTF-8 字节计算长度；超过 4,096 字节时从最后一个编号条目删起，结尾保留「查看完整报告」链接；不在多字节字符中间截断
+- [X] T015 [P] 实现 `server/src/diagnosis/llm/provider.ts`（接口）、`openai-compatible.ts`（`fetch` + `AbortController` 超时、`response_format` 要求 JSON 输出、按 contracts/llm.md 第 1 节把错误分为 `TIMEOUT`、`RATE_LIMIT`、`SERVER`、`CONFIG`）、`fake.ts`（`FakeLlmProvider(script)`）、`prompt.ts`（system 文本带版本号；`buildUserPayload(aliasedFindings, periodDays, hasCompare)`；`buildRewriteHint(failures)`），并编写 `server/tests/unit/diagnosis/llm.test.ts`（用 mock fetch 覆盖 200、超时、429、500、401）；日志只记录 provider、耗时、token 用量，不记录请求和响应正文
 
 ---
 
