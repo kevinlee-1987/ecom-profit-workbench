@@ -1,0 +1,14 @@
+# 集成测试用的 Postgres 和 Redis（端口与 .env.example 一致）
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: pdd
+      POSTGRES_PASSWORD: pdd
+      POSTGRES_DB: pdd_test
+    ports:
+      - "55432:5432"
+  redis:
+    image: redis:7
+    ports:
+      - "56379:6379"

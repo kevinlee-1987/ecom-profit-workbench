@@ -150,6 +150,9 @@ Technical Context 中没有遗留的 NEEDS CLARIFICATION。以下是方案中需
 - **Decision**: Node.js 22 LTS，TypeScript 严格模式（`strict`、`noUncheckedIndexedAccess`），
   Prisma、BullMQ、decimal.js、zod、Vitest 在 M1 开工时锁定当时最新的稳定版（用 Context7 核对）。
 - **Rationale**: 现在锁版本，到 M1 开工时可能已经过时。
+- **锁定结果（2026-09-27 开工时）**: Node.js 24 LTS；TypeScript 6.0.3（typescript-eslint 8.70 只支持 TypeScript < 6.1，暂不用 7.x）；
+  Prisma / @prisma/client 7.10.0（npm 的 latest 标签指向 8.0.0-rc，属于预发布版，不用）；BullMQ 6.3.9 + ioredis 6.0.0；
+  decimal.js 10.6.0；zod 4.6.5；Vitest 5.0.2；ESLint 10.11.0。
 
 ## R15. 订单利润按输入整体推导（确定性重算）
 

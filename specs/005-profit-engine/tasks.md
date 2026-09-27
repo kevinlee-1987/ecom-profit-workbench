@@ -29,11 +29,11 @@ description: "Task list for 005-profit-engine"
 
 **Purpose**: 初始化 monorepo 和 server 包
 
-- [ ] T001 创建 `pnpm-workspace.yaml`（包含 `server`、`web`）、根目录 `package.json`（脚本 `test`、`lint`、`typecheck` 转发到各包）和 `.nvmrc`（Node 22）
-- [ ] T002 创建 `server/package.json`，依赖 prisma、@prisma/client、bullmq、ioredis、decimal.js、zod、vitest。版本先用 Context7 核对当时最新的稳定版再锁定（research R14）；脚本包含 `test`、`test:golden`、`test:integration`、`prisma`
-- [ ] T003 [P] 创建 `server/tsconfig.json`，开启 `strict: true` 和 `noUncheckedIndexedAccess: true`；创建 `server/eslint.config.js`，把 `@typescript-eslint/no-explicit-any` 设为 error，并用 `no-restricted-syntax` 禁止在 `server/src/profit/**` 中把金额字段转成 number：只拦截参数标识符以 `Amount`、`Income`、`Cost`、`Spend`、`Gmv`、`Profit`、`Rate` 结尾的 `parseFloat(...)` / `Number(...)` 调用，`quantity`、`count` 等整数字段不受限制
-- [ ] T004 [P] 创建 `server/vitest.config.ts`，分 `unit`（`tests/unit/**`）、`golden`（`tests/golden/**`）、`integration`（`tests/integration/**`）三个 project；integration 使用 `DATABASE_URL_TEST` 和 `REDIS_URL_TEST`
-- [ ] T005 [P] 创建 `server/docker-compose.test.yml`（postgres:16、redis:7，端口与 `.env.example` 一致）和 `server/.env.example`
+- [X] T001 创建 `pnpm-workspace.yaml`（包含 `server`、`web`）、根目录 `package.json`（脚本 `test`、`lint`、`typecheck` 转发到各包）和 `.nvmrc`（Node 24，开工时的 LTS，见 research R14）
+- [X] T002 创建 `server/package.json`，依赖 prisma、@prisma/client、bullmq、ioredis、decimal.js、zod、vitest。版本先用 Context7 核对当时最新的稳定版再锁定（research R14）；脚本包含 `test`、`test:golden`、`test:integration`、`prisma`
+- [X] T003 [P] 创建 `server/tsconfig.json`，开启 `strict: true` 和 `noUncheckedIndexedAccess: true`；创建 `server/eslint.config.js`，把 `@typescript-eslint/no-explicit-any` 设为 error，并用 `no-restricted-syntax` 禁止在 `server/src/profit/**` 中把金额字段转成 number：只拦截参数标识符以 `Amount`、`Income`、`Cost`、`Spend`、`Gmv`、`Profit`、`Rate` 结尾的 `parseFloat(...)` / `Number(...)` 调用，`quantity`、`count` 等整数字段不受限制
+- [X] T004 [P] 创建 `server/vitest.config.ts`，分 `unit`（`tests/unit/**`）、`golden`（`tests/golden/**`）、`integration`（`tests/integration/**`）三个 project；integration 使用 `DATABASE_URL_TEST` 和 `REDIS_URL_TEST`
+- [X] T005 [P] 创建 `server/docker-compose.test.yml`（postgres:16、redis:7，端口与 `.env.example` 一致）和 `server/.env.example`
 
 ---
 
@@ -41,16 +41,16 @@ description: "Task list for 005-profit-engine"
 
 **Purpose**: 所有故事的「核心」部分共用的类型、精确计算工具、输入校验和测试数据构造器
 
-- [ ] T006 [P] 实现 `server/src/shared/decimal.ts`：全局 Decimal 配置（precision 40，ROUND_HALF_UP）；`money(str)`；`sum(list)`；`largestRemainder(total, weights, unit = '0.0001')`，返回的各份之和必须严格等于 total，权重全为 0 时全部作为未分摊部分返回；展示取整 `fmtMoney`（2 位）、`fmtRoi`（2 位）、`fmtPct`（1 位百分比），对应 FR-023
-- [ ] T007 [P] 编写 `server/tests/unit/shared/decimal.test.ts`：最大余数法在 1000 组随机输入下合计都严格相等；权重全为 0；total 为 0；展示取整的边界值（0.005 → 0.01）
-- [ ] T008 [P] 定义 `server/src/profit/core/types.ts` 中的枚举和结果类型，与 contracts/core.md 一致：FeeKind `INCOME, GOODS_COST, TECH_SERVICE, COMMISSION, SHIPPING_INSURANCE, WAYBILL, PACKAGING, PROMO, REFUND_LOSS_EST, REFUND_REVERSAL, OTHER`；RefundType `BEFORE_SHIP, REFUND_ONLY, RETURN_REFUND, PARTIAL`；ProfitStatus `ESTIMATED, PENDING_SETTLEMENT, ACTUAL, REVERSED`；Source `COST_TABLE, FEE_RULE, SELLER_CONFIG, PROMO_REPORT, HISTORICAL_RATE, BILL, REFUND`；PlanVerdict `PROFIT, NEAR_BREAKEVEN, LOSS, NO_SPEND, SPEND_NO_SALES, UNKNOWN`；BreakevenFlag `OK, LOSS_WITHOUT_PROMO, INSUFFICIENT_DATA`；以及 `ComponentResult`、`OrderProfitResult`
-- [ ] T009 实现 `server/src/profit/core/schemas.ts` 和 `server/src/profit/core/errors.ts`，依赖 T008：
+- [X] T006 [P] 实现 `server/src/shared/decimal.ts`：全局 Decimal 配置（precision 40，ROUND_HALF_UP）；`money(str)`；`sum(list)`；`largestRemainder(total, weights, unit = '0.0001')`，返回的各份之和必须严格等于 total，权重全为 0 时全部作为未分摊部分返回；展示取整 `fmtMoney`（2 位）、`fmtRoi`（2 位）、`fmtPct`（1 位百分比），对应 FR-023
+- [X] T007 [P] 编写 `server/tests/unit/shared/decimal.test.ts`：最大余数法在 1000 组随机输入下合计都严格相等；权重全为 0；total 为 0；展示取整的边界值（0.005 → 0.01）
+- [X] T008 [P] 定义 `server/src/profit/core/types.ts` 中的枚举和结果类型，与 contracts/core.md 一致：FeeKind `INCOME, GOODS_COST, TECH_SERVICE, COMMISSION, SHIPPING_INSURANCE, WAYBILL, PACKAGING, PROMO, REFUND_LOSS_EST, REFUND_REVERSAL, OTHER`；RefundType `BEFORE_SHIP, REFUND_ONLY, RETURN_REFUND, PARTIAL`；ProfitStatus `ESTIMATED, PENDING_SETTLEMENT, ACTUAL, REVERSED`；Source `COST_TABLE, FEE_RULE, SELLER_CONFIG, PROMO_REPORT, HISTORICAL_RATE, BILL, REFUND`；PlanVerdict `PROFIT, NEAR_BREAKEVEN, LOSS, NO_SPEND, SPEND_NO_SALES, UNKNOWN`；BreakevenFlag `OK, LOSS_WITHOUT_PROMO, INSUFFICIENT_DATA`；以及 `ComponentResult`、`OrderProfitResult`
+- [X] T009 实现 `server/src/profit/core/schemas.ts` 和 `server/src/profit/core/errors.ts`，依赖 T008：
   - 用 zod 定义 OrderInput、CostRecordInput、FeeRuleInput、SellerFeeInput、PromoDailyInput、BillFlowInput，字段与 data-model A1–A4、B1–B2 一致，金额字段为 string 并转成 Decimal
   - 约束原文照写：「quantity ≥ 1；unitCost ≥ 0；returnRecoveryRatio ∈ [0,1]；FeeRule.value ≥ 0」，CostRecord 的「keyType ∈ {MERCHANT_CODE, SKU_ID, PRODUCT_ID}；SKU_ID 和 PRODUCT_ID 必须有 storeId」
   - `ProfitInputError { entity, field, recordId }`，message 必须能读懂，例如「订单 {orderNo} 缺少字段 sellerIncome」
-- [ ] T010 编写 `server/tests/unit/profit/schemas.test.ts`：每个实体缺少必填字段时，抛出的 ProfitInputError 带正确的 entity 和 field
-- [ ] T011 实现 `server/src/profit/core/state-machine.ts` 的 `transition(from, to)`，依赖 T008，只允许以下迁移：ESTIMATED→PENDING_SETTLEMENT、PENDING_SETTLEMENT→ACTUAL、ESTIMATED/PENDING_SETTLEMENT/ACTUAL→REVERSED，其他迁移一律抛错（「不允许 ESTIMATED 直接变为 ACTUAL」）；同时编写 `server/tests/unit/profit/state-machine.test.ts`，覆盖所有合法和非法组合
-- [ ] T012 实现 `server/tests/fixtures/profit/builders.ts`（依赖 T008、T009）：`order()`、`cost()`、`feeRule()`、`sellerFee()`、`promo()`、`billFlow()` 构造器，带合理默认值，金额一律用字符串
+- [X] T010 编写 `server/tests/unit/profit/schemas.test.ts`：每个实体缺少必填字段时，抛出的 ProfitInputError 带正确的 entity 和 field
+- [X] T011 实现 `server/src/profit/core/state-machine.ts` 的 `transition(from, to)`，依赖 T008，只允许以下迁移：ESTIMATED→PENDING_SETTLEMENT、PENDING_SETTLEMENT→ACTUAL、ESTIMATED/PENDING_SETTLEMENT/ACTUAL→REVERSED，其他迁移一律抛错（「不允许 ESTIMATED 直接变为 ACTUAL」）；同时编写 `server/tests/unit/profit/state-machine.test.ts`，覆盖所有合法和非法组合
+- [X] T012 实现 `server/tests/fixtures/profit/builders.ts`（依赖 T008、T009）：`order()`、`cost()`、`feeRule()`、`sellerFee()`、`promo()`、`billFlow()` 构造器，带合理默认值，金额一律用字符串
 
 **Checkpoint**: 各故事的「核心」段可以开始，且可以并行
 
