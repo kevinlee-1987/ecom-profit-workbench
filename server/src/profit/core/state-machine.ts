@@ -26,3 +26,14 @@ export function transition(from: ProfitStatus, to: ProfitStatus): void {
     throw new InvalidTransitionError(`不允许 ${from}（${NAMES[from]}）直接变为 ${to}（${NAMES[to]}）`);
   }
 }
+
+/**
+ * 把一次重算得到的状态变化展开成需要写事件的每一步（data-model E、不变量 7）：
+ * 账单先于确认收货到达时，预估 → 实际要依次经过待结算，写两条事件。
+ * 状态不变时返回空数组。
+ */
+export function expandPath(from: ProfitStatus, to: ProfitStatus): ProfitStatus[] {
+  if (from === to) return [];
+  if (from === 'ESTIMATED' && to === 'ACTUAL') return ['PENDING_SETTLEMENT', 'ACTUAL'];
+  return [to];
+}

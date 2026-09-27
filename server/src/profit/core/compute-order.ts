@@ -1,5 +1,6 @@
 import type { Dec } from '../../shared/decimal.js';
 import { estimateOrder, type EstimateContext } from './estimate.js';
+import { reconcileOrder } from './reconcile.js';
 import { component, str, withTotals } from './result.js';
 import type { BillFlowInput, OrderInput } from './schemas.js';
 import type { OrderProfitResult } from './types.js';
@@ -29,7 +30,7 @@ export function computeOrder(input: ComputeOrderInput): OrderProfitResult {
     };
   }
 
-  // 退款冲回（US4）与账单对账（US3）在对应故事中接入
+  // 退款冲回（US4）在对应故事中接入，位于加推广份额之后、对账之前
 
-  return withTotals(r);
+  return reconcileOrder(withTotals(r), input.billFlows);
 }

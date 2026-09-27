@@ -184,18 +184,18 @@ description: "Task list for 005-profit-engine"
 
 ### 核心 — 测试先行
 
-- [ ] T053 [P] [US3] 编写 `server/tests/unit/profit/reconcile.test.ts`：
+- [X] T053 [P] [US3] 编写 `server/tests/unit/profit/reconcile.test.ts`：
   - US3-1：状态变为 ACTUAL，平台费取账单实扣，platformSettlementNet 等于各流水金额之和（不变量 3）
   - 账单金额与订单金额不一致时以账单为准
   - US3-3：预估技术服务费 3.00、实扣 3.60 → 差异 0.60
   - 账单先于确认收货到达：通过 computeOrder 得到 ACTUAL，事件路径为 ESTIMATED → PENDING_SETTLEMENT → ACTUAL（不变量 7）
-- [ ] T054 [P] [US3] 编写 `server/tests/unit/adapters/pdd/bill-type-map.test.ts`：已知类型正确映射；未知 rawType 映射为 OTHER 并返回告警标记
+- [X] T054 [P] [US3] 编写 `server/tests/unit/adapters/pdd/bill-type-map.test.ts`：已知类型正确映射；未知 rawType 映射为 OTHER 并返回告警标记
 
 ### 核心 — 实现
 
-- [ ] T055 [US3] 复用 003 已实现的 `server/src/adapters/pdd/bill-type-map.ts`（003 先落地，见 003 plan「跨功能影响」）：补充 `(rawType) → FeeKind` 的映射，未知类型返回 `{feeKind: 'OTHER', unmapped: true}`，让 T054 通过；如 003 尚未实现，则按本条描述新建
-- [ ] T056 [US3] 实现 `server/src/profit/core/reconcile.ts` 的 `reconcileOrder()` 和 `server/src/profit/core/variance.ts` 的 `varianceByFeeKind()`，让 T053 通过；并在 `server/src/profit/core/compute-order.ts` 中接入 reconcileOrder 作为最后一步
-- [ ] T057 [US3] 在 `server/tests/golden/m0.test.ts` 中补充 SC-002 断言：平台结算净额与账单逐单一致，一致率 100%
+- [X] T055 [US3] 复用 003 已实现的 `server/src/adapters/pdd/bill-type-map.ts`（003 先落地，见 003 plan「跨功能影响」）：补充 `(rawType) → FeeKind` 的映射，未知类型返回 `{feeKind: 'OTHER', unmapped: true}`，让 T054 通过；如 003 尚未实现，则按本条描述新建
+- [X] T056 [US3] 实现 `server/src/profit/core/reconcile.ts` 的 `reconcileOrder()` 和 `server/src/profit/core/variance.ts` 的 `varianceByFeeKind()`，让 T053 通过；并在 `server/src/profit/core/compute-order.ts` 中接入 reconcileOrder 作为最后一步
+- [X] T057 [US3] 在 `server/tests/golden/m0.test.ts` 中补充 SC-002 断言：平台结算净额与账单逐单一致，一致率 100%
 
 ### 接入
 
