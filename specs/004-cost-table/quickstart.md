@@ -10,7 +10,7 @@
 ## 1. 单元测试（不需要数据库）
 
 ```bash
-pnpm --filter server test costs/core
+pnpm --filter server test costs
 ```
 
 覆盖：

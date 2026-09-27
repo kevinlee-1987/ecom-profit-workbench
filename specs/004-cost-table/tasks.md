@@ -71,7 +71,7 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 - [X] T011 实现 `server/src/costs/repo/change-log.repo.ts`（依赖 T006） 的 `append(tx, scope, {entity, entityId, action, before, after, actorUserId, source, importBatchId?})`
 - [X] T012 [P] 实现 `server/src/costs/core/affected-range.ts` 的 `buildCostChangedEvent(changes)`，规则见 contracts/events.md：新增取新记录的 effectiveFrom；修正取新旧日期中较早的那个；删除取原记录的日期；最终取所有变更中的最小值，keys 去重。同时编写 `server/tests/unit/costs/affected-range.test.ts`
 - [X] T013 [P] 扩展 003 的 `server/src/ingest/core/readers.ts`：`readXlsx(path, {sheetName?})` 支持按工作表名读取，并提供 `listSheets(path)`；在 `server/tests/unit/ingest/readers.test.ts` 中补充多工作表的用例
-- [ ] T014 编写 `server/tests/integration/costs/tenant-isolation.test.ts`：租户 B 读写租户 A 的成本记录返回 404；租户 A 的共用成本不会被租户 B 查到；传入其他租户的 storeId 创建 SKU 键记录会被拒绝。各故事完成后在这里补充对应接口的用例
+- [X] T014 编写 `server/tests/integration/costs/tenant-isolation.test.ts`：租户 B 读写租户 A 的成本记录返回 404；租户 A 的共用成本不会被租户 B 查到；传入其他租户的 storeId 创建 SKU 键记录会被拒绝。各故事完成后在这里补充对应接口的用例
 
 **Checkpoint**: 各故事可以开始
 
@@ -179,12 +179,12 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 **Independent Test**: quickstart 3；US3-1、US3-2
 
-- [ ] T032 [P] [US3] 编写 `server/tests/integration/costs/us3-missing.test.ts`：
+- [X] T032 [P] [US3] 编写 `server/tests/integration/costs/us3-missing.test.ts`：
   - 用 `MissingCostProvider` 替身返回 14 个 SKU，检查清单按成交额排序
   - `template?source=missing` 只包含这 14 个 SKU
   - 005 US1 接入段完成后，补充一个真实联调用例：导入成本后清单变短
-- [ ] T033 [US3] 实现 `server/src/costs/services/missing.service.ts`：通过 `MissingCostProvider` 接口调用 005 的 `missingCostSkus(scope, storeId, from?, to?)`，005 完成前使用替身；实现 `web/app/api/costs/missing/route.ts`；在 template.service 中实现 `source=missing`
-- [ ] T034 [US3] 实现页面 `web/app/(app)/costs/missing/page.tsx`：显示清单（商品名、规格、商家编码、SKU ID、订单数、成交额），支持单个在线补录（调用 reprice，不填日期时按 FR-009）和「导出为模板」
+- [X] T033 [US3] 实现 `server/src/costs/services/missing.service.ts`：通过 `MissingCostProvider` 接口调用 005 的 `missingCostSkus(scope, storeId, from?, to?)`，005 完成前使用替身；实现 `web/app/api/costs/missing/route.ts`；在 template.service 中实现 `source=missing`
+- [X] T034 [US3] 实现页面 `web/app/(app)/costs/missing/page.tsx`：显示清单（商品名、规格、商家编码、SKU ID、订单数、成交额），支持单个在线补录（调用 reprice，不填日期时按 FR-009）和「导出为模板」
 
 ---
 
@@ -230,8 +230,8 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 ## Phase 8: Polish & Cross-Cutting
 
-- [ ] T043 [P] 编写 `server/tests/integration/costs/permission.test.ts`：注入 `DenyAllPermissionChecker` 后，所有写接口（导入上传和确认、调价、修正、删除、费用配置）都返回 403，读接口正常（FR-020）
-- [ ] T044 [P] 编写 `server/src/costs/README.md`：说明模板格式契约、FR-009 的日期规则、调价与修正的区别、事件中受影响日期的计算规则
+- [X] T043 [P] 编写 `server/tests/integration/costs/permission.test.ts`：注入 `DenyAllPermissionChecker` 后，所有写接口（导入上传和确认、调价、修正、删除、费用配置）都返回 403，读接口正常（FR-020）
+- [X] T044 [P] 编写 `server/src/costs/README.md`：说明模板格式契约、FR-009 的日期规则、调价与修正的区别、事件中受影响日期的计算规则
 - [ ] T045 001 落地后，把 `AllowAllPermissionChecker` 替换为基于角色的实现，并把 `MissingCostProvider` 替身换成 005 的真实实现（上线前必须完成）
 - [ ] T046 按 `specs/004-cost-table/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾；另外人工计时一次：200 个 SKU 的店铺，从下载模板到确认导入完成（不含填写成本的时间）不超过 5 分钟（SC-001）
 - [ ] T047 运行 `/code-review high` 和 `/security-review`（本功能涉及租户数据和写接口），修复发现的问题；如果口径有变化，同步更新 004 和 005 的相关文档，以及 `docs/PRD.md`「利润口径与成本模型」一节
@@ -240,7 +240,7 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 ## Phase 9: 来自 001 的配套任务
 
-- [ ] T048 实现 `server/src/costs/jobs/purge-handler.ts`：通过 `shared/events.ts` 在队列 `cost-events` 上订阅 `store.purge` 和 `tenant.purge`。`store.purge` 时删除该店铺的店铺级 CostRecord、SellerFeeConfig、SkuCatalog、CostImportBatch 和 CostImportRow；`tenant.purge` 时再删除共用成本（storeId 为空的 CostRecord）和 CostChangeLog。删除必须幂等，完成后调用 `purgeAck(tenantId, storeId, 'costs')`；同时编写 `server/tests/integration/costs/purge-handler.test.ts`
+- [X] T048 实现 `server/src/costs/jobs/purge-handler.ts`：通过 `shared/events.ts` 在队列 `cost-events` 上订阅 `store.purge` 和 `tenant.purge`。`store.purge` 时删除该店铺的店铺级 CostRecord、SellerFeeConfig、SkuCatalog、CostImportBatch 和 CostImportRow；`tenant.purge` 时再删除共用成本（storeId 为空的 CostRecord）和 CostChangeLog。删除必须幂等，完成后调用 `purgeAck(tenantId, storeId, 'costs')`；同时编写 `server/tests/integration/costs/purge-handler.test.ts`
 
 ---
 
@@ -287,3 +287,17 @@ US2（T028–T031） | US4（T035–T040）
 - 共 49 个任务（T048 是为 001 新增的配套任务，T049 是为 006 新增的配套任务）
 - 所有写操作都在同一个事务中写入 CostChangeLog 和 outbox
 - 金额用 Decimal，接口中以字符串传递
+
+---
+
+## T046 quickstart 验证记录（2026-09-27，001 与 005 接入段尚未实现，身份、权限、缺成本清单用替身）
+
+| 节 | 命令 | 结果 |
+|---|---|---|
+| 1 单元测试 | `pnpm --filter server test costs` | 7 个文件 23 个测试通过（文档中的 `costs/core` 过滤词匹配不到目录，实际测试在 `tests/unit/costs/`） |
+| 2 集成流程 1–12 | `pnpm --filter server test:integration costs` | 7 个文件 34 个测试通过：us1-import（场景 1–5、9）、us2-edit（6–8）、us4-seller-fee（10）、tenant-isolation（11）、permission（12）、us3-missing、purge-handler |
+| 2 性能 | `RUN_PERF=1 … costs/perf.test.ts` | 1 万行预览 3.7 秒（≤ 30 秒），确认写入 19.9 秒（≤ 60 秒） |
+| 3 与 005 联调 | — | 待 005 接入段（cost.changed / config.changed 的重算、missingCostSkus）实现后验证 |
+
+未完成：SC-001 的人工计时（200 个 SKU 的店铺，从下载模板到确认导入 ≤ 5 分钟）需要在浏览器里实际操作一次，001 登录上线后由用户完成；完成后再勾选 T046。
+

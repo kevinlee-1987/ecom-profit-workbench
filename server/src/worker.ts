@@ -9,6 +9,7 @@ import { INGEST_EVENTS_QUEUE, subscribeIngestEvents } from './ingest/jobs/purge-
 import { EventBus } from './shared/events.js';
 import { createCostDeps } from './costs/factory.js';
 import { COSTS_QUEUE } from './costs/jobs/queue.js';
+import { subscribeCostPurge } from './costs/jobs/purge-handler.js';
 import { startCostWorker, subscribeCostEvents } from './costs/worker.js';
 import { startOutboxLoop } from './shared/outbox.js';
 import { LogPurgeAcker } from './shared/purge-ack.js';
@@ -84,6 +85,7 @@ async function main(): Promise<void> {
   const bus = new EventBus(deps.redis);
   subscribeIngestEvents(bus, deps, acker);
   subscribeCostEvents(bus, costDeps);
+  subscribeCostPurge(bus, costDeps, acker);
   bus.startWorkers();
   startOutboxLoop(deps.db, deps.redis, bus);
   safeLog('info', 'worker.started', { queues: [INGEST_QUEUE, INGEST_EVENTS_QUEUE, COSTS_QUEUE] });

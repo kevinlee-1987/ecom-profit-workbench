@@ -24,6 +24,6 @@
 
 ## 上线前必须完成
 
-- 替换全部替身（001 contracts/stub-replacements.md、003 T062）：`DevSessionResolver`、`InMemoryStoreBindingLookup`、`AllowAllQuotaChecker`、`DevAdminTokenAuth`。
+- 替换全部替身（001 contracts/stub-replacements.md、003 T062）：`DevSessionResolver`、`InMemoryStoreBindingLookup`、`AllowAllQuotaChecker`、`DevAdminTokenAuth`、`LogPurgeAcker`（003），`AllowAllPermissionChecker`、`EmptyMissingCostProvider`（004）；页面上的开发身份 cookie（`dev_session`）同样只在非生产环境生效。
   生产环境（`NODE_ENV=production`）检测到任何替身时，web 和 worker 都会拒绝启动。
 - 拼多多各类报表的 ReportSpec 与各映射表完成 M0 校准（`server/src/ingest/README.md`、`server/src/profit/README.md`）。

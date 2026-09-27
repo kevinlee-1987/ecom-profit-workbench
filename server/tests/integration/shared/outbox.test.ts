@@ -35,21 +35,25 @@ describe('共享 outbox（004 T004）', () => {
       },
     };
 
+    // 测试库里还有其他测试留下的待发事件：每次都发到没有可发的为止
+    const drain = async (at: Date) => {
+      while ((await publishPending(db, bus, at)) > 0);
+    };
     const now = new Date();
-    await publishPending(db, bus, now);
+    await drain(now);
     let [row] = await mine(tenantId);
     expect(row).toMatchObject({ attempts: 1, emittedAt: null });
     expect(row?.nextAttemptAt.getTime()).toBe(now.getTime() + backoffMs(1));
 
     fail = false;
-    await publishPending(db, bus, now); // 还没到重试时间
+    await drain(now); // 还没到重试时间
     expect(sent).toEqual([]);
-    await publishPending(db, bus, new Date(now.getTime() + backoffMs(1)));
+    await drain(new Date(now.getTime() + backoffMs(1)));
     expect(sent).toEqual([{ type: 'cost.changed', payload: { keys: [], effectiveFrom: '2026-09-01', tenantId }, dedupeId: id }]);
     [row] = await mine(tenantId);
     expect(row?.emittedAt).not.toBeNull();
 
-    await publishPending(db, bus, new Date(now.getTime() + 60 * 60_000));
+    await drain(new Date(now.getTime() + 60 * 60_000));
     expect(sent).toHaveLength(1);
   });
 });
