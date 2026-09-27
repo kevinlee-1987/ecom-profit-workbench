@@ -9,3 +9,6 @@ m0-validation/samples/*
 
 # Prisma 生成的客户端（postinstall 时生成）
 server/src/generated/
+
+# TypeScript 增量编译缓存
+*.tsbuildinfo

@@ -39,7 +39,7 @@ description: "Task list for 003-report-ingest"
 ## Phase 1: Setup
 
 - [X] T001 在 `server/package.json` 中加入依赖：`@aws-sdk/client-s3`、CSV 流式解析库、`iconv-lite`、XLSX 流式读取库。版本先用 Context7 核对当时最新的稳定版再锁定（005 research R14）
-- [ ] T002 创建 `web/` 的 Next.js 骨架，只放 API，不放页面（research R13）：`web/package.json`（依赖 workspace 中的 `server` 包）、`web/next.config.ts`、`web/tsconfig.json`（`strict: true`）
+- [X] T002 创建 `web/` 的 Next.js 骨架，只放 API，不放页面（research R13）：`web/package.json`（依赖 workspace 中的 `server` 包）、`web/next.config.ts`、`web/tsconfig.json`（`strict: true`）
 - [X] T003 [P] 在 `server/docker-compose.test.yml` 中增加 minio 服务，并加一个初始化步骤创建测试 bucket；在 `server/.env.example` 中加入 `S3_ENDPOINT`、`S3_BUCKET`、`S3_REGION=ap-hongkong`、`S3_ACCESS_KEY`、`S3_SECRET_KEY`、`INCOMING_DIR=/data/incoming`、`MAX_UPLOAD_MB=50`、`UPLOAD_RATE_PER_HOUR=60`
 - [X] T004 [P] 在 `server/vitest.config.ts` 的三个 project 中分别加入 `tests/unit/ingest/**`、`tests/unit/adapters/pdd/**`、`tests/golden/ingest.test.ts`、`tests/integration/ingest/**`
 
@@ -93,7 +93,7 @@ description: "Task list for 003-report-ingest"
 ### 管道与接口
 
 - [X] T020 [P] 实现 `server/src/ingest/services/seller-message.ts`：按 contracts/http-api.md 的对照表，把 `PII_DETECTED`、`STORE_MISMATCH`、`MISSING_COLUMNS`、`ROW_ERROR_RATE`、`UNREADABLE`、`INTERNAL` 以及成功、部分成功转成卖家能看懂的文案，文案中带报表中文名
-- [ ] T021 实现 `server/src/ingest/services/upload.service.ts`（contracts/http-api.md 中的 POST uploads）：
+- [X] T021 实现 `server/src/ingest/services/upload.service.ts`（contracts/http-api.md 中的 POST uploads）：
   - 用 zod 校验字段
   - storeId 不属于当前租户 → 404
   - platformStoreId 与绑定的平台店铺不一致 → 409；通过 `StoreBindingLookup` 接口查询，001/002 实现前用替身
@@ -102,12 +102,12 @@ description: "Task list for 003-report-ingest"
   - 以流式方式写入 incoming，同时计算 sha256
   - 与已成功批次重复 → 200 DUPLICATE，并删除 incoming 文件
   - 否则创建 RECEIVED 批次，入队 `ingest.process`，返回 202
-- [ ] T022 实现 `web/app/api/ingest/uploads/route.ts`：通过 `SessionResolver` 接口从会话得到 TenantScope（001 实现前用替身，替身同样受 `assertNoStubsInProduction` 约束）；以流式方式读取 multipart，不整份缓冲；错误统一返回 `{error:{code,message}}`；在 `web/instrumentation.ts` 的 `register()` 中调用 `assertNoStubsInProduction()`，生产环境一旦发现替身，web 直接启动失败
-- [ ] T023 实现 `server/src/ingest/jobs/queue.ts`：
+- [X] T022 实现 `web/app/api/ingest/uploads/route.ts`：通过 `SessionResolver` 接口从会话得到 TenantScope（001 实现前用替身，替身同样受 `assertNoStubsInProduction` 约束）；以流式方式读取 multipart，不整份缓冲；错误统一返回 `{error:{code,message}}`；在 `web/instrumentation.ts` 的 `register()` 中调用 `assertNoStubsInProduction()`，生产环境一旦发现替身，web 直接启动失败
+- [X] T023 实现 `server/src/ingest/jobs/queue.ts`：
   - 创建队列 `ingest`
   - 用 zod 定义 contracts/events-and-jobs.md 中四个任务的 payload，并按其中的格式生成 jobId
   - 失败策略：数据类问题直接进入终态，不重试；系统错误指数退避重试 3 次，之后记为 FAILED 并告警
-- [ ] T024 实现 `server/src/ingest/jobs/process.ts` 和 `server/src/ingest/jobs/writers.ts`，依赖 T005–T023。`writers.ts` 是按 kind 注册的写入器表，各故事分别注册自己的写入器。process 按以下顺序执行：
+- [X] T024 实现 `server/src/ingest/jobs/process.ts` 和 `server/src/ingest/jobs/writers.ts`，依赖 T005–T023。`writers.ts` 是按 kind 注册的写入器表，各故事分别注册自己的写入器。process 按以下顺序执行：
   1. 005 的 guard 校验店铺归属，批次进入 SCANNING
   2. 读取文件，无法读取 → UNREADABLE，删除 incoming，不保存原始文件；同一店铺、同一类报表存在 `reparsing` 标记时延迟 30–60 秒重试
   3. `detectHeader` 定位表头（只读取，不保存任何内容）
@@ -121,10 +121,10 @@ description: "Task list for 003-report-ingest"
   11. 删除 incoming 文件
 
   日志只包含 `{job, tenantId, storeId, batchId, kind, rowCount, errorCount, status, durationMs}`
-- [ ] T025 实现 `server/src/shared/events.ts`（事件分发机制见 contracts/events-and-jobs.md：`subscribe`、`publish`（fan-out 到各接收方队列）、事件类型与接收方对照表，并编写 `server/tests/unit/shared/events.test.ts` 验证一个事件会投递给所有接收方）；再实现 `server/src/ingest/jobs/outbox.ts`：`emitIngestCompleted` 通过 `publish` 发出，payload 与 005 contracts/jobs.md 一致，dateFrom/dateTo 取实际发生变化的日期范围，没有变化时取 coverage 范围；worker 启动时，对状态为 SUCCEEDED/PARTIAL 但 eventEmittedAt 为空的批次补发
-- [ ] T026 实现 `server/src/ingest/jobs/sweep-incoming.ts`（每小时删除超过 24 小时的 incoming 文件），并在 `server/src/worker.ts` 中注册 `ingest.process`、`ingest.sweep-incoming` 和 outbox 的启动补发；`worker.ts` 启动时第一步调用 `assertNoStubsInProduction()`
-- [ ] T027 实现 `server/src/ingest/services/status.service.ts`（依赖 T011、T020），以及三个 Route Handler：`web/app/api/ingest/status/route.ts`、`web/app/api/ingest/batches/[batchId]/route.ts`、`web/app/api/ingest/batches/[batchId]/errors/route.ts`。返回格式与 contracts/http-api.md 一致，包含 sellerMessage；其他租户的店铺或批次返回 404
-- [ ] T028 编写 `server/tests/integration/ingest/pipeline.test.ts`，使用仅供测试的 ReportSpec（`server/tests/fixtures/ingest/test-spec.ts`），覆盖：
+- [X] T025 实现 `server/src/shared/events.ts`（事件分发机制见 contracts/events-and-jobs.md：`subscribe`、`publish`（fan-out 到各接收方队列）、事件类型与接收方对照表，并编写 `server/tests/unit/shared/events.test.ts` 验证一个事件会投递给所有接收方）；再实现 `server/src/ingest/jobs/outbox.ts`：`emitIngestCompleted` 通过 `publish` 发出，payload 与 005 contracts/jobs.md 一致，dateFrom/dateTo 取实际发生变化的日期范围，没有变化时取 coverage 范围；worker 启动时，对状态为 SUCCEEDED/PARTIAL 但 eventEmittedAt 为空的批次补发
+- [X] T026 实现 `server/src/ingest/jobs/sweep-incoming.ts`（每小时删除超过 24 小时的 incoming 文件），并在 `server/src/worker.ts` 中注册 `ingest.process`、`ingest.sweep-incoming` 和 outbox 的启动补发；`worker.ts` 启动时第一步调用 `assertNoStubsInProduction()`
+- [X] T027 实现 `server/src/ingest/services/status.service.ts`（依赖 T011、T020），以及三个 Route Handler：`web/app/api/ingest/status/route.ts`、`web/app/api/ingest/batches/[batchId]/route.ts`、`web/app/api/ingest/batches/[batchId]/errors/route.ts`。返回格式与 contracts/http-api.md 一致，包含 sellerMessage；其他租户的店铺或批次返回 404
+- [X] T028 编写 `server/tests/integration/ingest/pipeline.test.ts`，使用仅供测试的 ReportSpec（`server/tests/fixtures/ingest/test-spec.ts`），覆盖：
   - 上传返回 202，批次最终为 SUCCEEDED
   - 重复上传返回 DUPLICATE
   - 含个人信息的文件：对象存储和 incoming 目录中都没有残留
@@ -136,7 +136,7 @@ description: "Task list for 003-report-ingest"
   - 配额不足 → 429，有 REJECTED_QUOTA 批次记录，没有保存任何文件（FR-002）
   - 定位表头：缺少部分必需列时仍能定位，并且订单号列不会被误判为手机号（验证第 3、4 步的顺序）
   - 状态接口返回的上次同步时间、结果和 sellerMessage 与批次一致（FR-019）
-- [ ] T029 编写 `server/tests/integration/ingest/tenant-isolation.test.ts`：
+- [X] T029 编写 `server/tests/integration/ingest/tenant-isolation.test.ts`：
   - 租户 B 读取租户 A 的批次或状态 → 404
   - 伪造 tenantId 的任务执行失败，没有写入任何数据
   - `rawKey` 拒绝其他租户的前缀

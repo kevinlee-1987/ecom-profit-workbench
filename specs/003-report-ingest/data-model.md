@@ -17,9 +17,10 @@
 | subKind | string? | BILL：`FUND_DETAIL` / `RECONCILIATION`；PROMO：`FULL_SITE` / `SEARCH` / `SCENE` |
 | status | IngestStatus | 见状态机 |
 | triggeredBy | `PLUGIN` \| `REPARSE` | |
-| parentBatchId | string? | 重新解析时指向原批次 |
+| parentBatchId | string? | 重新解析时指向原批次；DUPLICATE 批次指向内容相同的已成功批次 |
 | fileName, fileSize, fileSha256 | | 部分唯一索引：(tenantId, storeId, kind, fileSha256)，仅约束 status ∈ {SUCCEEDED, PARTIAL} 且 triggeredBy = PLUGIN |
 | exportedAt, exportedAtSource | timestamp, `FILE` \| `PLUGIN` | 「较新者为准」的比较依据（R6） |
+| rangeFrom, rangeTo | date | 插件请求导出的日期范围；空报表时作为覆盖范围（FR-018）。实现时补充 |
 | coverageFrom, coverageTo | date? | 由报表内容推出，解析后回填 |
 | rawObjectKey | string? | 只有通过检查后才有值 |
 | rawPurgedAt | timestamp? | 超过保存期、原始文件已删除（R10） |

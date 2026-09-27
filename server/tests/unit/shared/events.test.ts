@@ -18,8 +18,8 @@ describe('事件分发（003 contracts/events-and-jobs.md）', () => {
     expect(targets.sort()).toEqual(['cost-events', 'profit-events']);
     expect(added).toEqual(
       expect.arrayContaining([
-        { queue: 'profit-events', name: 'ingest.completed', jobId: 'ingest.completed:b1' },
-        { queue: 'cost-events', name: 'ingest.completed', jobId: 'ingest.completed:b1' },
+        { queue: 'profit-events', name: 'ingest.completed', jobId: 'ingest.completed|b1' },
+        { queue: 'cost-events', name: 'ingest.completed', jobId: 'ingest.completed|b1' },
       ]),
     );
   });

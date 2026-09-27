@@ -30,6 +30,8 @@
 
 ## 内部任务（BullMQ 队列 `ingest`）
 
+> jobId 列中的冒号只是示意各部分。BullMQ 不允许自定义任务 ID 含冒号，实现时统一用 `server/src/shared/job-id.ts` 的 `jobId()` 以 `|` 拼接（如 `process|{batchId}`）；事件投递到接收方队列时的 jobId 同样如此（`{事件类型}|{去重键}`）。
+
 | 任务 | payload | jobId | 说明 |
 |---|---|---|---|
 | `ingest.process` | `{tenantId, storeId, batchId}` | `process:{batchId}` | 定位表头 → 个人信息检查 → 店铺一致性检查 → 保存原始文件 → 缺列判断 → 解析 → 原子入库 → 更新 SyncStatus → 发出事件 → 删除 incoming 文件 |

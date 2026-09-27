@@ -16,6 +16,8 @@
 
 ## 任务
 
+> jobId 列中的冒号只是示意各部分。BullMQ 不允许自定义任务 ID 含冒号，实现时统一用 `server/src/shared/job-id.ts` 的 `jobId()` 以 `|` 拼接（如 `recalc|{storeId}|{dateFrom}|{dateTo}`）。
+
 | 任务 | payload | jobId（去重键） | 说明 |
 |---|---|---|---|
 | `recalc-orders` | `{tenantId, storeId, dateFrom, dateTo, orderIds?}` | `recalc:{storeId}:{dateFrom}:{dateTo}` | 重算预估；已是 ACTUAL 的订单只重算卖家侧成本 |

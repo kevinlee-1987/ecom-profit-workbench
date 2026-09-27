@@ -1,4 +1,5 @@
 import { Queue, Worker, type ConnectionOptions, type Job } from 'bullmq';
+import { jobId } from './job-id.js';
 
 /**
  * 跨功能事件分发（003 contracts/events-and-jobs.md）：任何功能都不直接往别的功能的队列里塞任务。
@@ -49,7 +50,7 @@ export class EventBus {
    */
   async publish(type: EventType, payload: Record<string, unknown>, dedupeId: string): Promise<string[]> {
     const targets = EVENT_ROUTES[type];
-    await Promise.all(targets.map((q) => this.queue(q).add(type, payload, { jobId: `${type}:${dedupeId}` })));
+    await Promise.all(targets.map((q) => this.queue(q).add(type, payload, { jobId: jobId(type, dedupeId) })));
     return [...targets];
   }
 
