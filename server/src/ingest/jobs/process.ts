@@ -196,7 +196,7 @@ async function run(deps: IngestDeps, scope: TenantScope, batch: IngestBatch): Pr
   const writer = deps.registry.writer(batch.kind);
   if (!writer) throw new Error(`没有注册 ${batch.kind} 的写入器`);
   const coverage = coverageOf(parsed.ok, spec, batch);
-  const { changedDates } = await deps.db.$transaction(
+  const { changedDates, warnings = [] } = await deps.db.$transaction(
     async (tx) => {
       const r = await writer(tx, scope, { batchId: batch.id, storeId: batch.storeId, platform: batch.platform, exportedAt, ruleVersion: spec.ruleVersion }, parsed.ok);
       await batches.recordErrors(tx, scope, batch.id, parsed.errors);
@@ -212,6 +212,10 @@ async function run(deps: IngestDeps, scope: TenantScope, batch: IngestBatch): Pr
     },
     { timeout: 120_000 },
   );
+
+  for (const w of warnings) {
+    await alert(deps.redis, { code: w.code, tenantId: scope.tenantId, storeId: batch.storeId, kind: batch.kind, details: w.details });
+  }
 
   // 9. 提交之后发出事件（崩溃时由 outbox 补发）→ 删除临时文件
   const done = await batches.get(deps.db, scope, batch.id);

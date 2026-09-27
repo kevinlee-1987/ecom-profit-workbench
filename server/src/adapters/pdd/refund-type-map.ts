@@ -24,3 +24,12 @@ export function mapRefundType(raw: string | null | undefined): { refundType: Ref
   const t = COMPLETED[s];
   return t ? { refundType: t, unrecognized: false } : { refundType: 'REFUND_ONLY', unrecognized: true };
 }
+
+/**
+ * 003 入库时保存的退款字段（003 data-model：无法识别时 refundType 为空、refundStatusUnrecognized 为 true，保留原始事实）。
+ * 005 读取输入时，看到 refundStatusUnrecognized 就按仅退款处理（research R10 的保守口径）。
+ */
+export function storedRefund(raw: string | null | undefined): { refundType: RefundType | null; refundStatusUnrecognized: boolean } {
+  const m = mapRefundType(raw);
+  return m.unrecognized ? { refundType: null, refundStatusUnrecognized: true } : { refundType: m.refundType, refundStatusUnrecognized: false };
+}

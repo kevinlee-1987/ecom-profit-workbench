@@ -68,7 +68,7 @@ description: "Task list for 005-profit-engine"
   - 所有表都有 `tenantId`，建以 tenantId 开头的复合索引
   - 唯一键「(runId, orderId)」和「同一订单同一 feeKind 同一 basis 只能有一条」
   - 执行 `pnpm --filter server prisma migrate dev --name profit_base`（禁止用 db push）
-- [ ] T016 实现 `server/src/profit/repo/inputs.repo.ts`，依赖 T013：从 003/004 的表读取输入并通过 T009 的 schema 校验，函数第一个参数都是 TenantScope
+- [ ] T016 实现 `server/src/profit/repo/inputs.repo.ts`，依赖 T013：从 003/004 的表读取输入并通过 T009 的 schema 校验，函数第一个参数都是 TenantScope；订单 `refundStatusUnrecognized = true` 且 `refundType` 为空时按 `REFUND_ONLY` 计（003 入库保留原值，口径与 `mapRefundType()` 一致）
 - [ ] T017 实现 `server/src/profit/repo/order-profit.repo.ts`，依赖 T015：
   - `saveResults(scope, runId, results[], jobId)`：在一个事务里 upsert OrderProfit，替换 components，状态或利润有变化时写一条 OrderProfitEvent（before/after）并把 calcVersion 加 1
   - `getActiveRunId(scope, storeId)`

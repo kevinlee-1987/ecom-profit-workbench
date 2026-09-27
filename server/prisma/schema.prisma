@@ -118,3 +118,55 @@ model SyncStatus {
 
   @@id([tenantId, storeId, kind])
 }
+
+enum RefundType {
+  BEFORE_SHIP
+  REFUND_ONLY
+  RETURN_REFUND
+  PARTIAL
+}
+
+/// 003 data-model §2，满足 005 data-model A1。唯一键 (storeId, orderNo)；写入规则「导出时间较新者为准」（research R6）
+model Order {
+  id                       String      @id @default(uuid())
+  tenantId                 String
+  storeId                  String
+  platform                 String
+  orderNo                  String
+  orderedAt                DateTime
+  paidAt                   DateTime?
+  shippedAt                DateTime?
+  receivedAt               DateTime?
+  receivedAtSource         String?
+  productId                String
+  skuId                    String
+  merchantCode             String?
+  categoryId               String?
+  productName              String?
+  skuSpec                  String?
+  quantity                 Int
+  sellerIncome             Decimal     @db.Decimal(18, 4)
+  currency                 String      @default("CNY")
+  province                 String
+  rawStatus                String
+  orderStatusUnrecognized  Boolean     @default(false)
+  rawRefundStatus          String?
+  refundType               RefundType?
+  refundAmount             Decimal?    @db.Decimal(18, 4)
+  refundedAt               DateTime?
+  goodsReturned            Boolean?
+  refundStatusUnrecognized Boolean     @default(false)
+  bizDate                  DateTime    @db.Date
+  sourceBatchId            String
+  sourceExportedAt         DateTime
+  ruleVersion              String
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @default(now())
+
+  @@unique([storeId, orderNo])
+  @@index([tenantId, storeId, bizDate])
+  @@index([tenantId, merchantCode, orderedAt])
+  @@index([storeId, skuId, orderedAt])
+  @@index([storeId, productId, orderedAt])
+  @@map("orders")
+}

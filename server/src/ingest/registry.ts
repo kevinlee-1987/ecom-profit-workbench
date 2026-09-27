@@ -15,8 +15,19 @@ export interface WriterContext {
   ruleVersion: string;
 }
 
+/** 写入器发现的问题，由处理任务在事务提交后统一告警（写入器在事务里，不直接访问 Redis） */
+export interface WriterWarning {
+  code: 'UNRECOGNIZED_ENUM';
+  details: Record<string, string | number>;
+}
+
 /** 写入器：在入库事务中写入标准化的行，返回实际发生变化的 bizDate（用于事件的日期范围，FR-018） */
-export type Writer = (tx: Tx, scope: TenantScope, ctx: WriterContext, rows: readonly unknown[]) => Promise<{ changedDates: string[] }>;
+export type Writer = (
+  tx: Tx,
+  scope: TenantScope,
+  ctx: WriterContext,
+  rows: readonly unknown[],
+) => Promise<{ changedDates: string[]; warnings?: WriterWarning[] }>;
 
 export class ReportRegistry {
   private readonly specs = new Map<string, ReportSpec<unknown>>();
