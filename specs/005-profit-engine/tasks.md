@@ -61,8 +61,8 @@ description: "Task list for 005-profit-engine"
 **⛔ 依赖**：001 的 Tenant/Store 表（没落地时，tenantId/storeId 先建成 String 列、不加外键，001 落地后补一次外键迁移）；
 003 的 Order、BillFlow、PromoDaily 表；004 的 CostRecord 表，字段要求见 data-model A 节
 
-- [ ] T013 实现 `server/src/shared/tenant/scope.ts`（`TenantScope { tenantId }`）和 `server/src/shared/tenant/prisma-guard.ts`：一个 Prisma Client Extension，对带 tenantId 字段的模型执行 find/update/delete/count/aggregate 时，where 中缺少 tenantId 就抛 `TenantScopeError`（research R12）
-- [ ] T014 [P] 编写 `server/tests/unit/shared/prisma-guard.test.ts`：缺少 tenantId 的查询抛错；带 tenantId 的查询放行
+- [X] T013 实现 `server/src/shared/tenant/scope.ts`（`TenantScope { tenantId }`）和 `server/src/shared/tenant/prisma-guard.ts`：一个 Prisma Client Extension，对带 tenantId 字段的模型执行 find/update/delete/count/aggregate 时，where 中缺少 tenantId 就抛 `TenantScopeError`（research R12）
+- [X] T014 [P] 编写 `server/tests/unit/shared/prisma-guard.test.ts`：缺少 tenantId 的查询抛错；带 tenantId 的查询放行
 - [ ] T015 在 `server/prisma/schema.prisma` 中新增 StoreProfitState、ProfitRun、OrderProfit、OrderProfitComponent、OrderProfitEvent，字段与 data-model C1–C5 一致：
   - 金额 `@db.Decimal(18,4)`，比率 `@db.Decimal(12,8)`
   - 所有表都有 `tenantId`，建以 tenantId 开头的复合索引
@@ -77,8 +77,8 @@ description: "Task list for 005-profit-engine"
   - 用 zod 定义 contracts/jobs.md 中全部任务的 payload
   - 按 contracts/jobs.md 的格式生成 jobId，如 `recalc:{storeId}:{dateFrom}:{dateTo}`
   - 失败策略：ProfitInputError 不重试并告警，其他错误指数退避重试 3 次
-- [ ] T019 [P] 实现 `server/src/profit/jobs/store-lock.ts`：用 Redis `SET lock:profit:{storeId} NX PX` 加锁，拿不到锁时延迟 5–30 秒随机重试（research R7）
-- [ ] T020 [P] 实现 `server/src/profit/jobs/guard.ts`：执行前校验 storeId 属于 payload.tenantId，不属于就抛 UnrecoverableError，不写入任何数据
+- [X] T019 [P] 实现 `server/src/profit/jobs/store-lock.ts`：用 Redis `SET lock:profit:{storeId} NX PX` 加锁，拿不到锁时延迟 5–30 秒随机重试（research R7）
+- [X] T020 [P] 实现 `server/src/profit/jobs/guard.ts`：执行前校验 storeId 属于 payload.tenantId，不属于就抛 UnrecoverableError，不写入任何数据
 - [ ] T021 实现 `server/src/worker.ts`：注册各 processor，每个任务都用 store-lock 和 guard 包一层，并输出结构化日志 `{jobName, tenantId, storeId, durationMs, ordersTouched, outcome}`
 
 **Checkpoint**: 各故事的「接入」段可以开始

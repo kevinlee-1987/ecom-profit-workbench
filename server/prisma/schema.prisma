@@ -1,0 +1,120 @@
+// pdd-profit 数据库 schema。改 schema 一律 `prisma migrate dev`，禁止 `db push`（宪章）。
+// 约定：所有业务表都有 tenantId，并建以 tenantId 开头的复合索引（宪章原则 II）；金额 Decimal(18,4)；时间存 UTC。
+
+generator client {
+  provider               = "prisma-client"
+  output                 = "../src/generated/prisma"
+  moduleFormat           = "esm"
+  importFileExtension    = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// 003 报表上传与解析入库
+// ---------------------------------------------------------------------------
+
+enum IngestKind {
+  ORDER
+  BILL
+  PROMO
+  PRODUCT
+}
+
+enum IngestStatus {
+  RECEIVED
+  SCANNING
+  PARSING
+  SUCCEEDED
+  PARTIAL
+  FORMAT_MISMATCH
+  REJECTED_PII
+  REJECTED_STORE_MISMATCH
+  UNREADABLE
+  FAILED
+  DUPLICATE
+  REJECTED_QUOTA
+}
+
+enum TriggeredBy {
+  PLUGIN
+  REPARSE
+}
+
+enum ExportedAtSource {
+  FILE
+  PLUGIN
+}
+
+/// 003 data-model §1
+model IngestBatch {
+  id                      String            @id @default(uuid())
+  tenantId                String
+  storeId                 String
+  platform                String            @default("PDD")
+  kind                    IngestKind
+  subKind                 String?
+  status                  IngestStatus
+  triggeredBy             TriggeredBy       @default(PLUGIN)
+  parentBatchId           String?
+  fileName                String
+  fileSize                Int
+  fileSha256              String
+  exportedAt              DateTime
+  exportedAtSource        ExportedAtSource
+  coverageFrom            DateTime?         @db.Date
+  coverageTo              DateTime?         @db.Date
+  rangeFrom               DateTime          @db.Date
+  rangeTo                 DateTime          @db.Date
+  rawObjectKey            String?
+  rawPurgedAt             DateTime?
+  ruleVersion             String?
+  rowCount                Int               @default(0)
+  okCount                 Int               @default(0)
+  errorCount              Int               @default(0)
+  unknownColumns          String[]          @default([])
+  storeIdInReport         String?
+  pluginVersion           String
+  platformStoreIdReported String
+  failure                 Json?
+  receivedAt              DateTime          @default(now())
+  finishedAt              DateTime?
+  eventEmittedAt          DateTime?
+
+  rowErrors IngestRowError[]
+
+  @@index([tenantId, storeId, kind, receivedAt])
+  @@index([tenantId, status, eventEmittedAt])
+}
+
+/// 行级错误：一个批次最多保存 1,000 条，rawValue 截断到 200 字符
+model IngestRowError {
+  id        String      @id @default(uuid())
+  tenantId  String
+  batchId   String
+  batch     IngestBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  rowNumber Int
+  field     String
+  rawValue  String
+  reason    String
+
+  @@index([tenantId, batchId, rowNumber])
+}
+
+/// 每个店铺、每类报表一行
+model SyncStatus {
+  tenantId           String
+  storeId            String
+  kind               IngestKind
+  lastSuccessAt      DateTime?
+  lastSuccessBatchId String?
+  lastBatchId        String
+  lastResult         IngestStatus
+  lastCount          Int          @default(0)
+  lastFailure        Json?
+  updatedAt          DateTime     @updatedAt
+
+  @@id([tenantId, storeId, kind])
+}

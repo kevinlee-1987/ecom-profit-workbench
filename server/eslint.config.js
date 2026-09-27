@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 const MONEY_NAME = '/(Amount|Income|Cost|Spend|Gmv|Profit|Rate)$/';
 
 export default tseslint.config(
-  { ignores: ['node_modules/**', 'dist/**', 'coverage/**', 'prisma/generated/**'] },
+  { ignores: ['node_modules/**', 'dist/**', 'coverage/**', 'src/generated/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

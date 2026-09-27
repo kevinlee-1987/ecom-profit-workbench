@@ -38,10 +38,10 @@ description: "Task list for 003-report-ingest"
 
 ## Phase 1: Setup
 
-- [ ] T001 在 `server/package.json` 中加入依赖：`@aws-sdk/client-s3`、CSV 流式解析库、`iconv-lite`、XLSX 流式读取库。版本先用 Context7 核对当时最新的稳定版再锁定（005 research R14）
+- [X] T001 在 `server/package.json` 中加入依赖：`@aws-sdk/client-s3`、CSV 流式解析库、`iconv-lite`、XLSX 流式读取库。版本先用 Context7 核对当时最新的稳定版再锁定（005 research R14）
 - [ ] T002 创建 `web/` 的 Next.js 骨架，只放 API，不放页面（research R13）：`web/package.json`（依赖 workspace 中的 `server` 包）、`web/next.config.ts`、`web/tsconfig.json`（`strict: true`）
-- [ ] T003 [P] 在 `server/docker-compose.test.yml` 中增加 minio 服务，并加一个初始化步骤创建测试 bucket；在 `server/.env.example` 中加入 `S3_ENDPOINT`、`S3_BUCKET`、`S3_REGION=ap-hongkong`、`S3_ACCESS_KEY`、`S3_SECRET_KEY`、`INCOMING_DIR=/data/incoming`、`MAX_UPLOAD_MB=50`、`UPLOAD_RATE_PER_HOUR=60`
-- [ ] T004 [P] 在 `server/vitest.config.ts` 的三个 project 中分别加入 `tests/unit/ingest/**`、`tests/unit/adapters/pdd/**`、`tests/golden/ingest.test.ts`、`tests/integration/ingest/**`
+- [X] T003 [P] 在 `server/docker-compose.test.yml` 中增加 minio 服务，并加一个初始化步骤创建测试 bucket；在 `server/.env.example` 中加入 `S3_ENDPOINT`、`S3_BUCKET`、`S3_REGION=ap-hongkong`、`S3_ACCESS_KEY`、`S3_SECRET_KEY`、`INCOMING_DIR=/data/incoming`、`MAX_UPLOAD_MB=50`、`UPLOAD_RATE_PER_HOUR=60`
+- [X] T004 [P] 在 `server/vitest.config.ts` 的三个 project 中分别加入 `tests/unit/ingest/**`、`tests/unit/adapters/pdd/**`、`tests/golden/ingest.test.ts`、`tests/integration/ingest/**`
 
 ---
 
@@ -58,12 +58,12 @@ description: "Task list for 003-report-ingest"
   - `putRaw`、`getRawStream`、`deleteRaw`、`deleteStorePrefix` 的第一个参数都是 TenantScope，并且校验 key 前缀属于这个租户，不属于就抛错
 - [ ] T006 [P] 编写 `server/tests/unit/shared/storage.test.ts`：key 格式正确；传入其他租户的 key 时抛错
 - [ ] T007 [P] 实现 `server/src/shared/incoming.ts`：路径为 `{INCOMING_DIR}/{tenantId}/{storeId}/{batchId}`；提供流式写入（同时计算 sha256）、读取、删除，以及 `listOlderThan(hours)`
-- [ ] T008 [P] 实现 `server/src/shared/quota.ts`：
+- [X] T008 [P] 实现 `server/src/shared/quota.ts`：
   - `QuotaChecker` 接口：`checkUpload(scope, storeId, kind)`、`checkRebuild(scope, storeId)`
   - `AllowAllQuotaChecker` 替身
   - `assertNoStubsInProduction()`：`NODE_ENV=production` 时如果检测到替身，直接抛错（research R11）
 - [ ] T009 [P] 实现 `server/src/shared/alert.ts`：`alert({code, tenantId, storeId, kind, details})` 写结构化日志；用 Redis 键 `alert:{code}:{storeId}:{kind}` 做合并，30 分钟内同一个键只发一次，重复次数累加（research R12）
-- [ ] T010 在 `server/prisma/schema.prisma` 中新增 IngestBatch（字段与 data-model §1 一致，包括 `eventEmittedAt`）、IngestRowError、SyncStatus，以及以下枚举：
+- [X] T010 在 `server/prisma/schema.prisma` 中新增 IngestBatch（字段与 data-model §1 一致，包括 `eventEmittedAt`）、IngestRowError、SyncStatus，以及以下枚举：
   - IngestKind：`ORDER, BILL, PROMO, PRODUCT`
   - IngestStatus：`RECEIVED, SCANNING, PARSING, SUCCEEDED, PARTIAL, FORMAT_MISMATCH, REJECTED_PII, REJECTED_STORE_MISMATCH, UNREADABLE, FAILED, DUPLICATE, REJECTED_QUOTA`
   - TriggeredBy：`PLUGIN, REPARSE`
