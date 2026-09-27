@@ -49,10 +49,10 @@ describe('007 的数据删除与保留期（T047、T048）', () => {
     expect(await count(env)).toEqual([1, 1, 1, 0]);
   });
 
-  it('定时任务都按北京时间：每日摘要 9:00、每周一 9:00、每 10 分钟扫描、3:30 清理', () => {
+  it('定时任务都按北京时间：每日摘要 9:00、每周一 9:00–23:00 每小时、每 10 分钟扫描、3:30 清理', () => {
     expect(PUSH_SCHEDULES.map((s) => [s.name, s.repeat.pattern, s.repeat.tz])).toEqual([
       ['push.daily-fanout', '0 9 * * *', 'Asia/Shanghai'],
-      ['diagnosis.weekly-fanout', '0 9 * * 1', 'Asia/Shanghai'],
+      ['diagnosis.weekly-fanout', '0 9-23 * * 1', 'Asia/Shanghai'],
       ['push.sync-stale-scan', '*/10 * * * *', 'Asia/Shanghai'],
       ['diagnosis.retention', '30 3 * * *', 'Asia/Shanghai'],
     ]);

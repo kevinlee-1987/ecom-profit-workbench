@@ -62,7 +62,7 @@ describe('企业微信推送（007 US2）', () => {
     expect(jobs).toHaveLength(1);
     expect(await sendPushMessage(deps, jobs[0]?.data)).toBe('SENT');
     const msg = wecom.received[0]?.content ?? '';
-    expect(msg.startsWith('**AI 体检：全部店铺（2 家）**')).toBe(true);
+    expect(msg.startsWith('**AI 体检：店铺1、店铺2**')).toBe(true);
     expect(msg.endsWith(`[查看完整报告](https://app.example.com/diagnosis/${r.runId})`)).toBe(true);
     expect(msg).toContain('480.00 元');
     expect(await pushReport(deps, scopeOf(env), r.runId)).toBeNull(); // 同一 run 不重复

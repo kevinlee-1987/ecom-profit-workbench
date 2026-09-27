@@ -261,6 +261,7 @@ description: "Task list for 006-profit-dashboard"
 - [X] T062 [P] 编写 `server/src/dashboard/README.md`：只读边界（不写任何表、不计算利润）、RunSnapshot 的用法、提示判定规则、导出上限，以及新增看板接口时要在 T057 中登记负向测试参数
 - [ ] T063 按 `specs/006-profit-dashboard/quickstart.md` 的「人工验证」逐项执行，把结果记录到本文件末尾
 - [ ] T064 运行 `/code-review high`；因为涉及租户数据，再运行 `/security-review`，修复发现的问题
+  - 进度（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）已完成，10 条问题已修复并补测试；`/security-review` 待运行
 - [X] T065 实现过程中如有口径、接口或文案变化，同步更新 `specs/006-profit-dashboard/` 下的 contracts 和 data-model、005 的 contracts/profit-api.md，以及本地和线上的 `docs/PRD.md`
 
 ---

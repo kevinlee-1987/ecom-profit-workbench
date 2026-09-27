@@ -6,6 +6,7 @@
 
 1. **发起**（`services/run.service.ts`）：校验统计期（7 或 30 天，不超过套餐可查看天数）和店铺（本租户 ACTIVE）→ 手动体检预检配额（不扣）→ 写 QUEUED 的 DiagnosisRun → 入队 `diagnosis`（手动 priority 1、每周自动 10）。
    同一租户同时只有一个进行中的体检（部分唯一索引），重复发起返回同一个。
+   进行中超过 5 分钟的体检（worker 崩溃、入队失败）在下次发起时标为 FAILED（`STALE`，不扣次数），不会永远占住这个位置。
 2. **取数**（`gather.ts`）：全部走 006 查询层，`systemDashboardScope` + 一次 RunSnapshot，保证与看板一致。
 3. **清单**（`checks/`）：五类规则，阈值在 `thresholds.ts`。Fact 统一编号 F1、F2…，文字用 005 的格式化函数。
 4. **代号化**（`alias.ts`）：发给模型的只有 店铺1 / 商品A / 计划1 和 Fact 的 key、说明、文字；发送前扫描真实名称和 ID，命中即中止、告警 `LLM_ALIAS_LEAK`、改用模板。

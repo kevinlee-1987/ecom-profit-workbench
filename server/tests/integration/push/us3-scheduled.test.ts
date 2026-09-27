@@ -94,6 +94,24 @@ describe('定时推送（007 US3）', () => {
     expect(await messages(env, 'REPORT')).toHaveLength(1);
   });
 
+  it('每周自动体检：正有手动体检在进行、没有 ACTIVE 店铺时先跳过且不扣每周额度，之后的整点再触发会补上', async () => {
+    const env = await seedDiagnosis();
+    const { push, diag } = deps(env);
+    let autoChecks = 0;
+    const d = { ...diag, quota: { ...allowAllQuota(), checkAutoDiagnosis: async () => (autoChecks++, { ok: true as const }) } };
+    await saveConfig(push, tenantScope(env.tenantId), 'u1', { webhookUrl: URL, enabled: { weeklyAuto: true } });
+    const manual = await startRun(d, tenantScope(env.tenantId), { storeIds: 'all', days: 7, trigger: 'MANUAL' });
+    expect(await weeklyFanout(d, { tenantIds: [env.tenantId] })).toBe(0);
+    expect(autoChecks).toBe(0);
+    await runDiagnosis(d, { tenantId: env.tenantId, runId: manual.runId });
+    await env.deps.db.store.updateMany({ where: { tenantId: env.tenantId }, data: { status: 'UNBOUND' } });
+    expect(await weeklyFanout(d, { tenantIds: [env.tenantId] })).toBe(0);
+    expect(autoChecks).toBe(0);
+    await env.deps.db.store.updateMany({ where: { tenantId: env.tenantId }, data: { status: 'ACTIVE' } });
+    expect(await weeklyFanout(d, { tenantIds: [env.tenantId] })).toBe(1);
+    expect(autoChecks).toBe(1);
+  });
+
   it('场景 6：关闭每周自动体检或没有配置的租户不执行', async () => {
     const env = await seedDiagnosis();
     const { push, diag } = deps(env);

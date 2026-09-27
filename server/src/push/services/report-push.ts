@@ -12,8 +12,9 @@ export async function pushReport(deps: Pick<PushDeps, 'db' | 'queue' | 'appBaseU
   const run = await deps.db.diagnosisRun.findFirst({ where: { tenantId: scope.tenantId, id: runId, status: 'DONE' } });
   if (!run?.report) return null;
   const report = run.report as unknown as Report;
-  const stores = await deps.db.store.findMany({ where: { tenantId: scope.tenantId, id: { in: run.storeIds } }, select: { name: true } });
-  const storeLabel = stores.length === 1 ? (stores[0]?.name ?? '') : `全部店铺（${stores.length} 家）`;
+  const stores = await deps.db.store.findMany({ where: { tenantId: scope.tenantId, id: { in: run.storeIds } }, select: { id: true, name: true } });
+  const byId = new Map(stores.map((s) => [s.id, s.name]));
+  const storeLabel = storeListLabel(run.storeIds.flatMap((id) => byId.get(id) ?? []));
   const content = reportMessage({
     trigger: run.trigger,
     storeLabel,
@@ -24,4 +25,10 @@ export async function pushReport(deps: Pick<PushDeps, 'db' | 'queue' | 'appBaseU
     url: `${deps.appBaseUrl}/diagnosis/${run.id}`,
   });
   return enqueuePush(deps, scope, { type: 'REPORT', dedupeKey: `report:${run.id}`, refId: run.id, content, switch: run.trigger === 'MANUAL' ? 'report' : 'weeklyAuto' });
+}
+
+/** 体检范围的店铺名：最多列 3 家，更多时「等 N 家」（体检可能只选了部分店铺，不能写成「全部店铺」） */
+export function storeListLabel(names: readonly string[]): string {
+  const head = names.slice(0, 3).join('、');
+  return names.length > 3 ? `${head} 等 ${names.length} 家` : head;
 }

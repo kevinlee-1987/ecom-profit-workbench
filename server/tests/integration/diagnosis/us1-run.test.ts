@@ -105,6 +105,19 @@ describe('一键 AI 体检（007 US1）', () => {
     expect(await runDiagnosis(deps, { tenantId: 'other-tenant', runId: a.runId })).toBe('SKIPPED');
   });
 
+  it('卡死的体检（进行中超过 5 分钟）在下次发起时标为 FAILED（STALE、不扣次数），不会永远占住「同时只有一个」', async () => {
+    const env = await seedDiagnosis();
+    const { deps } = diagnosisDeps(env, { quota: allowAllQuota() });
+    const scope = tenantScope(env.tenantId);
+    const a = await startRun(deps, scope, { storeIds: 'all', days: 7, trigger: 'MANUAL' });
+    await env.deps.db.diagnosisRun.updateMany({ where: { tenantId: env.tenantId, id: a.runId }, data: { status: 'GATHERING', createdAt: new Date(NOW.getTime() - 6 * 60_000) } });
+    const b = await startRun(deps, scope, { storeIds: 'all', days: 7, trigger: 'MANUAL' });
+    expect(b.existing).toBe(false);
+    expect(await getRun(env.deps.db, scope, a.runId)).toMatchObject({ status: 'FAILED', failureCode: 'STALE', charged: false });
+    // 已标为 STALE 的任务之后才被 worker 取到 → 不执行
+    expect(await runDiagnosis(deps, { tenantId: env.tenantId, runId: a.runId })).toBe('SKIPPED');
+  });
+
   it('体检期间店铺 2 正在重算 → rebuildingStoreIds；免费版 7 天体检没有对比期、30 天 → 400', async () => {
     const env = await seedDiagnosis();
     await env.deps.db.storeProfitState.updateMany({ where: { tenantId: env.tenantId, storeId: env.stores[1] as string }, data: { rebuildingRunId: 'r' } });

@@ -1,5 +1,6 @@
 import type { DiagnosisRun, Prisma } from '../../generated/prisma/client.js';
 import type { Db, Tx } from '../../shared/db.js';
+import { isUniqueViolation } from '../../shared/http-error.js';
 import type { TenantScope } from '../../shared/tenant/scope.js';
 
 /**
@@ -8,14 +9,25 @@ import type { TenantScope } from '../../shared/tenant/scope.js';
  */
 export type RunCreate = Omit<Prisma.DiagnosisRunUncheckedCreateInput, 'tenantId' | 'status'>;
 
-const isUniqueViolation = (e: unknown) => typeof e === 'object' && e !== null && 'code' in e && (e as { code: string }).code === 'P2002';
+/** 进行中超过这个时长的体检视为卡死（worker 崩溃、入队失败）：正常体检 55 秒内必定结束 */
+export const STALE_RUN_MS = 5 * 60_000;
+const ACTIVE = ['QUEUED', 'GATHERING', 'WRITING'] as const;
+
+/** 把卡死的体检标为 FAILED（STALE，不扣次数），否则部分唯一索引会让这个租户再也发起不了体检 */
+export async function expireStaleRuns(db: Db, scope: TenantScope, now: Date): Promise<number> {
+  const r = await db.diagnosisRun.updateMany({
+    where: { tenantId: scope.tenantId, status: { in: [...ACTIVE] }, createdAt: { lt: new Date(now.getTime() - STALE_RUN_MS) } },
+    data: { status: 'FAILED', failureCode: 'STALE', charged: false, finishedAt: now },
+  });
+  return r.count;
+}
 
 export async function createRun(db: Db, scope: TenantScope, data: RunCreate): Promise<{ run: DiagnosisRun; existing: boolean }> {
   try {
     return { run: await db.diagnosisRun.create({ data: { ...data, tenantId: scope.tenantId, status: 'QUEUED' } }), existing: false };
   } catch (e) {
     if (!isUniqueViolation(e)) throw e;
-    const active = await db.diagnosisRun.findFirst({ where: { tenantId: scope.tenantId, status: { in: ['QUEUED', 'GATHERING', 'WRITING'] } } });
+    const active = await db.diagnosisRun.findFirst({ where: { tenantId: scope.tenantId, status: { in: [...ACTIVE] } } });
     if (active) return { run: active, existing: true };
     if (data.isoWeek) {
       const weekly = await db.diagnosisRun.findFirst({ where: { tenantId: scope.tenantId, trigger: 'WEEKLY_AUTO', isoWeek: data.isoWeek } });

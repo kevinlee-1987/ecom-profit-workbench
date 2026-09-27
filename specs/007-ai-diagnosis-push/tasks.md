@@ -225,6 +225,7 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 - [ ] T054 按 `specs/007-ai-diagnosis-push/quickstart.md` 的「人工验证」逐项执行（使用真实的 DeepSeek、通义千问和测试群机器人），把结果记录到本文件末尾；抽查 50 份报告核对 SC-002
 - [ ] T055 用 M0/M2 卖家的真实（脱敏）数据校准 `thresholds.ts`，同步修改 contracts/checks.md，并在本文件末尾记录校准前后的阈值和依据
 - [ ] T056 运行 `/code-review high`；因为涉及租户数据、密钥和外部调用，再运行 `/security-review`，修复发现的问题
+  - 进度（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）已完成，10 条问题已修复并补测试；`/security-review` 待运行
 - [ ] T057 实现过程中如有口径、模板或决定变化，同步更新 `specs/007-ai-diagnosis-push/` 下的 contracts 和 data-model，以及本地和线上的 `docs/PRD.md`
 
 ---

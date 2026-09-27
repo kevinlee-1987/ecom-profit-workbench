@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dailyMessage, noticeSyncStale, noticeTransfer, opsAlertMessage, reportMessage, TEST_MESSAGE } from '../../../src/push/templates/index.js';
 import { cutBytes, MAX_BYTES, truncateMarkdown } from '../../../src/push/templates/truncate.js';
+import { storeListLabel } from '../../../src/push/services/report-push.js';
 
 const bytes = (s: string) => Buffer.byteLength(s, 'utf8');
 
@@ -73,5 +74,11 @@ describe('推送消息模板（007 T014）', () => {
     expect(long.includes('�')).toBe(false);
     expect(cutBytes('中文', 4)).toBe('中');
     expect(truncateMarkdown('短消息', link)).toBe(`短消息\n${link}`);
+  });
+
+  it('体检报告的店铺范围：列出店名，超过 3 家写「等 N 家」', () => {
+    expect(storeListLabel(['旗舰店'])).toBe('旗舰店');
+    expect(storeListLabel(['A店', 'B店'])).toBe('A店、B店');
+    expect(storeListLabel(['A', 'B', 'C', 'D', 'E'])).toBe('A、B、C 等 5 家');
   });
 });

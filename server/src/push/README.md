@@ -28,7 +28,7 @@
 | 任务 | 时间 | 幂等 |
 |---|---|---|
 | `push.daily-fanout` | 每天 9:00 | dedupeKey 按日期 |
-| `diagnosis.weekly-fanout` | 每周一 9:00 | `(tenantId, isoWeek)` 唯一索引；本周已执行的租户不再扣每周额度 |
+| `diagnosis.weekly-fanout` | 每周一 9:00–23:00 每小时 | `(tenantId, isoWeek)` 唯一索引；本周已执行的租户不再扣每周额度；没有店铺或正有体检进行中的租户先跳过、下个整点再试 |
 | `push.sync-stale-scan` | 每 10 分钟 | 每段超时一条 SyncStaleNotice |
 | `diagnosis.retention` | 每天 3:30 | 删除 13 个月前的记录 |
 

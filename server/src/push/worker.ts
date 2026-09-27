@@ -13,7 +13,7 @@ import { syncStaleScan } from './jobs/sync-stale-scan.js';
  */
 export const PUSH_SCHEDULES = [
   { id: 'push-daily-fanout', name: 'push.daily-fanout', repeat: { pattern: '0 9 * * *', tz: 'Asia/Shanghai' } },
-  { id: 'diagnosis-weekly-fanout', name: 'diagnosis.weekly-fanout', repeat: { pattern: '0 9 * * 1', tz: 'Asia/Shanghai' } },
+  { id: 'diagnosis-weekly-fanout', name: 'diagnosis.weekly-fanout', repeat: { pattern: '0 9-23 * * 1', tz: 'Asia/Shanghai' } },
   { id: 'push-sync-stale-scan', name: 'push.sync-stale-scan', repeat: { pattern: '*/10 * * * *', tz: 'Asia/Shanghai' } },
   { id: 'diagnosis-retention', name: 'diagnosis.retention', repeat: { pattern: '30 3 * * *', tz: 'Asia/Shanghai' } },
 ] as const;

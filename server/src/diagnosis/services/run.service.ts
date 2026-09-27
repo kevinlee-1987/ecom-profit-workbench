@@ -1,9 +1,10 @@
 import { systemDashboardScope } from '../../dashboard/access.js';
 import { addDays, beijingToday } from '../../dashboard/filter.js';
+import { alert } from '../../shared/alert.js';
 import { HttpError } from '../../shared/http-error.js';
 import type { TenantScope } from '../../shared/tenant/scope.js';
 import { now as clockNow, type DiagnosisDeps } from '../deps.js';
-import { createRun } from '../repo/run.repo.js';
+import { createRun, expireStaleRuns } from '../repo/run.repo.js';
 
 /**
  * 发起体检（007 T023、research R6）：请求线程里只做校验 → 配额预检（不扣）→ 写 QUEUED 的 DiagnosisRun → 入队。
@@ -54,6 +55,7 @@ export async function startRun(deps: DiagnosisDeps, scope: TenantScope, p: Start
     if (!q.ok) throw new HttpError(429, 'QUOTA_EXCEEDED', `本月体检次数已用完，${q.resetAt} 重置`, { resetAt: q.resetAt });
   }
 
+  if ((await expireStaleRuns(deps.db, scope, now)) > 0) await alert(deps.redis, { code: 'DIAGNOSIS_STALE', tenantId: scope.tenantId, details: {} });
   const { period, compare } = periodsFor(p.days, now, visible.visibleFrom);
   const { run, existing } = await createRun(deps.db, scope, {
     trigger: p.trigger,

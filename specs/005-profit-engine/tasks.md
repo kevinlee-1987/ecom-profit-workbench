@@ -274,6 +274,7 @@ description: "Task list for 005-profit-engine"
 - [ ] T078 001 落地后，在 `server/prisma/schema.prisma` 中为 005 各表的 tenantId、storeId 补上指向 Tenant、Store 的外键，执行 `prisma migrate dev --name profit_fk`
 - [X] T079 按 `specs/005-profit-engine/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾
 - [ ] T080 运行 `/code-review high`；因为涉及租户数据，再运行 `/security-review`，修复发现的问题
+  - 进度（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）已完成，10 条问题已修复并补测试；`/security-review` 待运行
 - [ ] T081 实现过程中如有口径或决定变化，同步更新 `specs/005-profit-engine/data-model.md`、`research.md` 和 `docs/PRD.md`「利润口径与成本模型」一节
 
 ---
