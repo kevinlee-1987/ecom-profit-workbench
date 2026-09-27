@@ -7,6 +7,9 @@ import { INGEST_JOB_OPTIONS, INGEST_QUEUE, processPayload, reparsePayload } from
 import { purgeExpiredRaw } from './ingest/jobs/purge.js';
 import { INGEST_EVENTS_QUEUE, subscribeIngestEvents } from './ingest/jobs/purge-handler.js';
 import { EventBus } from './shared/events.js';
+import { createCostDeps } from './costs/factory.js';
+import { COSTS_QUEUE } from './costs/jobs/queue.js';
+import { startCostWorker, subscribeCostEvents } from './costs/worker.js';
 import { startOutboxLoop } from './shared/outbox.js';
 import { LogPurgeAcker } from './shared/purge-ack.js';
 import { reparse } from './ingest/jobs/reparse.js';
@@ -67,18 +70,23 @@ export function startIngestWorker(deps: IngestDeps, concurrency = 4): Worker {
 async function main(): Promise<void> {
   assertNoStubsInProduction();
   const deps = createIngestDeps();
+  const costDeps = createCostDeps(deps);
   const acker = new LogPurgeAcker();
   assertNoStubsInProduction(); // 组装依赖时替身才会登记，再检查一次
   await replayUnemitted(deps);
   const scheduler = new Queue(INGEST_QUEUE, { connection: deps.redis });
   await scheduler.upsertJobScheduler('ingest-sweep-incoming', { pattern: '0 * * * *' }, { name: 'ingest.sweep-incoming' });
   await scheduler.upsertJobScheduler('ingest-purge', { pattern: '30 3 * * *', tz: 'Asia/Shanghai' }, { name: 'ingest.purge' });
+  const costScheduler = new Queue(COSTS_QUEUE, { connection: deps.redis });
+  await costScheduler.upsertJobScheduler('cost-expire-imports', { pattern: '15 * * * *' }, { name: 'cost.expire-imports' });
   startIngestWorker(deps);
+  startCostWorker(costDeps);
   const bus = new EventBus(deps.redis);
   subscribeIngestEvents(bus, deps, acker);
+  subscribeCostEvents(bus, costDeps);
   bus.startWorkers();
   startOutboxLoop(deps.db, deps.redis, bus);
-  safeLog('info', 'worker.started', { queues: [INGEST_QUEUE, INGEST_EVENTS_QUEUE] });
+  safeLog('info', 'worker.started', { queues: [INGEST_QUEUE, INGEST_EVENTS_QUEUE, COSTS_QUEUE] });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

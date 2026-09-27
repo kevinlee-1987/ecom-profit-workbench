@@ -22,6 +22,8 @@ export interface StoreBindingLookup {
    * 业务接口不得调用——业务请求的租户只能来自会话（宪章原则 II）。
    */
   ownerOfStore(storeId: string): Promise<string | null>;
+  /** 该租户下的全部店铺（004 共用成本「影响 N 个店铺」、成本模板） */
+  listStores(scope: TenantScope): Promise<StoreBinding[]>;
 }
 
 /**
@@ -45,6 +47,10 @@ export class InMemoryStoreBindingLookup implements StoreBindingLookup {
 
   async getBinding(scope: TenantScope, storeId: string): Promise<StoreBinding | null> {
     return this.bindings.find((b) => b.storeId === storeId && b.tenantId === scope.tenantId) ?? null;
+  }
+
+  async listStores(scope: TenantScope): Promise<StoreBinding[]> {
+    return this.bindings.filter((b) => b.tenantId === scope.tenantId);
   }
 
   async ownerOfStore(storeId: string): Promise<string | null> {
