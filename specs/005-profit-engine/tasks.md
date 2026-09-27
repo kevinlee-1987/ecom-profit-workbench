@@ -168,7 +168,7 @@ description: "Task list for 005-profit-engine"
 ### 接入（依赖 Phase 2B 和 T035）
 
 - [ ] T049 [US2] 在 `server/prisma/schema.prisma` 中新增 ProductBreakeven（C9）和 PlanProfitability（C10），然后执行 `prisma migrate dev --name profit_us2`
-- [ ] T050 [US2] 实现 `server/src/profit/repo/breakeven.repo.ts` 和 `server/src/profit/jobs/breakeven.ts`：按窗口 [1, 7, 14, 30] 天计算；窗口内没有数据时扩到 30 天，并记录 effectiveWindowDays；把 breakeven 接到 aggregate-daily 之后的链上（修改 `server/src/profit/jobs/events.ts`）
+- [ ] T050 [US2] 实现 `server/src/profit/repo/breakeven.repo.ts` 和 `server/src/profit/jobs/breakeven.ts`：按窗口 [1, 7, 14, 30] 天计算，统计期按北京时间截止到昨天、不含今天（contracts/profit-api.md）；窗口内没有数据时扩到 30 天，并记录 effectiveWindowDays；把 breakeven 接到 aggregate-daily 之后的链上（修改 `server/src/profit/jobs/events.ts`）
 - [ ] T051 [US2] 在 `server/src/profit/services/profit-query.service.ts` 中新增 breakeven 查询，返回格式与 contracts/profit-api.md 的 `GET /api/profit/breakeven` 一致
 - [ ] T052 [US2] 编写 `server/tests/integration/profit/us2-breakeven.test.ts`：灌入推广和订单数据后，PlanProfitability 的判定与单元测试的期望值一致
 
@@ -294,6 +294,12 @@ description: "Task list for 005-profit-engine"
 
 ---
 
+## Phase 11: 来自 007 的配套任务
+
+- [ ] T088 扩展 `server/src/shared/alert.ts`（T075），供 007 挂载运营群出口（007 research R12）：定义告警载荷类型 `OpsAlert = {code, reportKind?, fields?, storeCount, count, firstAt, lastAt}`（不允许携带金额等经营数据字段）；新增 `registerAlertSink(sink: {name, send(alert: OpsAlert): Promise<void>})`；合并窗口（003 research R12，30 分钟）中首次发生时立即调用各 sink，窗口结束时如次数有增加再调用一次；sink 抛错只写日志，不影响业务流程；同时编写 `server/tests/unit/shared/alert-sink.test.ts`
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -358,7 +364,7 @@ T036 repo | T041 query service | T042 config service
 
 ## Notes
 
-- 共 87 个任务（T082–T083 是为 001 新增的配套任务，T084–T087 是为 006 新增的配套任务）。[P] 表示改的是不同文件且没有未完成的依赖
+- 共 88 个任务（T082–T083 是为 001 新增的配套任务，T084–T087 是为 006 新增的配套任务，T088 是为 007 新增的配套任务）。[P] 表示改的是不同文件且没有未完成的依赖
 - 每完成一个任务或一组逻辑任务就提交一次
 - 所有 schema 变更都用 `prisma migrate dev`
 - 禁止出现 `any`，禁止用 float 表示金额

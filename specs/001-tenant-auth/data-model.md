@@ -83,8 +83,8 @@ ACTIVE ─────┼──▶ UNBOUND ──(重新绑定：新建 ACTIVE �
 ```
 
 ### PurgeAck（research R10）
-`tenantId, storeId?（tenant.purge 时为空）, module: ingest | costs | profit, ackedAt`；唯一键 (tenantId, storeId, module)。
-三个模块都确认后，才设置 Store.purgedAt（或完成租户的删除）。
+`tenantId, storeId?（tenant.purge 时为空）, module: ingest | costs | profit | diagnosis, ackedAt`；唯一键 (tenantId, storeId, module)。
+四个模块都确认后，才设置 Store.purgedAt（或完成租户的删除）。
 
 ### StoreTransferAudit
 `id, platform, platformStoreId, fromTenantId, fromStoreId, toTenantId, toStoreId, actorUserId?, approvedByOperatorId?, reason, at`；
@@ -101,13 +101,13 @@ ACTIVE ─────┼──▶ UNBOUND ──(重新绑定：新建 ACTIVE �
 
 ### Plan（种子数据）
 `code: BETA | FREE | PAID_1 | PAID_2 | PAID_3, name, limits JSON`，其中 limits 为
-`{maxStores, visibleDays, aiDiagnosisPerMonth, rebuildPerMonth, uploadsPerHourPerStore}`，没有值的额度表示不限。
+`{maxStores, visibleDays, aiDiagnosisPerMonth, autoDiagnosisPerWeek, rebuildPerMonth, uploadsPerHourPerStore}`，没有值的额度表示不限。
 
-| code | maxStores | visibleDays | aiDiagnosisPerMonth | 说明 |
-|---|---|---|---|---|
-| BETA | 20 | 不限 | 不限 | 内测 |
-| FREE | 1 | 7 | 3 | |
-| PAID_1 / PAID_2 / PAID_3 | 1 / 5 / 20 | 不限 | 定价确定后配置 | |
+| code | maxStores | visibleDays | aiDiagnosisPerMonth | autoDiagnosisPerWeek | 说明 |
+|---|---|---|---|---|---|
+| BETA | 20 | 不限 | 不限 | 1 | 内测 |
+| FREE | 1 | 7 | 3 | 1 | |
+| PAID_1 / PAID_2 / PAID_3 | 1 / 5 / 20 | 不限 | 定价确定后配置 | 1 | |
 
 ### TenantPlan
 `tenantId, planCode, effectiveFrom, setByOperatorId, reason`；取当前生效的最新一条。

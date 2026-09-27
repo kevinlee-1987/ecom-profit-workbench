@@ -269,6 +269,13 @@ description: "Task list for 006-profit-dashboard"
 
 ---
 
+## Phase 11: 来自 007 的配套任务
+
+- [ ] T067 在 `server/src/dashboard/access.ts` 中新增 `systemDashboardScope(tenantId, storeIds?)`（research R3，007 research R2）：供 worker 中没有会话的场景使用；只含本租户 ACTIVE 店铺，传入的 storeIds 中有不属于或非 ACTIVE 的店铺时抛 `DashboardHttpError(404)`；visibleFrom 照常按套餐计算；`canWrite` 全为 false；不能从任何 Route Handler 调用（加一条测试扫描 `web/app/**`，确认没有引用它）；同时在 T017 的测试中补充用例
+- [ ] T068 在 T021 的 `web/app/(app)/dashboard/layout.tsx` 中增加体检入口插槽（contracts/pages.md 第 2 节第 5 项）：渲染 `web/components/dashboard/DashboardExtras.tsx`，把筛选栏当前选中的店铺作为 props 传入；007 的 `DiagnoseEntry` 在这个组件中挂载，007 未实现时该组件为空
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -332,7 +339,7 @@ T022 (US1) | T029 (US2) | T035 (US3) | T041 (US4) | T047 (US5) | T052 (US6)
 
 ## Notes
 
-- 共 66 个任务。另在上游新增配套任务：005 T084–T087、004 T049
+- 共 68 个任务（T067–T068 是为 007 新增的配套任务）。另在上游新增配套任务：005 T084–T087、004 T049
 - [P] 表示改的是不同文件且没有未完成的依赖
 - 每完成一个任务或一组逻辑任务就提交一次
 - 看板不新增任何数据库表；需要改 schema 的只有 005 T084、T085（由 005 执行，用 `prisma migrate dev`）

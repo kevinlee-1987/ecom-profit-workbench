@@ -8,7 +8,7 @@
 | `SessionResolver` | 003 T022 | `server/src/auth/session-resolver.ts` | 按 research R1、R2 从 `sid` 解析出 `{userId, tenantId, role}`；成员关系不存在时返回 401 | 003 T029、004 T014、005 T044 的跨租户测试 | 003 T062 |
 | `DeviceTokenResolver`（原来是 002 fake-001 + `VITE_DEV_DEVICE_TOKEN`） | 002 T015、T017 | `server/src/auth/device-token-resolver.ts` | 按 research R3；撤销、过期或成员关系不存在时返回 401 | 002 T016、T021 的端到端测试（改为连接真实服务端） | 002 T042 |
 | `StoreBindingLookup` | 003 T021 | `server/src/tenancy/store-lookup.ts` | storeId 必须属于 scope.tenantId，并且 status = ACTIVE、syncEnabled = true，才允许上传；platformStoreId 必须与记录一致 | 003 T028、T037 | 003 T062 |
-| `QuotaChecker` | 003 T008（005 T073 复用） | `server/src/tenancy/quota.ts` | 按 research R11：checkUpload、checkRebuild、checkBind、checkAiDiagnosis；运营方发起的操作不计配额 | 003 T028（429）、005 T069 | 003 T062、005 T077 |
+| `QuotaChecker` | 003 T008（005 T073 复用） | `server/src/tenancy/quota.ts` | 按 research R11：checkUpload、checkRebuild、checkBind、peekAiDiagnosis / consumeAiDiagnosis、checkAutoDiagnosis；运营方发起的操作不计配额 | 003 T028（429）、005 T069、007 T058 | 003 T062、005 T077、007 T058 |
 | `AdminAuth` | 003 T057 | `server/src/auth/operator-auth.ts` | 运营方会话，必须通过 TOTP；业务接口不接受运营方会话 | 003 T055 | 003 T062 |
 | `PermissionChecker`（AllowAll / DenyAll） | 004 T005 | `server/src/shared/permissions.ts` | 按 contracts/permissions.md 的矩阵 | 004 T043 | 004 T045 |
 | `VisibleRangeProvider`（返回 null，即不限） | 006 `server/src/dashboard/stubs/visible-range.ts` | `server/src/tenancy/visible-from.ts`（T046） | 返回当前套餐允许查看的最早日期（FR-023） | 006 T066 的套餐截取测试（免费版请求 8 天前的数据被截取） | 006 T066 |

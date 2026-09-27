@@ -36,6 +36,7 @@
   2. `PermissionChecker.can(scope, userId, 'dashboard.read')`，不通过返回 403
   3. 请求中的每个 `storeId` 都必须属于该租户，并且店铺状态为 ACTIVE（UNBOUND、PENDING_DELETE、TRANSFERRED_OUT 和已永久删除的都不算）；**任何一个不满足，整个请求返回 404**，与店铺不存在时完全一致
   4. 返回 `DashboardScope { tenantId, userId, role, storeIds, visibleFrom, canWrite: {cost, sellerFee} }`
+  另外提供 `systemDashboardScope(tenantId, storeIds?)`，供 worker 中没有会话的场景使用（007 的体检和每日摘要）：只含 ACTIVE 店铺，visibleFrom 照常按套餐计算，canWrite 全为 false
   页面在 401 时跳转登录，在 404 时显示「店铺不存在」。
 - **Rationale**: 宪章原则 II；「用 404 不用 403」沿用 005 profit-api 的约定，避免泄露其他租户店铺是否存在。
 

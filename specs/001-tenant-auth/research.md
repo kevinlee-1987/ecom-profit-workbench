@@ -108,7 +108,8 @@
   - `QuotaChecker` 的正式实现：
     - `checkUpload`：店铺 ACTIVE 且 syncEnabled，并且没有超过每小时的频率
     - `checkRebuild`：本月全量重建次数没有用完
-    - `checkAiDiagnosis`：供 007 使用
+    - `peekAiDiagnosis`（只检查不扣减）+ `consumeAiDiagnosis`（原子扣减）：供 007 使用，007 在体检成功生成报告后才扣减（007 research R6）
+    - `checkAutoDiagnosis`：校验每周自动体检额度 `autoDiagnosisPerWeek`，供 007 使用
     - `checkBind`：店铺数没有超过上限
   - `visibleFrom(scope)`：返回当前套餐允许查看的最早日期（FR-023），**005 的查询服务和 006 看板必须用它限制查询范围**
   - 降级（FR-024）：店铺数超出上限时，把最早绑定的店铺以外的店铺设为 syncEnabled = false，并通知所有者去选择保留哪几家

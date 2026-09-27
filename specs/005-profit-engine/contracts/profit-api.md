@@ -42,6 +42,8 @@ Query: `storeId`、`from`、`to`、`limit`。
 ### `GET /api/profit/breakeven`
 Query: `storeIds`、`window=1|7|14|30`（默认 7）。
 
+统计期按北京时间**截止到昨天**，只包含完整的天，不含今天：`window=1` 就是昨天这一整天，`window=7` 是昨天往前 7 天。今天的推广花费只通过实时快照展示（006 FR-010），不进入任何统计期结果。
+
 ```json
 {
   "products": [{ "productId": "...", "breakevenRoi": "4.00000000", "prePromoMargin": "0.25000000",

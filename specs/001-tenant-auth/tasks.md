@@ -60,7 +60,7 @@ description: "Task list for 001-tenant-auth"
 - [ ] T010 实现 `server/src/auth/session-resolver.ts`（research R2），实现 003 的 `SessionResolver` 接口：由 `sid` 查出 Session，join Membership 和 User，返回 `{userId, tenantId, role}`；成员关系不存在时，清空 activeTenantId 并抛 401 `TENANT_ACCESS_REVOKED`；User.status 不是 ACTIVE 时抛 401 `USER_DISABLED`；**不做缓存**
 - [ ] T011 创建 `server/src/shared/providers.ts`：集中登记各个接口使用哪个实现（SessionResolver、DeviceTokenResolver、StoreBindingLookup、QuotaChecker、AdminAuth、PermissionChecker）。生产环境只能使用正式实现；替身只能在测试中显式注入。同时修改 003 T008 的 `assertNoStubsInProduction()`，让它读取这张登记表
 - [ ] T012 [P] 实现 `server/src/shared/permissions.ts`：权限矩阵和 action 列表与 contracts/permissions.md 完全一致，`PermissionChecker.can(scope, userId, action)` 按矩阵判断（`canManageCosts` 映射为 `cost.write`）；同时编写 `server/tests/unit/shared/permissions.test.ts`，每一格都有断言
-- [ ] T013 [P] 实现 `server/src/tenancy/plans.ts` 和 `server/prisma/seed.ts`：写入 Plan 种子数据 BETA、FREE、PAID_1、PAID_2、PAID_3，额度与 data-model §5 的表一致（FREE 为「maxStores 1、visibleDays 7、aiDiagnosisPerMonth 3」）；实现 `getCurrentPlan(scope)`
+- [ ] T013 [P] 实现 `server/src/tenancy/plans.ts` 和 `server/prisma/seed.ts`：写入 Plan 种子数据 BETA、FREE、PAID_1、PAID_2、PAID_3，额度与 data-model §5 的表一致（FREE 为「maxStores 1、visibleDays 7、aiDiagnosisPerMonth 3、autoDiagnosisPerWeek 1」，所有套餐的 autoDiagnosisPerWeek 都是 1，供 007 使用）；实现 `getCurrentPlan(scope)`
 - [ ] T014 实现 `web/middleware.ts`（research R12）。它跑在边缘运行时、不能访问数据库，所以只做粗筛：
   - `(app)` 下的页面和业务 `/api/**` 必须带 `sid` 且不能带 `op_sid`
   - `/admin/**` 和 `/api/admin/**` 只接受 `op_sid`
@@ -144,7 +144,7 @@ description: "Task list for 001-tenant-auth"
 
 **Independent Test**: quickstart 2.6、2.7；US4-1 到 US4-5
 
-- [ ] T032 [US4] 在 `server/prisma/schema.prisma` 中新增 Store、StoreTransferAudit 和 PurgeAck（`tenantId, storeId?, module: ingest | costs | profit, ackedAt`，唯一键 (tenantId, storeId, module)），字段与 data-model §3 一致，执行 `prisma migrate dev --name tenancy_stores`。在迁移 SQL 中手写：
+- [ ] T032 [US4] 在 `server/prisma/schema.prisma` 中新增 Store、StoreTransferAudit 和 PurgeAck（`tenantId, storeId?, module: ingest | costs | profit | diagnosis, ackedAt`，唯一键 (tenantId, storeId, module)），字段与 data-model §3 一致，执行 `prisma migrate dev --name tenancy_stores`。在迁移 SQL 中手写：
   - 部分唯一索引「`status = 'ACTIVE'` 时 (platform, platformStoreId) 唯一」
   - 索引 StoreTransferAudit (platform, platformStoreId, at DESC)
 - [ ] T033 [P] [US4] 编写 `server/tests/unit/tenancy/store-state.test.ts`：店铺状态机中的所有合法和非法迁移；冷却期边界（6 天 23 小时算在冷却期内，7 天整不算）
@@ -157,11 +157,11 @@ description: "Task list for 001-tenant-auth"
 - [ ] T035 [US4] 实现 `server/src/tenancy/store-lookup.ts`，这是 003 `StoreBindingLookup` 的正式实现：只有 storeId 属于 scope.tenantId、status = ACTIVE、syncEnabled = true，并且 platformStoreId 与记录一致时才放行，否则分别返回 404、409 STORE_BINDING_MISMATCH 或 403 SYNC_PAUSED；在 T011 的登记表中注册
 - [ ] T036 [US4] 实现 `server/src/tenancy/purge.ts`：
   - 每天运行的任务 `tenant.purge-due`：找出 deleteAfter 已到期的 PENDING_DELETE 店铺，通过 outbox 发出 `store.purge {tenantId, storeId}`
-  - `purgeAck(tenantId, storeId, module)`：写入 PurgeAck；ingest、costs、profit 三个模块都确认后，设置 Store.purgedAt 并写 AuditLog `store.purged`
+  - `purgeAck(tenantId, storeId, module)`：写入 PurgeAck；ingest、costs、profit、diagnosis 四个模块都确认后，设置 Store.purgedAt 并写 AuditLog `store.purged`
   - 超过 24 小时仍有模块没有确认时告警
   - 在 `server/src/worker.ts` 中注册
 - [ ] T037 [US4] 实现 Route Handler `web/app/api/stores/**`（按 contracts/http-api.md 的「店铺」一节，同时支持会话和设备令牌两种身份），以及页面 `web/app/(app)/settings/stores/page.tsx`：店铺列表、解绑（可选择是否删除数据，并写明 30 天内可以撤销）、撤销删除
-- [ ] T038 [US4] 编写 `server/tests/integration/tenancy/us4-stores.test.ts`：quickstart 2.6、2.7；转移后 1 分钟内原租户的 Notification 已写入、`store.transferred` 已发出（SC-004）；把 003、004、005 的 purge 处理替换为桩，检查三个模块都 ack 之后才设置 purgedAt；重复投递同一个 purge 事件时幂等
+- [ ] T038 [US4] 编写 `server/tests/integration/tenancy/us4-stores.test.ts`：quickstart 2.6、2.7；转移后 1 分钟内原租户的 Notification 已写入、`store.transferred` 已发出（SC-004）；把 003、004、005、007 的 purge 处理替换为桩，检查四个模块都 ack 之后才设置 purgedAt；重复投递同一个 purge 事件时幂等
 
 ---
 
@@ -202,7 +202,9 @@ description: "Task list for 001-tenant-auth"
 - [ ] T045 [US6] 实现 `server/src/tenancy/quota.ts`，这是 `QuotaChecker` 的正式实现（research R11）：
   - `checkBind`：按店铺数上限
   - `checkUpload`：店铺为 ACTIVE 且 syncEnabled，并且没有超过每小时的上传频率（Redis）
-  - `checkRebuild`、`checkAiDiagnosis`：用 UsageCounter 原子扣减 `UPDATE ... WHERE count < limit RETURNING`
+  - `checkRebuild`：用 UsageCounter 原子扣减 `UPDATE ... WHERE count < limit RETURNING`
+  - `peekAiDiagnosis`：只检查本月剩余次数，不扣减，返回 resetAt；`consumeAiDiagnosis(scope, tx)`：在调用方的事务中原子扣减（007 research R6）
+  - `checkAutoDiagnosis`：按 `autoDiagnosisPerWeek` 以自然周（北京时间周一开始）为周期原子扣减
 
   在 T011 的登记表中注册
 - [ ] T046 [P] [US6] 实现 `server/src/tenancy/visible-from.ts` 的 `visibleFrom(scope)`：返回「今天 − visibleDays + 1」，visibleDays 不限时返回 null；供 005 T083 和 006 使用
@@ -243,7 +245,7 @@ description: "Task list for 001-tenant-auth"
 
 - [ ] T056 [P] 实现账号设置：`web/app/api/me/**`（资料、更换手机号需验证新旧两个号码并在成功后撤销全部会话、注销账号时本人是所有者则返回 409 `OWNS_TENANT`、通知列表和已读），以及页面 `web/app/(app)/settings/account/page.tsx` 和通知中心；同时编写集成测试
 - [ ] T057 实现注销租户：`POST /api/tenants/current/delete` 和 `.../cancel`，把租户改为 PENDING_DELETE 并设置 deleteAfter；到期后，先对全部店铺走 T036 的 purge 流程，再通过 outbox 发出 `tenant.purge`，删除成员、邀请、设备令牌、会话中的 activeTenantId，AuditLog 保留；同时编写集成测试
-- [ ] T058 按 contracts/stub-replacements.md 逐项替换替身：在 T011 的登记表中切换为正式实现，连接真实服务端重跑 002–005 的集成测试和端到端测试；把 002 T042、003 T062、004 T045、005 T077、006 T066 标记为完成；在生产配置下启动 web 和 worker，确认 `assertNoStubsInProduction` 没有报错（SC-006）
+- [ ] T058 按 contracts/stub-replacements.md 逐项替换替身：在 T011 的登记表中切换为正式实现，连接真实服务端重跑 002–005 的集成测试和端到端测试；把 002 T042、003 T062、004 T045、005 T077、006 T066、007 T058 标记为完成；在生产配置下启动 web 和 worker，确认 `assertNoStubsInProduction` 没有报错（SC-006）
 - [ ] T059 [P] 编写 `server/src/auth/README.md` 和 `server/src/tenancy/README.md`：说明身份的来源（会话、设备令牌、运营方会话）、权限矩阵的维护方式、店铺状态机、删除流程和 purge 确认、套餐额度的配置方式；在 `docs/deploy.md` 中补充短信签名、微信开放平台、运营方账号的初始化步骤
 - [ ] T060 按 `specs/001-tenant-auth/quickstart.md` 的第 1–2 节逐项验证，把结果记录到本文件末尾；资质就绪后，按第 3 节完成人工验收（SC-001）
 - [ ] T061 [P] 编写 `server/tests/integration/auth/write-endpoints-guarded.test.ts`（research R8）：枚举 `web/app/api/**` 下所有带 POST、PUT、PATCH、DELETE 的 Route Handler，用 VIEWER 身份逐个调用，断言都返回 403，只有 permissions.md 中允许 VIEWER 的 action 例外；另外，没有经过 `withUser` 或 `withOperator` 包装的 Route Handler 直接判为测试失败

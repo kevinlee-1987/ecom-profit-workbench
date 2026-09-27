@@ -18,6 +18,9 @@
 | `tenant.delete` | ✓ | | | 001 |
 | `device.revokeOthers` | ✓ | ✓ | | 001 |
 | `aiDiagnosis.run` | ✓ | ✓ | ✓ | 007（仍然受配额限制） |
+| `aiDiagnosis.read`（查看体检历史和报告） | ✓ | ✓ | ✓ | 007 |
+| `push.configure`（设置、修改、删除企业微信 Webhook，发送测试消息） | ✓ | ✓ | | 007 |
+| `push.read`（查看是否已配置、脱敏地址、开关和最近结果） | ✓ | ✓ | ✓ | 007 |
 
 - 只读成员（VIEWER）连接的插件**不能上传**。插件拿到的是只读用户的令牌时，同步会返回 403；插件提示「请让管理员连接插件」。
 - 新增 action 时，必须同时修改这张表、`permissions.ts` 和对应的测试。
