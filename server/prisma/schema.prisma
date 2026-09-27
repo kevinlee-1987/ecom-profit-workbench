@@ -728,3 +728,304 @@ model UnmatchedBillFlow {
   @@unique([tenantId, billFlowId])
   @@index([tenantId, storeId, bizDate])
 }
+
+// ———————————————————— 001 租户、账号与登录 ————————————————————
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+  DELETED
+}
+
+/// 卖家账号（001 data-model §1）。全局身份表，没有 tenantId
+model User {
+  id            String     @id @default(uuid())
+  /// 手机号 AES-256-GCM 密文
+  phoneEnc      String
+  /// HMAC-SHA256，唯一，用于查找
+  phoneHash     String     @unique
+  /// 138****1234，用于展示和日志
+  phoneMasked   String
+  wechatUnionId String?    @unique
+  nickname      String     @db.VarChar(30)
+  status        UserStatus @default(ACTIVE)
+  lastTenantId  String?
+  createdAt     DateTime   @default(now())
+}
+
+/// 协议同意记录（FR-002），每次同意追加一条
+model ConsentRecord {
+  id         String   @id @default(uuid())
+  userId     String
+  /// TERMS / PRIVACY
+  docType    String
+  docVersion String
+  acceptedAt DateTime @default(now())
+  ip         String?
+
+  @@index([userId, docType])
+}
+
+/// 用户会话（research R1）：Cookie sid 中是随机令牌，这里只存哈希
+model Session {
+  id             String   @id @default(uuid())
+  tokenHash      String   @unique
+  userId         String
+  activeTenantId String?
+  createdAt      DateTime @default(now())
+  lastSeenAt     DateTime @default(now())
+  expiresAt      DateTime
+  userAgent      String?
+  ip             String?
+
+  @@index([userId])
+}
+
+enum TenantStatus {
+  ACTIVE
+  PENDING_DELETE
+}
+
+/// 租户（001 data-model §2）：id 就是 002–007 中的 tenantId
+model Tenant {
+  id          String       @id @default(uuid())
+  name        String       @db.VarChar(40)
+  ownerUserId String
+  status      TenantStatus @default(ACTIVE)
+  deleteAfter DateTime?
+  createdAt   DateTime     @default(now())
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  VIEWER
+}
+
+/// 成员关系；每个租户恰好一个 OWNER（部分唯一索引保证最多一个，服务层保证至少一个）
+model Membership {
+  id         String     @id @default(uuid())
+  tenantId   String
+  userId     String
+  role       MemberRole
+  invitedBy  String?
+  joinedAt   DateTime   @default(now())
+  /// 预留，本期始终为空（可以看到全部店铺）
+  storeScope Json?
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+}
+
+/// 套餐（种子数据）；limits 中没有值的额度表示不限
+model Plan {
+  code   String @id
+  name   String
+  limits Json
+}
+
+/// 租户的套餐，取当前生效的最新一条
+model TenantPlan {
+  id              String   @id @default(uuid())
+  tenantId        String
+  planCode        String
+  effectiveFrom   DateTime
+  setByOperatorId String?
+  reason          String
+  createdAt       DateTime @default(now())
+
+  @@index([tenantId, effectiveFrom])
+}
+
+/// 按月计的用量（AI 体检、全量重建），原子扣减
+model UsageCounter {
+  id          String   @id @default(uuid())
+  tenantId    String
+  /// AI_DIAGNOSIS / REBUILD
+  metric      String
+  periodStart DateTime @db.Date
+  count       Int      @default(0)
+
+  @@unique([tenantId, metric, periodStart])
+}
+
+/// 统一审计日志（research R13，只追加）；before / after 中不能出现手机号明文
+model AuditLog {
+  id         String   @id @default(uuid())
+  tenantId   String?
+  /// USER / OPERATOR / SYSTEM
+  actorType  String
+  actorId    String
+  action     String
+  targetType String
+  targetId   String
+  before     Json?
+  after      Json?
+  reason     String?
+  at         DateTime @default(now())
+
+  @@index([tenantId, at])
+  @@index([action, at])
+}
+
+/// 站内通知（research R15）
+model Notification {
+  id        String    @id @default(uuid())
+  tenantId  String
+  userId    String?
+  type      String
+  payload   Json
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+
+  @@index([tenantId, userId, createdAt])
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+/// 成员邀请（按手机号，7 天有效）
+model Invitation {
+  id        String           @id @default(uuid())
+  tenantId  String
+  phoneHash String
+  phoneMasked String
+  role      MemberRole
+  invitedBy String
+  expiresAt DateTime
+  status    InvitationStatus @default(PENDING)
+  createdAt DateTime         @default(now())
+
+  @@index([phoneHash, status])
+  @@index([tenantId, status])
+}
+
+enum OwnershipTransferStatus {
+  PENDING
+  ACCEPTED
+  CANCELLED
+}
+
+model OwnershipTransfer {
+  id         String                  @id @default(uuid())
+  tenantId   String
+  fromUserId String
+  toUserId   String
+  status     OwnershipTransferStatus @default(PENDING)
+  createdAt  DateTime                @default(now())
+  decidedAt  DateTime?
+
+  @@index([tenantId, status])
+}
+
+enum StoreStatus {
+  ACTIVE
+  UNBOUND
+  TRANSFERRED_OUT
+  PENDING_DELETE
+}
+
+/// 店铺（research R9、R10）：转移时原记录改为 TRANSFERRED_OUT，并为新租户新建一条
+model Store {
+  id                   String      @id @default(uuid())
+  tenantId             String
+  platform             String
+  platformStoreId      String
+  name                 String      @db.VarChar(100)
+  status               StoreStatus
+  syncEnabled          Boolean     @default(true)
+  boundBy              String
+  boundAt              DateTime    @default(now())
+  transferredToStoreId String?
+  deleteAfter          DateTime?
+  purgedAt             DateTime?
+
+  @@index([tenantId, status])
+  @@index([platform, platformStoreId])
+}
+
+/// 店铺转移记录（冷却期查询）
+model StoreTransferAudit {
+  id                   String   @id @default(uuid())
+  platform             String
+  platformStoreId      String
+  fromTenantId         String
+  fromStoreId          String
+  toTenantId           String
+  toStoreId            String
+  actorUserId          String?
+  approvedByOperatorId String?
+  reason               String
+  at                   DateTime @default(now())
+
+  @@index([platform, platformStoreId, at(sort: Desc)])
+}
+
+/// 各模块对 purge 的确认；全部确认后才记为已清除
+model PurgeAck {
+  id       String   @id @default(uuid())
+  tenantId String
+  /// 为空表示 tenant.purge
+  storeKey String
+  /// ingest / costs / profit / diagnosis
+  module   String
+  ackedAt  DateTime @default(now())
+
+  @@unique([tenantId, storeKey, module])
+}
+
+/// 插件设备令牌（research R3）
+model DeviceToken {
+  id            String    @id @default(uuid())
+  tokenHash     String    @unique
+  tenantId      String
+  userId        String
+  deviceLabel   String    @db.VarChar(40)
+  extensionId   String
+  createdAt     DateTime  @default(now())
+  lastSeenAt    DateTime  @default(now())
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  revokedReason String?
+
+  @@index([tenantId, userId])
+}
+
+/// 运营方账号（research R12），与卖家账号完全分开
+model OperatorAccount {
+  id            String   @id @default(uuid())
+  username      String   @unique
+  passwordHash  String
+  totpSecretEnc String
+  status        String   @default("ACTIVE")
+  createdAt     DateTime @default(now())
+}
+
+model OperatorSession {
+  id             String    @id @default(uuid())
+  tokenHash      String    @unique
+  operatorId     String
+  totpVerifiedAt DateTime?
+  createdAt      DateTime  @default(now())
+  lastSeenAt     DateTime  @default(now())
+  expiresAt      DateTime
+  ip             String?
+}
+
+/// 一次性登录链接（research R7）：24 小时有效，只能使用一次
+model OneTimeLoginLink {
+  id                  String    @id @default(uuid())
+  tokenHash           String    @unique
+  phoneHash           String
+  phoneEnc            String
+  tenantName          String?
+  createdByOperatorId String
+  expiresAt           DateTime
+  usedAt              DateTime?
+  createdUserId       String?
+  createdAt           DateTime  @default(now())
+}

@@ -12,7 +12,18 @@ export class TenantScopeError extends Error {
 }
 
 /** 不属于任何租户的表（例如运营方账号）。新增时必须在 code review 中说明理由 */
-export const GLOBAL_MODELS: ReadonlySet<string> = new Set<string>([]);
+export const GLOBAL_MODELS: ReadonlySet<string> = new Set<string>([
+  // 001 的全局身份与配置表：它们本身就是租户隔离的依据，不是业务数据（001 data-model 开头的约定）
+  'User',
+  'ConsentRecord',
+  'Session',
+  'Tenant',
+  'Plan',
+  'StoreTransferAudit',
+  'OperatorAccount',
+  'OperatorSession',
+  'OneTimeLoginLink',
+]);
 
 const WHERE_OPS = new Set([
   'findUnique',

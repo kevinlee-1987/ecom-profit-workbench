@@ -16,6 +16,8 @@ export default defineConfig({
       S3_FORCE_PATH_STYLE: 'true',
       MAX_UPLOAD_MB: '1',
       ADMIN_TOKEN: 'test-admin-token-0123456789',
+      // 测试中显式打开开发身份替身（Bearer dev:<tenantId>:<userId>），生产环境无效
+      DEV_AUTH: '1',
       DEV_STORE_BINDINGS: JSON.stringify([
         { storeId: 'web-s1', tenantId: 'webT1', platform: 'PDD', platformStoreId: 'PDD-WEB-1', status: 'ACTIVE', syncEnabled: true },
       ]),

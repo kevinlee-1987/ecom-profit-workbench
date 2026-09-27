@@ -27,9 +27,9 @@ description: "Task list for 001-tenant-auth"
 
 ## Phase 1: Setup
 
-- [ ] T001 在 `server/package.json` 中加入依赖：argon2、TOTP 库、腾讯云短信 SDK、腾讯云验证码 SDK。版本先用 Context7 核对后锁定
-- [ ] T002 [P] 在 `server/.env.example` 中加入 `PHONE_ENC_KEY`、`PHONE_HMAC_KEY`、`SMS_SENDER=console|tencent`、`TENCENT_SMS_*`、`CAPTCHA=allow|tencent`、`WECHAT_APPID`、`WECHAT_SECRET`、`AUTH_WECHAT_ENABLED`、`AUTH_ONE_TIME_LINK_ENABLED`、`EXTENSION_ID_ALLOWLIST`、`TERMS_VERSION`、`PRIVACY_VERSION`、`DEFAULT_PLAN=BETA`；实现 `server/src/auth/config.ts`：用 zod 校验这些配置，生产环境缺少必需项时启动失败
-- [ ] T003 [P] 在 `server/vitest.config.ts` 中加入 `tests/unit/{auth,tenancy}/**`、`tests/unit/shared/permissions.test.ts`、`tests/integration/{auth,tenancy}/**`
+- [X] T001 在 `server/package.json` 中加入依赖：argon2、TOTP 库、腾讯云短信 SDK、腾讯云验证码 SDK。版本先用 Context7 核对后锁定
+- [X] T002 [P] 在 `server/.env.example` 中加入 `PHONE_ENC_KEY`、`PHONE_HMAC_KEY`、`SMS_SENDER=console|tencent`、`TENCENT_SMS_*`、`CAPTCHA=allow|tencent`、`WECHAT_APPID`、`WECHAT_SECRET`、`AUTH_WECHAT_ENABLED`、`AUTH_ONE_TIME_LINK_ENABLED`、`EXTENSION_ID_ALLOWLIST`、`TERMS_VERSION`、`PRIVACY_VERSION`、`DEFAULT_PLAN=BETA`；实现 `server/src/auth/config.ts`：用 zod 校验这些配置，生产环境缺少必需项时启动失败
+- [X] T003 [P] 在 `server/vitest.config.ts` 中加入 `tests/unit/{auth,tenancy}/**`、`tests/unit/shared/permissions.test.ts`、`tests/integration/{auth,tenancy}/**`
 
 ---
 
@@ -37,31 +37,31 @@ description: "Task list for 001-tenant-auth"
 
 **Purpose**: 核心表、令牌与手机号加密、审计、通知、会话与会话解析、正式实现的注册表、权限矩阵、套餐种子、路由中间件
 
-- [ ] T004 在 `server/prisma/schema.prisma` 中新增 User、ConsentRecord、Session、Tenant、Membership、Plan、TenantPlan、AuditLog、Notification，字段与 data-model §1、§2、§5、§6 一致，执行 `prisma migrate dev --name auth_base`。在迁移 SQL 中手写以下约束：
+- [X] T004 在 `server/prisma/schema.prisma` 中新增 User、ConsentRecord、Session、Tenant、Membership、Plan、TenantPlan、AuditLog、Notification，字段与 data-model §1、§2、§5、§6 一致，执行 `prisma migrate dev --name auth_base`。在迁移 SQL 中手写以下约束：
   - User 的「phoneHash 唯一」「wechatUnionId 唯一（可空）」
   - Membership 的唯一键 (tenantId, userId)，以及部分唯一索引「每个租户恰好一个 OWNER」（`role = 'OWNER'` 时 tenantId 唯一）
   - Tenant.name「≤ 40 字符」，User.nickname「≤ 30 字符」
-- [ ] T005 [P] 实现 `server/src/auth/tokens.ts`：`generateToken()`（32 字节随机数，base32 编码）和 `hashToken()`（SHA-256）；同时编写 `server/tests/unit/auth/tokens.test.ts`
-- [ ] T006 [P] 实现 `server/src/auth/phone-crypto.ts`（research R14）：
+- [X] T005 [P] 实现 `server/src/auth/tokens.ts`：`generateToken()`（32 字节随机数，base32 编码）和 `hashToken()`（SHA-256）；同时编写 `server/tests/unit/auth/tokens.test.ts`
+- [X] T006 [P] 实现 `server/src/auth/phone-crypto.ts`（research R14）：
   - `normalizePhone`：只接受中国大陆 11 位手机号，去掉 +86
   - `encryptPhone` / `decryptPhone`：AES-256-GCM
   - `phoneHash`：HMAC-SHA256
   - `maskPhone`：`138****1234`
 
   同时编写 `server/tests/unit/auth/phone-crypto.test.ts`
-- [ ] T007 [P] 实现 `server/src/shared/audit.ts` 的 `writeAudit(tx, {tenantId?, actorType, actorId, action, targetType, targetId, before?, after?, reason?})`：必须在调用方的事务中写入；before 和 after 中出现手机号格式的字符串时直接抛错（data-model §6「不能出现手机号明文」）。同时编写单元测试
-- [ ] T008 [P] 实现 `server/src/shared/notifications.ts` 的 `notify(tx, {tenantId, userId?, type, payload})`：写入 Notification，并通过 004 的 outbox 发出 `notify.requested`（contracts/events.md）
-- [ ] T009 实现 `server/src/auth/session.ts`（research R1）：
+- [X] T007 [P] 实现 `server/src/shared/audit.ts` 的 `writeAudit(tx, {tenantId?, actorType, actorId, action, targetType, targetId, before?, after?, reason?})`：必须在调用方的事务中写入；before 和 after 中出现手机号格式的字符串时直接抛错（data-model §6「不能出现手机号明文」）。同时编写单元测试
+- [X] T008 [P] 实现 `server/src/shared/notifications.ts` 的 `notify(tx, {tenantId, userId?, type, payload})`：写入 Notification，并通过 004 的 outbox 发出 `notify.requested`（contracts/events.md）
+- [X] T009 实现 `server/src/auth/session.ts`（research R1）：
   - `createSession`、`validateSession`（7 天不活动过期，最多每 10 分钟更新一次 lastSeenAt）、`revokeSession`、`revokeAllForUser`、`setActiveTenant`
   - Cookie 工具：`sid` 为 `httpOnly; Secure; SameSite=Lax`
   - `assertSameOrigin(request)`：写请求校验 Origin 或 Referer
 
   同时编写 `server/tests/unit/auth/session.test.ts`，覆盖滑动过期和撤销
-- [ ] T010 实现 `server/src/auth/session-resolver.ts`（research R2），实现 003 的 `SessionResolver` 接口：由 `sid` 查出 Session，join Membership 和 User，返回 `{userId, tenantId, role}`；成员关系不存在时，清空 activeTenantId 并抛 401 `TENANT_ACCESS_REVOKED`；User.status 不是 ACTIVE 时抛 401 `USER_DISABLED`；**不做缓存**
+- [X] T010 实现 `server/src/auth/session-resolver.ts`（research R2），实现 003 的 `SessionResolver` 接口：由 `sid` 查出 Session，join Membership 和 User，返回 `{userId, tenantId, role}`；成员关系不存在时，清空 activeTenantId 并抛 401 `TENANT_ACCESS_REVOKED`；User.status 不是 ACTIVE 时抛 401 `USER_DISABLED`；**不做缓存**
 - [ ] T011 创建 `server/src/shared/providers.ts`：集中登记各个接口使用哪个实现（SessionResolver、DeviceTokenResolver、StoreBindingLookup、QuotaChecker、AdminAuth、PermissionChecker）。生产环境只能使用正式实现；替身只能在测试中显式注入。同时修改 003 T008 的 `assertNoStubsInProduction()`，让它读取这张登记表
-- [ ] T012 [P] 实现 `server/src/shared/permissions.ts`：权限矩阵和 action 列表与 contracts/permissions.md 完全一致，`PermissionChecker.can(scope, userId, action)` 按矩阵判断（`canManageCosts` 映射为 `cost.write`）；同时编写 `server/tests/unit/shared/permissions.test.ts`，每一格都有断言
-- [ ] T013 [P] 实现 `server/src/tenancy/plans.ts` 和 `server/prisma/seed.ts`：写入 Plan 种子数据 BETA、FREE、PAID_1、PAID_2、PAID_3，额度与 data-model §5 的表一致（FREE 为「maxStores 1、visibleDays 7、aiDiagnosisPerMonth 3、autoDiagnosisPerWeek 1」，所有套餐的 autoDiagnosisPerWeek 都是 1，供 007 使用）；实现 `getCurrentPlan(scope)`
-- [ ] T014 实现 `web/middleware.ts`（research R12）。它跑在边缘运行时、不能访问数据库，所以只做粗筛：
+- [X] T012 [P] 实现 `server/src/shared/permissions.ts`：权限矩阵和 action 列表与 contracts/permissions.md 完全一致，`PermissionChecker.can(scope, userId, action)` 按矩阵判断（`canManageCosts` 映射为 `cost.write`）；同时编写 `server/tests/unit/shared/permissions.test.ts`，每一格都有断言
+- [X] T013 [P] 实现 `server/src/tenancy/plans.ts` 和 `server/prisma/seed.ts`：写入 Plan 种子数据 BETA、FREE、PAID_1、PAID_2、PAID_3，额度与 data-model §5 的表一致（FREE 为「maxStores 1、visibleDays 7、aiDiagnosisPerMonth 3、autoDiagnosisPerWeek 1」，所有套餐的 autoDiagnosisPerWeek 都是 1，供 007 使用）；实现 `getCurrentPlan(scope)`
+- [X] T014 实现 `web/middleware.ts`（research R12）。它跑在边缘运行时、不能访问数据库，所以只做粗筛：
   - `(app)` 下的页面和业务 `/api/**` 必须带 `sid` 且不能带 `op_sid`
   - `/admin/**` 和 `/api/admin/**` 只接受 `op_sid`
   - 所有写请求校验 Origin 或 Referer
@@ -79,11 +79,11 @@ description: "Task list for 001-tenant-auth"
 
 **Independent Test**: quickstart 2.1、2.2；US1-1 到 US1-7
 
-- [ ] T016 [P] [US1] 编写 `server/tests/unit/auth/otp.test.ts`：验证码 5 分钟后失效；输错 5 次后作废；同一手机号 60 秒冷却、每小时 5 次；同一 IP 每天 20 次，超过后返回 CAPTCHA_REQUIRED
-- [ ] T017 [US1] 实现 `server/src/auth/otp.ts`（research R5）：Redis 键 `otp:{phoneHash}`（保存 codeHash 和 attempts，TTL 300 秒），以及 `otp:cooldown:{phoneHash}`、`otp:hour:{phoneHash}`、`otp:ip:{ip}:{yyyymmdd}` 三个限频键；让 T016 通过
-- [ ] T018 [P] [US1] 实现 `server/src/auth/sms/`：`SmsSender` 接口；`ConsoleSmsSender`，把验证码打印到控制台，只用于开发和测试；`TencentSmsSender`，模板 ID 走配置
-- [ ] T019 [P] [US1] 实现 `server/src/auth/captcha/`：`CaptchaVerifier` 接口，以及 `AllowCaptchaVerifier`（开发用）和 `TencentCaptchaVerifier`
-- [ ] T020 [US1] 实现 `server/src/auth/signup.ts` 的 `loginWithOtp(phone, code, acceptTerms?)`：
+- [X] T016 [P] [US1] 编写 `server/tests/unit/auth/otp.test.ts`：验证码 5 分钟后失效；输错 5 次后作废；同一手机号 60 秒冷却、每小时 5 次；同一 IP 每天 20 次，超过后返回 CAPTCHA_REQUIRED
+- [X] T017 [US1] 实现 `server/src/auth/otp.ts`（research R5）：Redis 键 `otp:{phoneHash}`（保存 codeHash 和 attempts，TTL 300 秒），以及 `otp:cooldown:{phoneHash}`、`otp:hour:{phoneHash}`、`otp:ip:{ip}:{yyyymmdd}` 三个限频键；让 T016 通过
+- [X] T018 [P] [US1] 实现 `server/src/auth/sms/`：`SmsSender` 接口；`ConsoleSmsSender`，把验证码打印到控制台，只用于开发和测试；`TencentSmsSender`，模板 ID 走配置
+- [X] T019 [P] [US1] 实现 `server/src/auth/captcha/`：`CaptchaVerifier` 接口，以及 `AllowCaptchaVerifier`（开发用）和 `TencentCaptchaVerifier`
+- [X] T020 [US1] 实现 `server/src/auth/signup.ts` 的 `loginWithOtp(phone, code, acceptTerms?)`：
   - 新用户：必须带 acceptTerms，版本要与 `TERMS_VERSION` 和 `PRIVACY_VERSION` 一致，否则返回 TERMS_REQUIRED
   - 在一个事务中创建 User 和 2 条 ConsentRecord；**然后先查这个手机号有没有待接受的邀请**（T029 的 `acceptPendingInvitations`）：
     有邀请就加入邀请的租户，不新建租户（US1-6、FR-002）；

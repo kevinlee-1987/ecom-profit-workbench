@@ -1,14 +1,12 @@
 import { listImportRows } from '@pdd-profit/server/costs/services/import.service.js';
 import { costDeps } from '../../../../../../lib/deps.js';
-import { toResponse, unauthorized } from '../../../../../../lib/http.js';
-import { resolveIdentity } from '../../../../../../lib/session.js';
+import { toResponse } from '../../../../../../lib/http.js';
+import { withUser } from '../../../../../../lib/route-context.js';
 
 export const runtime = 'nodejs';
 
 /** GET /api/costs/imports/:batchId/rows?action=&page= — 预览行 */
-export async function GET(request: Request, ctx: { params: Promise<{ batchId: string }> }): Promise<Response> {
-  const who = resolveIdentity(request);
-  if (!who) return unauthorized();
+export const GET = withUser<{ params: Promise<{ batchId: string }> }>('dashboard.read', async (request, who, ctx) => {
   try {
     const { batchId } = await ctx.params;
     const q = new URL(request.url).searchParams;
@@ -16,4 +14,4 @@ export async function GET(request: Request, ctx: { params: Promise<{ batchId: st
   } catch (e) {
     return toResponse(e);
   }
-}
+});

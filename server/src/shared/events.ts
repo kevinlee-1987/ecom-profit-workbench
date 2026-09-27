@@ -13,6 +13,10 @@ export const EVENT_ROUTES = {
   'rebuild.requested': ['profit-events'],
   'store.purge': ['ingest-events', 'cost-events', 'profit-events'],
   'tenant.purge': ['ingest-events', 'cost-events', 'profit-events'],
+  // 001 发出（contracts/events.md）；接收方 007 落地时在这里登记它的队列，之前发布时没有接收方
+  'store.transferred': [],
+  'notify.requested': [],
+  'plan.changed': [],
 } as const satisfies Record<string, readonly string[]>;
 
 export type EventType = keyof typeof EVENT_ROUTES;

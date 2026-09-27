@@ -1,14 +1,12 @@
 import { recordSyncRound } from '@pdd-profit/server/ingest/services/collect-errors.service.js';
 import { ingestDeps } from '../../../../lib/deps.js';
-import { readJsonLimited, toResponse, unauthorized } from '../../../../lib/http.js';
-import { resolveIdentity } from '../../../../lib/session.js';
+import { readJsonLimited, toResponse } from '../../../../lib/http.js';
+import { withUser } from '../../../../lib/route-context.js';
 
 export const runtime = 'nodejs';
 
 /** POST /api/extension/sync-rounds — 每轮同步的结果统计（002 SC-002），按 roundId 幂等 */
-export async function POST(request: Request): Promise<Response> {
-  const who = resolveIdentity(request);
-  if (!who) return unauthorized();
+export const POST = withUser(null, async (request, who) => {
   const read = await readJsonLimited(request, 64 * 1024);
   if (!read.ok) return read.response;
   try {
@@ -17,4 +15,4 @@ export async function POST(request: Request): Promise<Response> {
   } catch (e) {
     return toResponse(e);
   }
-}
+});
