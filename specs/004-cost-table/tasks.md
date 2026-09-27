@@ -194,19 +194,19 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 **Independent Test**: quickstart 2.10；US4-1 到 US4-3
 
-- [ ] T035 [US4] 在 `server/prisma/schema.prisma` 中新增 SellerFeeConfig，字段与 data-model §4 一致，执行 `prisma migrate dev --name costs_seller_fee`。在迁移 SQL 中手写以下约束：
+- [X] T035 [US4] 在 `server/prisma/schema.prisma` 中新增 SellerFeeConfig，字段与 data-model §4 一致，执行 `prisma migrate dev --name costs_seller_fee`。在迁移 SQL 中手写以下约束：
   - CHECK「店铺默认行（productId 为空）的三个字段都必须有值」
   - CHECK `return_recovery_ratio BETWEEN 0 AND 1`
   - CHECK 金额 ≥ 0
   - 两个部分唯一索引：productId 为空时 (tenantId, storeId, effectiveFrom)；productId 不为空时 (tenantId, storeId, productId, effectiveFrom)
-- [ ] T036 [P] [US4] 编写 `server/tests/unit/costs/seller-fee.test.ts`：新增一行时，未修改的字段从同一范围的上一行复制；商品覆盖行允许字段为空；能正确计算出本次改了哪些字段（用于 `config.changed.fields`）
-- [ ] T037 [US4] 实现 `server/src/costs/repo/seller-fee.repo.ts` 和 `server/src/costs/services/seller-fee.service.ts`：
+- [X] T036 [P] [US4] 编写 `server/tests/unit/costs/seller-fee.test.ts`：新增一行时，未修改的字段从同一范围的上一行复制；商品覆盖行允许字段为空；能正确计算出本次改了哪些字段（用于 `config.changed.fields`）
+- [X] T037 [US4] 实现 `server/src/costs/repo/seller-fee.repo.ts` 和 `server/src/costs/services/seller-fee.service.ts`：
   - `get`：返回 configured、当前生效的店铺默认值、商品覆盖、历史
   - `putStoreDefault`、`putProduct`、`deleteProduct`：带版本校验
   - 每次写入都写 CostChangeLog（entity = SELLER_FEE），并向 outbox 写入 `config.changed {tenantId, storeId, what: 'SELLER_FEE', productId?, effectiveFrom, fields}`
-- [ ] T038 [US4] 实现 Route Handler `web/app/api/seller-fee/route.ts`（GET）、`store-default/route.ts`（PUT）、`products/[productId]/route.ts`（PUT、DELETE），行为与 contracts/http-api.md 一致；在 T014 中补充这些接口的跨租户用例
-- [ ] T039 [US4] 实现页面 `web/app/(app)/settings/seller-fee/page.tsx` 和组件 `web/components/SellerFeeBanner.tsx`：`configured = false` 时显示「面单、包材未设置，利润偏高」，并带设置入口（FR-017）；这个组件供 006 的利润页面使用
-- [ ] T040 [US4] 编写 `server/tests/integration/costs/us4-seller-fee.test.ts`：US4-1 到 US4-3；商品覆盖行只填了面单时，其他字段回退到店铺默认值（结合 005 的读取逻辑验证）；只改可回收比例时，事件中 `fields = ['returnRecovery']`
+- [X] T038 [US4] 实现 Route Handler `web/app/api/seller-fee/route.ts`（GET）、`store-default/route.ts`（PUT）、`products/[productId]/route.ts`（PUT、DELETE），行为与 contracts/http-api.md 一致；在 T014 中补充这些接口的跨租户用例
+- [X] T039 [US4] 实现页面 `web/app/(app)/settings/seller-fee/page.tsx` 和组件 `web/components/SellerFeeBanner.tsx`：`configured = false` 时显示「面单、包材未设置，利润偏高」，并带设置入口（FR-017）；这个组件供 006 的利润页面使用
+- [X] T040 [US4] 编写 `server/tests/integration/costs/us4-seller-fee.test.ts`：US4-1 到 US4-3；商品覆盖行只填了面单时，其他字段回退到店铺默认值（结合 005 的读取逻辑验证）；只改可回收比例时，事件中 `fields = ['returnRecovery']`
 
 ---
 
@@ -246,7 +246,7 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 ## Phase 10: 来自 006 的配套任务
 
-- [ ] T049 在 `server/src/costs/services/seller-fee-status.ts` 中导出只读函数 `getSellerFeeStatus(scope, storeId) → {configured: boolean}`，判断规则与 `GET /api/seller-fee` 的 `configured` 相同（抽出共用函数，T037 的 service 也改为调用它），供 006 看板的提示区使用（006 research R6）；同时编写 `server/tests/unit/costs/seller-fee-status.test.ts`
+- [X] T049 在 `server/src/costs/services/seller-fee-status.ts` 中导出只读函数 `getSellerFeeStatus(scope, storeId) → {configured: boolean}`，判断规则与 `GET /api/seller-fee` 的 `configured` 相同（抽出共用函数，T037 的 service 也改为调用它），供 006 看板的提示区使用（006 research R6）；同时编写 `server/tests/unit/costs/seller-fee-status.test.ts`
 
 ---
 

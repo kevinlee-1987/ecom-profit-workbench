@@ -476,3 +476,21 @@ model SkuCatalog {
   @@unique([tenantId, storeId, skuId])
   @@index([tenantId, storeId, productId])
 }
+
+/// 卖家费用配置：面单、包材赠品、退货可回收比例（004 data-model §4，满足 005 B2）。
+/// productId 为空为店铺默认（三个字段必填）；商品覆盖行字段可为空，为空时沿用店铺默认。唯一性用迁移中的部分唯一索引
+model SellerFeeConfig {
+  id                  String   @id @default(uuid())
+  tenantId            String
+  storeId             String
+  productId           String?
+  waybillPerOrder     Decimal? @db.Decimal(18, 4)
+  packagingPerUnit    Decimal? @db.Decimal(18, 4)
+  returnRecoveryRatio Decimal? @db.Decimal(12, 8)
+  effectiveFrom       DateTime @db.Date
+  version             Int      @default(1)
+  createdBy           String
+  createdAt           DateTime @default(now())
+
+  @@index([tenantId, storeId, productId, effectiveFrom])
+}
