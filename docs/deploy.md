@@ -7,7 +7,7 @@
 - 香港 VPS，Docker + PM2；web（Next.js）与 worker（`server/src/worker.ts`）分进程部署。
 - **web 与 worker 必须同机**，并共享临时目录 `/data/incoming`（环境变量 `INCOMING_DIR`）：上传先流式写入这里，worker 再从这里读取处理（003 research R2）。
   临时文件处理完即删除；worker 每小时清理超过 24 小时的残留文件。
-- worker 启动时依次执行：替身检查 → 组装依赖 → 补发未发出的事件 → 注册定时任务（每小时清理临时目录、每天 03:30 清理过期原始文件）→ 消费队列。
+- worker 启动时依次执行：替身检查 → 组装依赖 → 补发未发出的事件 → 注册定时任务（每小时清理临时目录、每天 03:30 清理过期原始文件、每天 04:00 处理到期的待删除店铺和租户）→ 消费队列。
 
 ## 对象存储
 
@@ -20,10 +20,46 @@
 
 - `DATABASE_URL`、`REDIS_URL`、`S3_*`、`INCOMING_DIR`、`MAX_UPLOAD_MB` 等见 `server/.env.example`。
 - 密钥只放在服务器的环境变量或密钥文件中，不进 git、不写进镜像；定期轮换 COS 密钥。
-- `ADMIN_TOKEN` 只用于开发环境的运营方替身，生产环境不设置。
+- `ADMIN_TOKEN` 只用于开发环境的运营方替身，生产环境不设置（设置了也不会生效）。
+- 手机号密钥：`PHONE_ENC_KEY`（base64 编码的 32 字节，`openssl rand -base64 32`）和 `PHONE_HMAC_KEY`（至少 32 个字符）。
+  **上线后不能更换**：换了之后已有手机号无法解密、也查不到账号；只放在服务器密钥文件中，并单独离线备份。
+- `PUBLIC_ORIGIN` 设为正式域名（https），写请求的来源校验和一次性登录链接都用它；生产环境 Cookie 带 `Secure`。
+- `EXTENSION_ID_ALLOWLIST` 填上架后的插件 ID（逗号分隔），不在列表中的插件不能连接。
+- `DEFAULT_PLAN`：内测期 BETA；正式收费后改为 FREE。
+
+## 登录与账号（001）
+
+### 短信验证码（腾讯云短信）
+
+1. 在腾讯云短信控制台申请**短信签名**（公司主体，需营业执照）和**验证码模板**（内容含一个变量：验证码），审核通过后记下 SDK AppID、签名、模板 ID。
+2. 设置 `SMS_SENDER=tencent`、`TENCENT_SECRET_ID`、`TENCENT_SECRET_KEY`、`TENCENT_SMS_SDK_APP_ID`、`TENCENT_SMS_SIGN_NAME`、`TENCENT_SMS_TEMPLATE_ID`、`TENCENT_SMS_REGION`。
+   子账号密钥只授予短信和验证码两个产品的权限。
+3. 人机验证（发送次数过多时触发）：在腾讯云验证码控制台创建应用，设置 `CAPTCHA=tencent`、`TENCENT_CAPTCHA_APP_ID`、`TENCENT_CAPTCHA_APP_SECRET_KEY`。
+4. 生产环境 `SMS_SENDER=console` 或 `CAPTCHA=allow` 时启动失败（`auth/config.ts` 校验）。
+
+资质就绪前，内测用运营后台的一次性登录链接开通账号（`AUTH_ONE_TIME_LINK_ENABLED=true`）；短信上线后关闭。
+
+### 微信扫码登录（微信开放平台「网站应用」）
+
+1. 开放平台完成开发者资质认证（公司主体），创建「网站应用」，授权回调域填正式域名。
+2. 设置 `WECHAT_APPID`、`WECHAT_SECRET`、`WECHAT_REDIRECT_URI=https://<域名>/api/auth/wechat/callback`，再打开 `AUTH_WECHAT_ENABLED=true`；
+   没打开时登录页不显示扫码入口，相关接口返回 404。
+3. 需要 unionid：网站应用必须绑定到同一个开放平台账号下。
+
+### 运营方账号
+
+后台没有注册入口，账号在服务器上用脚本创建：
+
+```bash
+OPERATOR_PASSWORD='<至少 12 位>' pnpm --filter @pdd-profit/server exec node --experimental-strip-types scripts/create-operator.ts <用户名>
+```
+
+脚本只打印一次 TOTP 密钥和认证器地址，立即用认证器 App 录入；密码不经过命令行参数。后台地址 `/admin`，登录需要密码 + 6 位动态码。
+每个运营人员一个账号，不共用；人员离开时在数据库中把账号状态改为停用。
 
 ## 上线前必须完成
 
-- 替换全部替身（001 contracts/stub-replacements.md、003 T062）：`DevSessionResolver`、`InMemoryStoreBindingLookup`、`AllowAllQuotaChecker`、`DevAdminTokenAuth`、`LogPurgeAcker`（003），`AllowAllPermissionChecker`、`EmptyMissingCostProvider`（004）；页面上的开发身份 cookie（`dev_session`）同样只在非生产环境生效。
+- 替身替换（001 contracts/stub-replacements.md）：003、004、005 的替身已换成正式实现；生产环境不能设置 `DEV_STORE_BINDINGS`、`DEV_AUTH`。
   生产环境（`NODE_ENV=production`）检测到任何替身时，web 和 worker 都会拒绝启动。
+- 初始化数据库：`prisma migrate deploy`，再运行 `prisma/seed.ts` 写入套餐（worker 启动时也会补齐）；创建至少一个运营方账号。
 - 拼多多各类报表的 ReportSpec 与各映射表完成 M0 校准（`server/src/ingest/README.md`、`server/src/profit/README.md`）。

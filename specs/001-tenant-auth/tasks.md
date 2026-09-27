@@ -247,7 +247,7 @@ description: "Task list for 001-tenant-auth"
 - [X] T057 实现注销租户：`POST /api/tenants/current/delete` 和 `.../cancel`，把租户改为 PENDING_DELETE 并设置 deleteAfter；到期后，先对全部店铺走 T036 的 purge 流程，再通过 outbox 发出 `tenant.purge`，删除成员、邀请、设备令牌、会话中的 activeTenantId，AuditLog 保留；同时编写集成测试
 - [ ] T058 按 contracts/stub-replacements.md 逐项替换替身：在 T011 的登记表中切换为正式实现，连接真实服务端重跑 002–005 的集成测试和端到端测试；把 002 T042、003 T062、004 T045、005 T077、006 T066、007 T058 标记为完成；在生产配置下启动 web 和 worker，确认 `assertNoStubsInProduction` 没有报错（SC-006）
   - 2026-09-27 进度：003 T062、004 T045、005 T077 已替换并标记完成；`web/lib/admin.ts` 改为生产环境不创建开发令牌替身；`server/tests/integration/auth/no-stubs.test.ts` 按生产配置组装依赖，确认替身登记表为空。仍待：002 T042（插件端到端，M0 后）、006 T066、007 T058（功能实现后）
-- [ ] T059 [P] 编写 `server/src/auth/README.md` 和 `server/src/tenancy/README.md`：说明身份的来源（会话、设备令牌、运营方会话）、权限矩阵的维护方式、店铺状态机、删除流程和 purge 确认、套餐额度的配置方式；在 `docs/deploy.md` 中补充短信签名、微信开放平台、运营方账号的初始化步骤
+- [X] T059 [P] 编写 `server/src/auth/README.md` 和 `server/src/tenancy/README.md`：说明身份的来源（会话、设备令牌、运营方会话）、权限矩阵的维护方式、店铺状态机、删除流程和 purge 确认、套餐额度的配置方式；在 `docs/deploy.md` 中补充短信签名、微信开放平台、运营方账号的初始化步骤
 - [ ] T060 按 `specs/001-tenant-auth/quickstart.md` 的第 1–2 节逐项验证，把结果记录到本文件末尾；资质就绪后，按第 3 节完成人工验收（SC-001）
 - [X] T061 [P] 编写 `server/tests/integration/auth/write-endpoints-guarded.test.ts`（实际放在 `web/tests/api/write-endpoints-guarded.test.ts`：Route Handler 在 web 包中，server 不能引用）（research R8）：枚举 `web/app/api/**` 下所有带 POST、PUT、PATCH、DELETE 的 Route Handler，用 VIEWER 身份逐个调用，断言都返回 403，只有 permissions.md 中允许 VIEWER 的 action 例外；另外，没有经过 `withUser` 或 `withOperator` 包装的 Route Handler 直接判为测试失败
 - [X] T062 [P] 编写 `server/tests/integration/auth/audit-coverage.test.ts`（SC-005）：对 data-model §6 列出的每个 AuditLog action 执行一次对应操作，断言都恰好写入一条 AuditLog，并且 before 和 after 中没有手机号明文
