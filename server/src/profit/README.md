@@ -62,3 +62,32 @@
 
 断言：月合计差异 ≤ 1%，逐单差异 ≤ 0.01 元的订单占比 ≥ 99%（SC-001）；平台结算净额逐单一致（SC-002）。
 目录下没有样本时测试打印 `SKIPPED: no M0 samples` 并通过。
+
+## 接入段（repo / jobs / services）
+
+**只有一条计算路径**：任何变化（订单、推广、账单、成本、配置、重建）都只负责找出受影响的**日期**，然后 `jobs/recompute.ts` 把这些天的全部订单整体重算：
+
+1. `repo/inputs.repo.ts` 读取这些天的订单和全部输入（成本、费率 = 平台默认值 + 租户覆盖、卖家费用、退款率、账单流水、推广日数据）
+2. 第 1 遍不带推广费计算，得到每笔订单当前口径的成交收入
+3. 推广报表已同步的日期（有成功的 PROMO 批次覆盖这一天）：按 (商品, 日) 把花费按收入比例分摊；没有订单的花费写入 UnallocatedPromo
+4. 第 2 遍带上推广份额计算；`repo/order-profit.repo.ts` 只写入结果有变化的订单（calcVersion 加 1），状态或利润变化时写 OrderProfitEvent
+5. 重新汇总受影响的下单日和结算日（`aggregate-daily.ts`，两种口径），再算保本 ROI（`breakeven.ts`）
+
+以「天」为单位，是为了让同一 (商品, 日) 的推广分摊始终基于当天全部订单；结果没变的订单不会写库，所以「只重算受影响的订单」（FR-020）体现在 calcVersion 上。
+
+| 事件 | 任务 |
+|---|---|
+| `ingest.completed` ORDER / PROMO / BILL | `recalc-orders` / `allocate-promo` / `reconcile`（对账同时维护 UnmatchedBillFlow） |
+| `cost.changed` | 按三级键找出受影响订单的日期 → `recalc-orders`；共用键影响该租户所有店铺 |
+| `config.changed` | 该店铺（或该商品）从 effectiveFrom 起的订单 → `recalc-orders`；只改可回收比例时只取退货退款订单 |
+| `rebuild.requested` | `full-rebuild`：新 run 中重算全部日期，完成后原子切换，旧 run 由 `cleanup-runs` 删除 |
+
+每个任务先过租户守卫（`guard.ts`）、再拿店铺锁（拿不到就推迟 5–30 秒），日志 `profit.job {jobName, tenantId, storeId, durationMs, ordersTouched, outcome}`。
+
+### 口径说明（实现时确定）
+
+- 退款率的统计窗口是订单**下单日之前 30 天** `[d-30, d)`，让重算结果只取决于输入、与重算时间无关
+- ProfitDaily 中 productId 为空的行**只放店铺层面的项**（未分摊推广费、未匹配流水），店铺合计 = 当天全部行之和；利润率的分母是「计入利润的成交额」（costedIncome，不含成本缺失订单）
+- SETTLEMENT_DATE 口径只含已对账订单，按结算日（该订单账单流水最晚的发生日）归日
+- 全量重建总是重算该店铺的全部日期（请求的日期范围只记录在 run 上）：新 run 必须完整才能整体切换
+- 保本 ROI 每天 00:30 为所有店铺重算一次（统计期「截止到昨天」每天前移），另外每次重算任务结束时也会更新

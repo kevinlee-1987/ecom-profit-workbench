@@ -228,3 +228,16 @@ ESTIMATED ──确认收货──▶ PENDING_SETTLEMENT ──账单对账─�
 - quantity ≥ 1；unitCost ≥ 0；returnRecoveryRatio ∈ [0,1]；FeeRule.value ≥ 0。
 - 同一 (runId, orderId) 只能有一条 OrderProfit；输入去重依赖上游唯一键（FR-022）。
 - 同一订单同一 feeKind 同一 basis 只能有一条 OrderProfitComponent。
+
+---
+
+## H. 实现说明（2026-09-27，005 接入段落地时确定）
+
+- **OrderProfit** 另存 `orderNo`、`productId`、`skuId`、`merchantCode`（冗余自订单，供汇总和查询）和 `settlementBizDate`（该订单账单流水中最晚的发生日，对账后才有值，SETTLEMENT_DATE 口径按它归日）。
+- **OrderProfitEvent** 另存 `storeId`、`orderId`、`runId`，按订单查询历史，跨 run 保留；订单第一次计算时写一条 `fromStatus = null`、reason = `created` 的事件。
+- **ProfitDaily** 另存 `costedIncome`（有成本订单的成交额），多日、多店合计后重新相除得到覆盖率和利润率（006 FR-025）。productId 为空的行只放店铺层面的项（未分摊推广费计入预估、实际、综合；未匹配流水计入实际、综合），店铺合计 = 当天全部行之和（006 research R13）。
+- **UnallocatedPromo** 不带 runId：它只取决于推广和订单输入，与 run 无关。
+- **退款率**（F 节）：统计窗口为订单下单日之前 30 天 `[d-30, d)`，保证重算结果与重算时间无关。
+- **推广报表是否已同步**（C3 promoPending）：该店铺有成功入库的 PROMO 批次覆盖这一天（插件上报的日期范围或内容覆盖范围）。
+- **退款冲回的参数快照**：`returnRecoveryRatio` 只在退货退款时记录，改可回收比例时其他退款订单的结果（含快照）不变（FR-020）。
+

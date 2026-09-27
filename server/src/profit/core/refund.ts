@@ -60,7 +60,8 @@ export function applyRefund(current: OrderProfitResult, o: OrderInput, sellerFee
     waybillReversed: str(waybillReversed),
     packagingReversed: str(packagingReversed),
     platformFeesReversed: str(platformFeesReversed),
-    returnRecoveryRatio: str(ratio),
+    // 可回收比例只影响退货退款；只在这种情况下记录，改比例时其他退款订单的结果（含参数快照）不变（FR-020）
+    ...(type === 'RETURN_REFUND' ? { returnRecoveryRatio: str(ratio) } : {}),
     goodsReturned: String(o.goodsReturned ?? false),
     sellerSideReversed: str(sellerSideReversed),
     refundAmount: str(o.refundAmount ?? zero),

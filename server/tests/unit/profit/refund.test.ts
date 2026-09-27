@@ -47,6 +47,7 @@ describe('applyRefund（FR-017，data-model F）', () => {
     // 20.55 − 50 = −29.45
     expect(r.estimatedProfit.toFixed(2)).toBe('-29.45');
     expect(est(r, 'REFUND_REVERSAL')?.params).toMatchObject({ goodsCostReversed: '0', sellerSideReversed: '0' });
+    expect(est(r, 'REFUND_REVERSAL')?.params).not.toHaveProperty('returnRecoveryRatio');
   });
 
   it('US4-3 退货退款且货已退回：成本按可回收比例（0.8）冲回，面单和推广费保留', () => {

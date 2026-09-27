@@ -38,3 +38,10 @@
 - `full-rebuild` 在执行期间独占该店铺，排在它后面的增量任务等它完成后，在新 run 上执行。
 - 失败处理：`ProfitInputError` 属于数据问题，不重试，直接告警；其他错误按指数退避重试 3 次。
 - 可观测：每个任务记录 `{jobName, tenantId, storeId, durationMs, ordersTouched, outcome}` 的结构化日志。
+
+## 实现说明（2026-09-27）
+
+- **jobId**：在上表的去重键后再拼上触发它的事件 ID。同一事件重复投递时仍然去重；不同事件各自执行——按表中的键原样去重，会在任务执行期间吞掉新的变更（BullMQ 对执行中和已完成保留的任务同样按 ID 去重）。重算是幂等的，多执行一次只多花时间。
+- **链式触发的简化**：`recalc-orders`、`allocate-promo`、`apply-refunds`、`reconcile` 都以「天」为单位整体重算受影响日期的订单，并在同一个任务（同一把店铺锁）内接着执行 `aggregate-daily` 和 `breakeven`，不再逐个入队。因为订单利润由 computeOrder 从输入整体推导，结果与原先的链式顺序一致。`aggregate-daily`、`breakeven` 仍可单独入队；`breakeven` 另由每天 00:30 的定时任务为所有店铺执行。
+- **full-rebuild**：重算该店铺全部日期，请求中的日期范围只记录在 run 上。
+
