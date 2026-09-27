@@ -286,7 +286,7 @@ description: "Task list for 003-report-ingest"
 - [X] T060 [P] 实现 `server/tests/golden/ingest.test.ts`：读取 `m0-validation/samples/*/reports/` 和 `report-totals.json`，断言 SC-002（行数和金额合计 100% 一致）；没有样本时打印 `SKIPPED` 并通过
 - [X] T061 [P] 编写 `server/src/ingest/README.md`（新增或修改报表规格的步骤、ruleVersion 的升级规则、M0 校准点，并注明：批次上的 eventEmittedAt 是一套独立的 outbox，以后可以迁移到 004 的共享 OutboxEvent 表）和 `docs/deploy.md`（web 与 worker 必须同机并共享 `/data/incoming`；COS 香港 bucket 设为私有；密钥管理；替身必须在上线前替换）
 - [ ] T062 001/002 落地后，替换 `SessionResolver`、`StoreBindingLookup`、`AllowAllQuotaChecker`、`AdminAuth` 四个替身，并补充对应的集成测试（上线前必须完成）
-- [ ] T063 按 `specs/003-report-ingest/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾
+- [X] T063 按 `specs/003-report-ingest/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾
 - [ ] T064 运行 `/code-review high` 和 `/security-review`（本功能涉及上传、个人信息和租户数据），修复发现的问题；如果口径有变化，同步更新 003 的 spec、data-model、research，以及 005 data-model 第 A 节和 `docs/PRD.md`
 
 ---
@@ -353,3 +353,18 @@ T030 T031 T032 (US1) | T038 T039 (US2) | T042 T043 T045 (US3) | T049 (US4) | T05
 - 共 71 个任务（其中 T065–T069 是为 002 插件新增的配套接口，T070–T071 是为 001 新增的配套任务）
 - 所有 schema 变更都用 `prisma migrate dev`；所有 raw SQL 都必须带 `tenant_id = $1`，并由 T029 覆盖
 - 禁止在日志、错误详情、告警中写入单元格原文
+
+---
+
+## T063 quickstart 验证记录（2026-09-27，M0 前，使用仅供测试的虚构报表规格）
+
+| 节 | 命令 | 结果 |
+|---|---|---|
+| 1 解析引擎单元测试 | `pnpm --filter server test ingest adapters/pdd` | 13 个文件 48 个测试通过（原文档中的过滤词 `ingest/core` 匹配不到单元测试目录，已改为 `ingest`） |
+| 2 M0 样本核对 | `pnpm --filter server test:golden ingest` | SKIPPED：没有 M0 报表样本，拼多多 ReportSpec 也未注册 |
+| 3 集成流程 1–10 | `pnpm --filter server test:integration ingest` | 11 个文件 53 个测试通过；场景 1–10 分别由 pipeline、us1-order、us2-format、us5-pii、tenant-isolation、us6-reparse 覆盖 |
+| 3 性能 11 | `RUN_PERF=1 ... perf.test.ts` | 1 万行 2.2 秒（SC-001 ≤ 2 分钟）；90 批 × 1,000 行重新解析 21 秒（SC-006 ≤ 15 分钟） |
+| 4 与 005 联调 | — | 待 005 接入段（T043）实现后验证 |
+
+未覆盖、需 M0 后补验：拼多多真实报表的列名、编码与说明行（T033、T043–T045、T049）；address 规则误报率；xlsx 流式读取回退。
+

@@ -11,7 +11,7 @@
 ## 1. 解析引擎单元测试（不需要数据库）
 
 ```bash
-pnpm --filter server test ingest/core adapters/pdd
+pnpm --filter server test ingest adapters/pdd
 ```
 
 预期：contracts/report-spec.md 中的 5 条不变量都有测试并通过，另外包括：
