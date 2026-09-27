@@ -120,3 +120,12 @@ Report { summary: string, issues: [{checkId, severity, title, explanation, sugge
 | 001 | QuotaChecker：`checkAiDiagnosis` 拆为 `peekAiDiagnosis` + `consumeAiDiagnosis`，新增 `checkAutoDiagnosis`；Plan 额度 JSON 新增 `autoDiagnosisPerWeek`（所有套餐默认 1）；permissions.md 新增 `push.configure`、`push.read`、`aiDiagnosis.read`；PurgeAck module 新增 `diagnosis` |
 | 005 | `shared/alert.ts`（T075）增加 `WeComOpsSink` 出口的挂载点 |
 | 006 | `access.ts` 新增 `systemDashboardScope(tenantId, storeIds?)`；看板布局增加体检入口插槽 |
+
+## 9. 实现说明（2026-09-27）
+
+- PushMessage.status 增加 `CANCELLED`：删除 Webhook 时把未发送的消息标为取消（contracts/http-api.md 第 2 节）
+- 配额：001 的 `DbQuotaChecker` 已实现 `peekAiDiagnosis` / `consumeAiDiagnosis` / `checkAutoDiagnosis`，007 在 `diagnosis/deps.ts` 定义 `DiagnosisQuota` 接口直接使用，没有改 003 的 `shared/quota.ts`
+- 永久删除：`REQUIRED_PURGE_MODULES` 增加 `diagnosis`（全部模块从 3 个变为 4 个），店铺和租户都要等 007 确认后才算清除完
+- 事件路由：`store.transferred`、`notify.requested`、`store.purge`、`tenant.purge` 都投递到队列 `push-events`
+- 扇出任务（每日摘要、每周自动体检、超时扫描）是系统级扫描，用显式 raw SQL 只取 tenantId；每个租户内的查询仍带 tenantId
+- 体检与推送接口直接用 001 的 `withUser(action)`，没有单独的 appRoute 包装

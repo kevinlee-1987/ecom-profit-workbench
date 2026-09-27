@@ -57,6 +57,15 @@ OPERATOR_PASSWORD='<至少 12 位>' pnpm --filter @pdd-profit/server exec node -
 脚本只打印一次 TOTP 密钥和认证器地址，立即用认证器 App 录入；密码不经过命令行参数。后台地址 `/admin`，登录需要密码 + 6 位动态码。
 每个运营人员一个账号，不共用；人员离开时在数据库中把账号状态改为停用。
 
+## AI 体检与企业微信推送（007）
+
+- `LLM_PROVIDERS`：按顺序为默认 → 备用（DeepSeek、通义千问兼容模式）；上线前核对香港 VPS 能访问的端点和模型版本，并填写对应的 `DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`
+- `PUSH_SECRET_KEY`：`openssl rand -base64 32`，加密卖家的企业微信 Webhook；**上线后不能更换**（换了之后已保存的地址无法解密，需要卖家重新填写）
+- `APP_BASE_URL`：推送消息里「查看完整报告」「打开看板」的链接前缀，https
+- `OPS_WECOM_WEBHOOK`：运营群机器人地址；为空时运营告警只写日志
+- worker 新增队列：`diagnosis`（并发 3）、`push-send`、`push-cron`（每日 9:00 摘要、每周一 9:00 自动体检、每 10 分钟超时扫描、每天 3:30 清理，均为北京时间）、`push-events`
+- 生产环境缺少以上必需项时，web 和 worker 都会启动失败
+
 ## 上线前必须完成
 
 - 替身替换（001 contracts/stub-replacements.md）：003、004、005 的替身已换成正式实现；生产环境不能设置 `DEV_STORE_BINDINGS`、`DEV_AUTH`。
