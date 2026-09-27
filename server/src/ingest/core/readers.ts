@@ -145,6 +145,33 @@ async function* readXlsxWhole(path: string): AsyncGenerator<string[]> {
   for (let n = 1; n <= ws.rowCount; n++) yield rowCells(ws.getRow(n).values);
 }
 
+/**
+ * 多工作表读取（004 T013，成本模板用）：整份读入后按工作表名取行。成本模板 ≤ 10 MB，整份读入没有问题。
+ * 公式单元格取计算结果，合并单元格取左上角的值（exceljs 对合并区域的其他单元格返回主单元格的值）。
+ */
+async function loadWorkbook(path: string): Promise<ExcelJS.Workbook> {
+  const wb = new ExcelJS.Workbook();
+  try {
+    await wb.xlsx.readFile(path);
+  } catch (e) {
+    throw new UnreadableFileError(`XLSX 无法解析：${(e as Error).message}`);
+  }
+  return wb;
+}
+
+export async function listSheets(path: string): Promise<string[]> {
+  return (await loadWorkbook(path)).worksheets.map((w) => w.name);
+}
+
+/** 读取指定工作表的全部行（行号与文件一致，空行为 []）；工作表不存在时返回 null */
+export async function readXlsxSheet(path: string, sheetName: string): Promise<string[][] | null> {
+  const ws = (await loadWorkbook(path)).getWorksheet(sheetName);
+  if (!ws) return null;
+  const rows: string[][] = [];
+  for (let n = 1; n <= ws.rowCount; n++) rows.push(rowCells(ws.getRow(n).values));
+  return rows;
+}
+
 /** 读取前 n 行（用于定位表头） */
 export async function readFirstRows(path: string, n: number): Promise<string[][]> {
   const out: string[][] = [];

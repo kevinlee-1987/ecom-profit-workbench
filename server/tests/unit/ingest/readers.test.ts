@@ -1,6 +1,9 @@
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { detectCsvEncoding, detectFormat, readFirstRows, readRows, readRowsAfter } from '../../../src/ingest/core/readers.js';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import ExcelJS from 'exceljs';
+import { detectCsvEncoding, detectFormat, listSheets, readFirstRows, readRows, readRowsAfter, readXlsxSheet } from '../../../src/ingest/core/readers.js';
 import { UnreadableFileError } from '../../../src/ingest/core/types.js';
 
 const f = (name: string) => join(import.meta.dirname, '../../fixtures/ingest', name);
@@ -50,5 +53,26 @@ describe('readers（research R3）', () => {
 
   it('不存在的文件抛 UnreadableFileError', async () => {
     await expect(all(readRows(f('no-such-file.csv')))).rejects.toBeInstanceOf(UnreadableFileError);
+  });
+
+  it('多工作表（004 T013）：列出工作表名，按名称读取；日期单元格、公式结果转为文本；不存在的工作表返回 null', async () => {
+    const wb = new ExcelJS.Workbook();
+    wb.addWorksheet('填写说明').addRow(['说明']);
+    const ws = wb.addWorksheet('按 SKU');
+    ws.addRow(['SKU ID', '单件成本', '生效日期']);
+    ws.addRow(['K1', 12.5, new Date(Date.UTC(2026, 8, 1))]);
+    ws.addRow([]);
+    ws.addRow(['K2', { formula: 'B2*2', result: 25 }, '']);
+    const path = join(await mkdtemp(join(tmpdir(), 'sheets-')), 'multi.xlsx');
+    await wb.xlsx.writeFile(path);
+
+    expect(await listSheets(path)).toEqual(['填写说明', '按 SKU']);
+    expect(await readXlsxSheet(path, '按 SKU')).toEqual([
+      ['SKU ID', '单件成本', '生效日期'],
+      ['K1', '12.5', '2026-09-01 00:00:00'],
+      [],
+      ['K2', '25', ''],
+    ]);
+    expect(await readXlsxSheet(path, '按商品')).toBeNull();
   });
 });

@@ -317,3 +317,162 @@ model SyncRoundSummary {
   @@unique([tenantId, roundId])
   @@index([storeId, startedAt])
 }
+
+/// 共享 outbox（004 research R8）：在业务事务中写入，由 worker 的发布循环通过 shared/events.ts 发出
+model OutboxEvent {
+  id            String    @id @default(uuid())
+  tenantId      String
+  type          String
+  payload       Json
+  createdAt     DateTime  @default(now())
+  emittedAt     DateTime?
+  attempts      Int       @default(0)
+  /// 发布失败后按指数退避，下次尝试时间
+  nextAttemptAt DateTime  @default(now())
+
+  @@index([emittedAt, nextAttemptAt])
+}
+
+enum CostKeyType {
+  MERCHANT_CODE
+  SKU_ID
+  PRODUCT_ID
+}
+
+/// 成本记录（004 data-model §1，满足 005 A4）。唯一性用迁移中手写的两个部分唯一索引实现
+model CostRecord {
+  id            String      @id @default(uuid())
+  tenantId      String
+  keyType       CostKeyType
+  keyValue      String
+  /// 为空表示多店共用；SKU_ID / PRODUCT_ID 必须有值（CHECK 约束）
+  storeId       String?
+  unitCost      Decimal     @db.Decimal(18, 4)
+  currency      String      @default("CNY")
+  /// 1970-01-01 表示适用全部历史
+  effectiveFrom DateTime    @db.Date
+  version       Int         @default(1)
+  createdBy     String
+  updatedBy     String
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @default(now())
+
+  @@index([tenantId, storeId])
+  @@index([tenantId, keyType, keyValue, effectiveFrom(sort: Desc)], map: "CostRecord_key_lookup")
+}
+
+enum ChangeEntity {
+  COST
+  SELLER_FEE
+}
+
+enum ChangeAction {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+enum ChangeSource {
+  IMPORT
+  ONLINE
+}
+
+/// 成本与费用配置的变更历史（004 data-model §2，只追加）
+model CostChangeLog {
+  id            String       @id @default(uuid())
+  tenantId      String
+  entity        ChangeEntity
+  /// 删除后仍保留原 id
+  entityId      String?
+  action        ChangeAction
+  before        Json?
+  after         Json?
+  actorUserId   String
+  source        ChangeSource
+  importBatchId String?
+  at            DateTime     @default(now())
+
+  @@index([tenantId, entity, entityId, at])
+}
+
+enum CostImportStatus {
+  PARSING
+  FORMAT_REJECTED
+  FAILED
+  PREVIEW_READY
+  COMMITTING
+  COMMITTED
+  STALE
+  CANCELLED
+  EXPIRED
+}
+
+/// 成本导入批次（004 data-model §3）；不保存文件原件
+model CostImportBatch {
+  id             String           @id @default(uuid())
+  tenantId       String
+  /// 导入时所在的店铺，「仅本店」的行写入这个店铺
+  storeId        String
+  fileName       String
+  fileSize       Int
+  /// CSV 上传时指定的工作表：SKU / PRODUCT
+  csvSheet       String?
+  status         CostImportStatus
+  counts         Json             @default("{}")
+  missingColumns String[]         @default([])
+  mode           String?
+  createdBy      String
+  confirmedBy    String?
+  createdAt      DateTime         @default(now())
+  previewReadyAt DateTime?
+  committedAt    DateTime?
+  expiresAt      DateTime?
+
+  rows CostImportRow[]
+
+  @@index([tenantId, createdAt])
+  @@index([status, expiresAt])
+}
+
+/// 成本导入预览行（004 data-model §3）
+model CostImportRow {
+  id               String          @id @default(uuid())
+  tenantId         String
+  batchId          String
+  batch            CostImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  sheet            String
+  rowNumber        Int
+  keyType          CostKeyType?
+  keyValue         String?
+  storeId          String?
+  unitCost         Decimal?        @db.Decimal(18, 4)
+  effectiveFrom    DateTime?       @db.Date
+  dateRule         String?
+  action           String
+  targetRecordId   String?
+  targetVersion    Int?
+  previousUnitCost Decimal?        @db.Decimal(18, 4)
+  errors           Json            @default("[]")
+  warnings         Json            @default("[]")
+  productName      String?
+  skuSpec          String?
+
+  @@index([tenantId, batchId, action, rowNumber])
+}
+
+/// SKU 目录（004 research R6）：生成模板、缺成本清单用，由 ingest.completed 增量刷新
+model SkuCatalog {
+  id           String   @id @default(uuid())
+  tenantId     String
+  storeId      String
+  productId    String
+  skuId        String
+  merchantCode String?
+  productName  String?
+  skuSpec      String?
+  firstSeenAt  DateTime
+  lastSeenAt   DateTime
+
+  @@unique([tenantId, storeId, skuId])
+  @@index([tenantId, storeId, productId])
+}

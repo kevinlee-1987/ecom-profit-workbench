@@ -28,9 +28,9 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 ## Phase 1: Setup
 
-- [ ] T001 在 `server/package.json` 中加入 xlsx 读写库（生成模板要支持下拉框数据验证），版本先用 Context7 核对后再锁定（research R5）
-- [ ] T002 [P] 在 `server/vitest.config.ts` 的 unit 和 integration project 中加入 `tests/unit/costs/**`、`tests/integration/costs/**`
-- [ ] T003 [P] 如果 001 还没提供页面框架：在 `web/` 中配置 Tailwind，并创建最简的登录后外壳 `web/app/(app)/layout.tsx`（顶部导航 + 店铺切换占位），001 实现时再替换
+- [X] T001 在 `server/package.json` 中加入 xlsx 读写库（生成模板要支持下拉框数据验证），版本先用 Context7 核对后再锁定（research R5）
+- [X] T002 [P] 在 `server/vitest.config.ts` 的 unit 和 integration project 中加入 `tests/unit/costs/**`、`tests/integration/costs/**`
+- [X] T003 [P] 如果 001 还没提供页面框架：在 `web/` 中配置 Tailwind，并创建最简的登录后外壳 `web/app/(app)/layout.tsx`（顶部导航 + 店铺切换占位），001 实现时再替换
 
 ---
 
@@ -38,39 +38,39 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 **Purpose**: 共享 outbox、权限接口、成本记录和变更历史、单元格与键的解析、受影响日期的计算。各故事都依赖这些。
 
-- [ ] T004 实现 `server/src/shared/outbox.ts`，并在 `server/prisma/schema.prisma` 中新增 OutboxEvent（`id, tenantId, type, payload JSON, createdAt, emittedAt?, attempts`），执行 `prisma migrate dev --name shared_outbox`：
+- [X] T004 实现 `server/src/shared/outbox.ts`，并在 `server/prisma/schema.prisma` 中新增 OutboxEvent（`id, tenantId, type, payload JSON, createdAt, emittedAt?, attempts`），执行 `prisma migrate dev --name shared_outbox`（实际与 T006 合并在迁移 `costs_base` 中；另加 `nextAttemptAt` 字段实现退避）：
   - `writeEvent(tx, scope, type, payload)`：必须在调用方的事务中写入
   - 发布循环：取 `emittedAt` 为空的事件 → 通过 003 T025 的 `shared/events.ts` 的 `publish` 发出 → 设置 emittedAt；失败时 attempts 加 1，并按指数退避重试
   - 在 `server/src/worker.ts` 中启动发布循环
   - 编写 `server/tests/unit/shared/outbox.test.ts`：事务回滚时事件也不存在；发布失败后会重试
-- [ ] T005 [P] 实现 `server/src/shared/permission.ts`：`PermissionChecker.canManageCosts(scope, userId)`，提供 `AllowAllPermissionChecker` 和测试用的 `DenyAllPermissionChecker` 两个替身；把 AllowAll 替身登记到 003 T008 的 `assertNoStubsInProduction()` 中（research R10）
-- [ ] T006 在 `server/prisma/schema.prisma` 中新增 CostRecord 和 CostChangeLog，字段与 data-model §1、§2 一致，执行 `prisma migrate dev --name costs_base`。在迁移 SQL 中手写以下约束：
+- [X] T005 [P] 实现 `server/src/shared/permission.ts`：`PermissionChecker.canManageCosts(scope, userId)`，提供 `AllowAllPermissionChecker` 和测试用的 `DenyAllPermissionChecker` 两个替身；把 AllowAll 替身登记到 003 T008 的 `assertNoStubsInProduction()` 中（research R10）
+- [X] T006 在 `server/prisma/schema.prisma` 中新增 CostRecord 和 CostChangeLog，字段与 data-model §1、§2 一致，执行 `prisma migrate dev --name costs_base`。在迁移 SQL 中手写以下约束：
   - CHECK「`keyType IN ('SKU_ID','PRODUCT_ID')` 时 storeId 必须不为空」
   - CHECK `unit_cost >= 0`
   - 部分唯一索引：`storeId IS NULL` 时 (tenantId, keyType, keyValue, effectiveFrom)；`storeId IS NOT NULL` 时 (tenantId, storeId, keyType, keyValue, effectiveFrom)
   - 普通索引 (tenantId, keyType, keyValue, effectiveFrom DESC)
 
   CostChangeLog 的字段为 `entity: COST | SELLER_FEE`、`action: CREATE | UPDATE | DELETE`、`source: IMPORT | ONLINE`
-- [ ] T007 [P] 在 `server/src/costs/core/types.ts` 中定义 KeyType（`MERCHANT_CODE, SKU_ID, PRODUCT_ID`）、DateRule（`EXPLICIT, FIRST_ALL_HISTORY, REPRICE_TODAY`）、ImportAction（`NEW, CHANGED, UNCHANGED, ERROR`）、错误码（`KEY_EMPTY, COST_INVALID, COST_NEGATIVE, DATE_INVALID, DUPLICATE_IN_FILE, SCOPE_INVALID`）、警告（`ZERO_COST, AFFECTS_STORES`）、`ALL_HISTORY_DATE = '1970-01-01'`
-- [ ] T008 [P] 实现 `server/src/costs/core/cell.ts`（research R11）：
+- [X] T007 [P] 在 `server/src/costs/core/types.ts` 中定义 KeyType（`MERCHANT_CODE, SKU_ID, PRODUCT_ID`）、DateRule（`EXPLICIT, FIRST_ALL_HISTORY, REPRICE_TODAY`）、ImportAction（`NEW, CHANGED, UNCHANGED, ERROR`）、错误码（`KEY_EMPTY, COST_INVALID, COST_NEGATIVE, DATE_INVALID, DUPLICATE_IN_FILE, SCOPE_INVALID`）、警告（`ZERO_COST, AFFECTS_STORES`）、`ALL_HISTORY_DATE = '1970-01-01'`
+- [X] T008 [P] 实现 `server/src/costs/core/cell.ts`（research R11）：
   - `parseUnitCost`：复用 003 的 parseMoney，另外去掉「/件」「每件」；< 0 报 COST_NEGATIVE，无法解析报 COST_INVALID，= 0 给出 ZERO_COST 警告
   - `parseEffectiveDate`：接受 `YYYY-MM-DD`、`YYYY/M/D` 和 Excel 日期序列号，其他格式报 DATE_INVALID
 
   同时编写 `server/tests/unit/costs/cell.test.ts`
-- [ ] T009 [P] 实现 `server/src/costs/core/key.ts` 的 `deriveKey(sheet, row, importStoreId)`：
+- [X] T009 [P] 实现 `server/src/costs/core/key.ts` 的 `deriveKey(sheet, row, importStoreId)`：
   - 有商家编码时，键为 MERCHANT_CODE；「全部店铺」对应 storeId 为空，「仅本店」对应 storeId = importStoreId
   - 只有 SKU ID 时，键为 SKU_ID，storeId = importStoreId；这种行填了「全部店铺」时报 SCOPE_INVALID
   - 「按商品」页的键为 PRODUCT_ID，storeId = importStoreId
   - 商家编码和 SKU ID 都没有时报 KEY_EMPTY
 
   同时编写 `server/tests/unit/costs/key.test.ts`，覆盖 US1-4、US1-5、US5-3
-- [ ] T010 实现 `server/src/costs/repo/cost-record.repo.ts`，第一个参数都是 TenantScope：
+- [X] T010 实现 `server/src/costs/repo/cost-record.repo.ts`，第一个参数都是 TenantScope：
   - `findByKeyScope`、`findByKeys`（批量）、`create`
   - `update(id, patch, expectedVersion)`、`delete(id, expectedVersion)`：版本不一致时抛 `ConflictError`
   - storeId 必须属于该租户，否则抛 NotFound
-- [ ] T011 实现 `server/src/costs/repo/change-log.repo.ts`（依赖 T006） 的 `append(tx, scope, {entity, entityId, action, before, after, actorUserId, source, importBatchId?})`
-- [ ] T012 [P] 实现 `server/src/costs/core/affected-range.ts` 的 `buildCostChangedEvent(changes)`，规则见 contracts/events.md：新增取新记录的 effectiveFrom；修正取新旧日期中较早的那个；删除取原记录的日期；最终取所有变更中的最小值，keys 去重。同时编写 `server/tests/unit/costs/affected-range.test.ts`
-- [ ] T013 [P] 扩展 003 的 `server/src/ingest/core/readers.ts`：`readXlsx(path, {sheetName?})` 支持按工作表名读取，并提供 `listSheets(path)`；在 `server/tests/unit/ingest/readers.test.ts` 中补充多工作表的用例
+- [X] T011 实现 `server/src/costs/repo/change-log.repo.ts`（依赖 T006） 的 `append(tx, scope, {entity, entityId, action, before, after, actorUserId, source, importBatchId?})`
+- [X] T012 [P] 实现 `server/src/costs/core/affected-range.ts` 的 `buildCostChangedEvent(changes)`，规则见 contracts/events.md：新增取新记录的 effectiveFrom；修正取新旧日期中较早的那个；删除取原记录的日期；最终取所有变更中的最小值，keys 去重。同时编写 `server/tests/unit/costs/affected-range.test.ts`
+- [X] T013 [P] 扩展 003 的 `server/src/ingest/core/readers.ts`：`readXlsx(path, {sheetName?})` 支持按工作表名读取，并提供 `listSheets(path)`；在 `server/tests/unit/ingest/readers.test.ts` 中补充多工作表的用例
 - [ ] T014 编写 `server/tests/integration/costs/tenant-isolation.test.ts`：租户 B 读写租户 A 的成本记录返回 404；租户 A 的共用成本不会被租户 B 查到；传入其他租户的 storeId 创建 SKU 键记录会被拒绝。各故事完成后在这里补充对应接口的用例
 
 **Checkpoint**: 各故事可以开始
@@ -83,26 +83,26 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 **Independent Test**: quickstart 2.1–2.5；US1-1 到 US1-7
 
-- [ ] T015 [US1] 在 `server/prisma/schema.prisma` 中新增 CostImportBatch、CostImportRow、SkuCatalog，字段与 data-model §3、§5 一致：
+- [X] T015 [US1] 在 `server/prisma/schema.prisma` 中新增 CostImportBatch、CostImportRow、SkuCatalog，字段与 data-model §3、§5 一致：
   - CostImportBatch.status：`PARSING, FORMAT_REJECTED, FAILED, PREVIEW_READY, COMMITTING, COMMITTED, STALE, CANCELLED, EXPIRED`
   - SkuCatalog 唯一键 (tenantId, storeId, skuId)
 
   执行 `prisma migrate dev --name costs_import`
-- [ ] T016 [P] [US1] 在 `server/src/costs/core/template-columns.ts` 中定义工作表名（「填写说明」「按 SKU」「按商品」）、各页的列名和必需列，与 contracts/template-format.md 完全一致
+- [X] T016 [P] [US1] 在 `server/src/costs/core/template-columns.ts` 中定义工作表名（「填写说明」「按 SKU」「按商品」）、各页的列名和必需列，与 contracts/template-format.md 完全一致
 - [ ] T017 [US1] 实现 `server/src/costs/repo/sku-catalog.repo.ts` 和 `server/src/costs/jobs/catalog-refresh.ts`：通过 `shared/events.ts` 的 `subscribe` 在队列 `cost-events` 上订阅 `ingest.completed`（kind 为 ORDER 或 PRODUCT），从 003 的 Order 表中按受影响日期范围 upsert SkuCatalog（productName、skuSpec、merchantCode 都取最新值），并维护 lastSeenAt；在 `server/src/worker.ts` 中注册
 - [ ] T018 [US1] 实现 `server/src/costs/services/template.service.ts` 和 `web/app/api/costs/template/route.ts`：
   - 生成 xlsx 的三页
   - 「按 SKU」页：预填 SkuCatalog 中的商品，「单件成本」填当前生效成本；「适用范围」为下拉框，有商家编码的行默认「全部店铺」，没有的固定为「仅本店」
   - 「按商品」页：每个商品一行，商品来自 SkuCatalog 和 003 的 ProductDaily 的并集，这样没出过单的商品也能录成本（FR-005）；预填当前的商品级成本
   - `source=missing` 参数先预留，由 T033 实现
-- [ ] T019 [P] [US1] 编写 `server/tests/unit/costs/preview.test.ts`：
+- [X] T019 [P] [US1] 编写 `server/tests/unit/costs/preview.test.ts`：
   - 四种动作的判定
   - FR-009：键没有任何成本时为 FIRST_ALL_HISTORY（生效日期 1970-01-01），已有成本时为 REPRICE_TODAY
   - 没填日期、成本与当前相同 → UNCHANGED
   - 填了日期、与已有记录日期相同、成本不同 → CHANGED，并带上 targetVersion 和 previousUnitCost
   - 文件中同键、同范围、同日期重复 → DUPLICATE_IN_FILE
   - 会改动共用成本时给出 AFFECTS_STORES 警告
-- [ ] T020 [US1] 实现 `server/src/costs/core/preview.ts` 的 `decideRow(parsedRow, existingForKeyScope, today, storeCount)`，纯函数（research R3），让 T019 通过
+- [X] T020 [US1] 实现 `server/src/costs/core/preview.ts` 的 `decideRow(parsedRow, existingForKeyScope, today, storeCount)`，纯函数（research R3），让 T019 通过
 - [ ] T021 [US1] 实现 `server/src/costs/jobs/preview.ts`：
   1. 用 `listSheets` 找到两页；CSV 按上传时的 sheet 参数处理
   2. 按列名识别表头：两页都不存在，或缺少必需列 → FORMAT_REJECTED，并写入 missingColumns

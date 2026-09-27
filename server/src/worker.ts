@@ -7,6 +7,7 @@ import { INGEST_JOB_OPTIONS, INGEST_QUEUE, processPayload, reparsePayload } from
 import { purgeExpiredRaw } from './ingest/jobs/purge.js';
 import { INGEST_EVENTS_QUEUE, subscribeIngestEvents } from './ingest/jobs/purge-handler.js';
 import { EventBus } from './shared/events.js';
+import { startOutboxLoop } from './shared/outbox.js';
 import { LogPurgeAcker } from './shared/purge-ack.js';
 import { reparse } from './ingest/jobs/reparse.js';
 import { replayUnemitted } from './ingest/jobs/outbox.js';
@@ -76,6 +77,7 @@ async function main(): Promise<void> {
   const bus = new EventBus(deps.redis);
   subscribeIngestEvents(bus, deps, acker);
   bus.startWorkers();
+  startOutboxLoop(deps.db, deps.redis, bus);
   safeLog('info', 'worker.started', { queues: [INGEST_QUEUE, INGEST_EVENTS_QUEUE] });
 }
 

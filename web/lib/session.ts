@@ -18,6 +18,10 @@ registerStub('DevSessionResolver');
 export function resolveIdentity(request: Request): RequestIdentity | null {
   if (process.env.NODE_ENV === 'production') return null;
   const m = /^Bearer dev:([A-Za-z0-9_-]+):([A-Za-z0-9_-]+)$/.exec(request.headers.get('authorization') ?? '');
-  if (!m?.[1] || !m[2]) return null;
-  return { scope: tenantScope(m[1]), userId: m[2] };
+  if (m?.[1] && m[2]) return { scope: tenantScope(m[1]), userId: m[2] };
+  // 页面请求：开发替身 cookie `dev_session=<tenantId>:<userId>`（由 components/DevIdentityBar 设置）
+  const c = /(?:^|;\s*)dev_session=([^;]*)/.exec(request.headers.get('cookie') ?? '');
+  const v = /^([A-Za-z0-9_-]+):([A-Za-z0-9_-]+)$/.exec(c?.[1] ? decodeURIComponent(c[1]) : '');
+  if (!v?.[1] || !v[2]) return null;
+  return { scope: tenantScope(v[1]), userId: v[2] };
 }
