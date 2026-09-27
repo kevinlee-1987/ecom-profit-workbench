@@ -151,7 +151,7 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 **Independent Test**: quickstart 2.6、2.7；US2-1 到 US2-4
 
-- [ ] T028 [P] [US2] 编写 `server/tests/integration/costs/us2-edit.test.ts`：
+- [X] T028 [P] [US2] 编写 `server/tests/integration/costs/us2-edit.test.ts`：
   - US2-1 到 US2-4
   - 调价时同键、同范围、同日期已有记录 → 409 DUPLICATE
   - 用过期的 expectedVersion 修正或删除 → 409 CONFLICT
@@ -159,12 +159,12 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
   - 三种操作发出事件的 effectiveFrom 都符合 contracts/events.md（SC-004）
   - 删除前 impact 接口返回的订单数与实际一致
   - 修正时把生效日期改成与同键、同范围的另一条记录相同 → 409 DUPLICATE
-- [ ] T029 [US2] 实现 `server/src/costs/services/cost-record.service.ts`：
+- [X] T029 [US2] 实现 `server/src/costs/services/cost-record.service.ts`：
   - `reprice`、`correct`、`delete`：每个操作都在一个事务中完成，同时写 CostChangeLog（source = ONLINE）和 outbox
   - `impact(recordId)`：找出这条记录生效期间内匹配该键的候选订单（使用 003 Order 的索引），用 005 的 `matchCost` 计算删除前后各自的匹配结果，统计会改变的订单数；fallback 返回 `PREVIOUS_RECORD` 或 `COST_MISSING`
   - `history(recordId)`
-- [ ] T030 [US2] 实现 Route Handler：`web/app/api/costs/records/route.ts`（GET 列表）、`reprice/route.ts`（POST）、`[id]/route.ts`（PATCH、DELETE）、`[id]/history/route.ts`、`[id]/impact/route.ts`；所有写接口都要校验权限；在 T014 中补充这些接口的跨租户用例
-- [ ] T031 [US2] 实现页面 `web/app/(app)/costs/page.tsx`：
+- [X] T030 [US2] 实现 Route Handler：`web/app/api/costs/records/route.ts`（GET 列表）、`reprice/route.ts`（POST）、`[id]/route.ts`（PATCH、DELETE）、`[id]/history/route.ts`、`[id]/impact/route.ts`；所有写接口都要校验权限；在 T014 中补充这些接口的跨租户用例
+- [X] T031 [US2] 实现页面 `web/app/(app)/costs/page.tsx`：
   - 成本列表：可搜索，每条标明是「本店」还是「共用」
   - 单个 SKU 的历史抽屉
   - 「调价」和「修正」两个对话框，分别用文字说明对历史利润的影响
@@ -216,11 +216,11 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 
 **Independent Test**: quickstart 2.8；US5-1 到 US5-3
 
-- [ ] T041 [P] [US5] 编写 `server/tests/integration/costs/us5-shared.test.ts`：
+- [X] T041 [P] [US5] 编写 `server/tests/integration/costs/us5-shared.test.ts`：
   - US5-1、US5-2：用 005 的 matchCost 验证，店铺 1 和 3 按 30 元，店铺 2 按 28 元
   - 预览中 AFFECTS_STORES 的店铺数正确
   - US5-3：对 SKU_ID 或 PRODUCT_ID 键调价时，storeId 为空 → 400 SCOPE_INVALID
-- [ ] T042 [US5] 在 `server/src/costs/services/cost-record.service.ts` 中完善两点：
+- [X] T042 [US5] 在 `server/src/costs/services/cost-record.service.ts` 中完善两点：
   - reprice 对 keyType 为 SKU_ID 或 PRODUCT_ID 且 storeId 为空的请求，返回 400 SCOPE_INVALID
   - 列表中的共用记录附带「影响 N 个店铺」，即该租户下的店铺数
 
