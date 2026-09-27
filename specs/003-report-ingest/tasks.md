@@ -297,20 +297,20 @@ description: "Task list for 003-report-ingest"
 
 **Independent Test**: 用 HTTP 客户端模拟插件调用这三个接口，检查写入结果、校验规则和跨租户隔离
 
-- [ ] T065 在 `server/prisma/schema.prisma` 中新增 PromoRealtimeSnapshot（唯一键 (tenantId, storeId, planId, bizDate)，金额为 Decimal）、ExtensionErrorReport 和 SyncRoundSummary（唯一键 (tenantId, roundId)），字段与 002 data-model §B 一致；执行 `prisma migrate dev --name ingest_extension`
-- [ ] T066 [P] 实现 `server/src/ingest/services/extension-config.service.ts` 和 `web/app/api/extension/config/route.ts`：返回 `{minVersion, disabledKinds, intervals}`，取值来自环境变量 `EXTENSION_MIN_VERSION`、`EXTENSION_DISABLED_KINDS`、`EXTENSION_INTERVALS_JSON`，未设置时使用 002 research R7 的默认值
-- [ ] T067 实现 `server/src/ingest/services/promo-realtime.service.ts` 和 `web/app/api/ingest/promo-realtime/route.ts`：
+- [X] T065 在 `server/prisma/schema.prisma` 中新增 PromoRealtimeSnapshot（唯一键 (tenantId, storeId, planId, bizDate)，金额为 Decimal）、ExtensionErrorReport 和 SyncRoundSummary（唯一键 (tenantId, roundId)），字段与 002 data-model §B 一致；执行 `prisma migrate dev --name ingest_extension`
+- [X] T066 [P] 实现 `server/src/ingest/services/extension-config.service.ts` 和 `web/app/api/extension/config/route.ts`：返回 `{minVersion, disabledKinds, intervals}`，取值来自环境变量 `EXTENSION_MIN_VERSION`、`EXTENSION_DISABLED_KINDS`、`EXTENSION_INTERVALS_JSON`，未设置时使用 002 research R7 的默认值
+- [X] T067 实现 `server/src/ingest/services/promo-realtime.service.ts` 和 `web/app/api/ingest/promo-realtime/route.ts`：
   - 用 zod 校验请求体，金额按字符串解析为 Decimal；请求体超过 1 MB 返回 413
   - storeId 不属于当前租户返回 404；platformStoreId 与绑定不一致返回 409 STORE_BINDING_MISMATCH
   - 按 (tenantId, storeId, planId, bizDate) 写入，只有 capturedAt 比已有值更新时才覆盖；不发出 `ingest.completed`
-- [ ] T068 [P] 实现 `server/src/ingest/services/collect-errors.service.ts` 和 `web/app/api/extension/collect-errors/route.ts`：pageMarker 长度超过 200，或者包含路径以外的字符时，直接丢弃这条上报；按 (tenantId, kind, step, code, pluginVersion) 在 1 小时内合并计数，并调用 `shared/alert.ts`（告警码 `COLLECT_FAILED`）。在同一个 service 中实现 `POST /api/extension/sync-rounds`（`web/app/api/extension/sync-rounds/route.ts`）：校验 outcome 和 code 都是已定义的值，按 roundId 幂等写入 SyncRoundSummary；并提供运营统计函数 `syncSuccessRate(storeId?, from, to)`，计算方式为 DONE ÷ (全部 − SKIPPED_LOGIN)（002 SC-002）
-- [ ] T069 编写 `server/tests/integration/ingest/extension-endpoints.test.ts`：三个接口的正常流程；capturedAt 更早的快照不会覆盖已有值；不合法的 pageMarker 被丢弃；1 小时内同一错误合并为一条告警；sync-rounds 重复上报同一个 roundId 时只保留一条，成功率计算正确；跨租户用例（租户 B 写入租户 A 的店铺返回 404）
+- [X] T068 [P] 实现 `server/src/ingest/services/collect-errors.service.ts` 和 `web/app/api/extension/collect-errors/route.ts`：pageMarker 长度超过 200，或者包含路径以外的字符时，直接丢弃这条上报；按 (tenantId, kind, step, code, pluginVersion) 在 1 小时内合并计数，并调用 `shared/alert.ts`（告警码 `COLLECT_FAILED`）。在同一个 service 中实现 `POST /api/extension/sync-rounds`（`web/app/api/extension/sync-rounds/route.ts`）：校验 outcome 和 code 都是已定义的值，按 roundId 幂等写入 SyncRoundSummary；并提供运营统计函数 `syncSuccessRate(storeId?, from, to)`，计算方式为 DONE ÷ (全部 − SKIPPED_LOGIN)（002 SC-002）
+- [X] T069 编写 `server/tests/integration/ingest/extension-endpoints.test.ts`：三个接口的正常流程；capturedAt 更早的快照不会覆盖已有值；不合法的 pageMarker 被丢弃；1 小时内同一错误合并为一条告警；sync-rounds 重复上报同一个 roundId 时只保留一条，成功率计算正确；跨租户用例（租户 B 写入租户 A 的店铺返回 404）
 
 ---
 
 ## Phase 11: 来自 001 的配套任务
 
-- [ ] T070 实现 `server/src/ingest/jobs/purge-handler.ts`：在 `shared/events.ts` 中登记订阅 `store.purge` 和 `tenant.purge`（队列 `ingest-events`）。收到 `store.purge {tenantId, storeId}` 时，删除该店铺的 Order、BillFlow、PromoDaily、ProductDaily、PromoRealtimeSnapshot、IngestBatch、IngestRowError、SyncStatus，以及原始文件（`deleteStoreRawFiles`）；`tenant.purge` 时再删除 ExtensionErrorReport、SyncRoundSummary。删除必须幂等，完成后调用 001 的 `purgeAck(tenantId, storeId, 'ingest')`；同时编写 `server/tests/integration/ingest/purge-handler.test.ts`，覆盖重复投递和跨租户不误删
+- [X] T070 实现 `server/src/ingest/jobs/purge-handler.ts`：在 `shared/events.ts` 中登记订阅 `store.purge` 和 `tenant.purge`（队列 `ingest-events`）。收到 `store.purge {tenantId, storeId}` 时，删除该店铺的 Order、BillFlow、PromoDaily、ProductDaily、PromoRealtimeSnapshot、IngestBatch、IngestRowError、SyncStatus，以及原始文件（`deleteStoreRawFiles`）；`tenant.purge` 时再删除 ExtensionErrorReport、SyncRoundSummary。删除必须幂等，完成后调用 001 的 `purgeAck(tenantId, storeId, 'ingest')`；同时编写 `server/tests/integration/ingest/purge-handler.test.ts`，覆盖重复投递和跨租户不误删
 - [ ] T071 001 落地后，把 T057 的 AdminAuditLog 迁移到 001 的 AuditLog：编写数据迁移脚本，并把 `reparse.service.ts` 改为写 AuditLog（action = `operator.reparse`）；`reparse` 接口的鉴权改为 001 的运营方会话（001 contracts/stub-replacements.md）
 
 ---

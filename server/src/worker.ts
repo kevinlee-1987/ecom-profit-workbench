@@ -5,6 +5,9 @@ import { createIngestDeps } from './ingest/factory.js';
 import { markFailed, processBatch, RetryLaterError } from './ingest/jobs/process.js';
 import { INGEST_JOB_OPTIONS, INGEST_QUEUE, processPayload, reparsePayload } from './ingest/jobs/queue.js';
 import { purgeExpiredRaw } from './ingest/jobs/purge.js';
+import { INGEST_EVENTS_QUEUE, subscribeIngestEvents } from './ingest/jobs/purge-handler.js';
+import { EventBus } from './shared/events.js';
+import { LogPurgeAcker } from './shared/purge-ack.js';
 import { reparse } from './ingest/jobs/reparse.js';
 import { replayUnemitted } from './ingest/jobs/outbox.js';
 import { sweepIncoming } from './ingest/jobs/sweep-incoming.js';
@@ -63,13 +66,17 @@ export function startIngestWorker(deps: IngestDeps, concurrency = 4): Worker {
 async function main(): Promise<void> {
   assertNoStubsInProduction();
   const deps = createIngestDeps();
+  const acker = new LogPurgeAcker();
   assertNoStubsInProduction(); // 组装依赖时替身才会登记，再检查一次
   await replayUnemitted(deps);
   const scheduler = new Queue(INGEST_QUEUE, { connection: deps.redis });
   await scheduler.upsertJobScheduler('ingest-sweep-incoming', { pattern: '0 * * * *' }, { name: 'ingest.sweep-incoming' });
   await scheduler.upsertJobScheduler('ingest-purge', { pattern: '30 3 * * *', tz: 'Asia/Shanghai' }, { name: 'ingest.purge' });
   startIngestWorker(deps);
-  safeLog('info', 'worker.started', { queues: [INGEST_QUEUE] });
+  const bus = new EventBus(deps.redis);
+  subscribeIngestEvents(bus, deps, acker);
+  bus.startWorkers();
+  safeLog('info', 'worker.started', { queues: [INGEST_QUEUE, INGEST_EVENTS_QUEUE] });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

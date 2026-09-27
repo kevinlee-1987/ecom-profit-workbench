@@ -17,3 +17,31 @@ export function toResponse(e: unknown): Response {
   log('error', 'http.unhandled', { error: e instanceof Error ? e.name : 'unknown' });
   return errorResponse(500, 'INTERNAL', '处理失败，请稍后重试');
 }
+
+type JsonRead = { ok: true; body: unknown } | { ok: false; response: Response };
+
+/** 读取 JSON 请求体，超过 maxBytes 时返回 413（先看 Content-Length，再按实际读取的字节数判断） */
+export async function readJsonLimited(request: Request, maxBytes: number): Promise<JsonRead> {
+  const tooLarge = (): JsonRead => ({ ok: false, response: errorResponse(413, 'PAYLOAD_TOO_LARGE', `请求体不能超过 ${Math.round(maxBytes / 1024)} KB`) });
+  const declared = Number(request.headers.get('content-length') ?? '0');
+  if (declared > maxBytes) return tooLarge();
+  if (!request.body) return { ok: false, response: errorResponse(400, 'VALIDATION', '缺少请求体') };
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      return tooLarge();
+    }
+    chunks.push(value);
+  }
+  try {
+    return { ok: true, body: JSON.parse(Buffer.concat(chunks).toString('utf8')) };
+  } catch {
+    return { ok: false, response: errorResponse(400, 'VALIDATION', '请求体不是合法的 JSON') };
+  }
+}

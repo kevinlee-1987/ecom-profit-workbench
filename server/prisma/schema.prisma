@@ -262,3 +262,58 @@ model AdminAuditLog {
 
   @@index([tenantId, storeId, at])
 }
+
+/// 实时推广快照（002 data-model §B）：只供看板展示，不发 ingest.completed，不进入 005 的计算
+model PromoRealtimeSnapshot {
+  id         String   @id @default(uuid())
+  tenantId   String
+  storeId    String
+  planId     String
+  bizDate    DateTime @db.Date
+  planName   String
+  planType   String
+  spend      Decimal  @db.Decimal(18, 4)
+  gmv        Decimal  @db.Decimal(18, 4)
+  currency   String   @default("CNY")
+  capturedAt DateTime
+  updatedAt  DateTime @default(now())
+
+  @@unique([tenantId, storeId, planId, bizDate])
+  @@index([tenantId, storeId, bizDate])
+}
+
+/// 插件采集错误（002 data-model §B）：按 (tenantId, kind, step, code, pluginVersion) 每小时合并计数；不含报表内容
+model ExtensionErrorReport {
+  id             String   @id @default(uuid())
+  tenantId       String
+  storeId        String?
+  kind           String
+  step           String
+  code           String
+  pluginVersion  String
+  adapterVersion String
+  pageMarker     String
+  windowStart    DateTime
+  occurredAt     DateTime @default(now())
+  count          Int      @default(1)
+
+  @@unique([tenantId, kind, step, code, pluginVersion, windowStart])
+  @@index([windowStart])
+}
+
+/// 每轮同步的结果统计（002 data-model §B，002 SC-002 成功率）；不含报表内容
+model SyncRoundSummary {
+  id            String   @id @default(uuid())
+  tenantId      String
+  storeId       String
+  roundId       String
+  purpose       String
+  pluginVersion String
+  startedAt     DateTime
+  finishedAt    DateTime
+  items         Json
+  updatedAt     DateTime @default(now())
+
+  @@unique([tenantId, roundId])
+  @@index([storeId, startedAt])
+}
