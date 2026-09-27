@@ -270,7 +270,7 @@ description: "Task list for 005-profit-engine"
 
 - [X] T075 [P] 实现 `server/src/shared/alert.ts`：统一收集告警，包括未映射的账单类型、未识别的退款状态、ProfitInputError 和任务最终失败；MVP 先写结构化日志，企业微信推送留给 007
 - [X] T076 [P] 在 `server/src/profit/README.md` 中写明模块边界、M0 校准点（`adapters/pdd/` 的三个文件）以及金样本目录的格式
-- [ ] T077 001 落地后，在 `server/src/profit/services/rebuild.service.ts` 中把 `AllowAllQuotaChecker` 替换为 001 的配额服务，并补充超额返回 429 的集成测试 `server/tests/integration/profit/quota.test.ts`（上线前必须完成）
+- [X] T077 001 落地后，在 `server/src/profit/services/rebuild.service.ts` 中把 `AllowAllQuotaChecker` 替换为 001 的配额服务，并补充超额返回 429 的集成测试 `server/tests/integration/profit/quota.test.ts`（上线前必须完成）。2026-09-27：`createProfitDeps` 使用 003 依赖中的 `DbQuotaChecker`，测试按真实套餐额度验证 429
 - [ ] T078 001 落地后，在 `server/prisma/schema.prisma` 中为 005 各表的 tenantId、storeId 补上指向 Tenant、Store 的外键，执行 `prisma migrate dev --name profit_fk`
 - [X] T079 按 `specs/005-profit-engine/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾
 - [ ] T080 运行 `/code-review high`；因为涉及租户数据，再运行 `/security-review`，修复发现的问题

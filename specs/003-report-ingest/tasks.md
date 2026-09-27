@@ -285,7 +285,7 @@ description: "Task list for 003-report-ingest"
 - [X] T059 [P] 实现 `server/src/ingest/jobs/purge.ts`（每天删除 coverageTo 早于 13 个月前的原始文件，并设置 rawPurgedAt），以及 `server/src/ingest/services/store-data.service.ts` 的 `deleteStoreRawFiles(scope, storeId)`（由 T070 的 `store.purge` 处理调用 `deleteStorePrefix`，不在解绑时立即删除）；同时编写 `server/tests/integration/ingest/purge.test.ts`
 - [X] T060 [P] 实现 `server/tests/golden/ingest.test.ts`：读取 `m0-validation/samples/*/reports/` 和 `report-totals.json`，断言 SC-002（行数和金额合计 100% 一致）；没有样本时打印 `SKIPPED` 并通过
 - [X] T061 [P] 编写 `server/src/ingest/README.md`（新增或修改报表规格的步骤、ruleVersion 的升级规则、M0 校准点，并注明：批次上的 eventEmittedAt 是一套独立的 outbox，以后可以迁移到 004 的共享 OutboxEvent 表）和 `docs/deploy.md`（web 与 worker 必须同机并共享 `/data/incoming`；COS 香港 bucket 设为私有；密钥管理；替身必须在上线前替换）
-- [ ] T062 001/002 落地后，替换 `SessionResolver`、`StoreBindingLookup`、`AllowAllQuotaChecker`、`AdminAuth` 四个替身，并补充对应的集成测试（上线前必须完成）
+- [X] T062 001/002 落地后，替换 `SessionResolver`、`StoreBindingLookup`、`AllowAllQuotaChecker`、`AdminAuth` 四个替身，并补充对应的集成测试（上线前必须完成）。2026-09-27：由 001 T058 完成——会话解析、店铺绑定、配额用正式实现；运营方鉴权改为运营方会话 + TOTP，开发令牌只在非生产且设置 ADMIN_TOKEN 时启用；`tests/integration/auth/no-stubs.test.ts` 验证生产配置下没有替身
 - [X] T063 按 `specs/003-report-ingest/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾
 - [ ] T064 运行 `/code-review high` 和 `/security-review`（本功能涉及上传、个人信息和租户数据），修复发现的问题；如果口径有变化，同步更新 003 的 spec、data-model、research，以及 005 data-model 第 A 节和 `docs/PRD.md`
 

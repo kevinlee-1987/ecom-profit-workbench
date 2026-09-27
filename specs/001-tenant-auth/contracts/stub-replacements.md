@@ -17,3 +17,16 @@
 | `/extension/connect` 页面（fake-001） | 002 T015 | `web/app/extension/connect/page.tsx` | extensionId 白名单；需要选择租户 | 002 T016 | 002 T042 |
 
 替换全部完成后，`assertNoStubsInProduction()`（003 T008）在生产环境启动时应该找不到任何替身；001 的收尾任务要验证这一点。
+
+## 替换进度（2026-09-27）
+
+| 替身 | 状态 |
+|---|---|
+| SessionResolver、StoreBindingLookup、QuotaChecker、AdminAuth | 已替换（003 T062）；运营方开发令牌只在非生产且设置 `ADMIN_TOKEN` 时启用 |
+| PermissionChecker、MissingCostProvider | 已替换（004 T045） |
+| QuotaChecker（005 重算） | 已替换（005 T077） |
+| DeviceTokenResolver、店铺绑定接口、`/extension/connect`（002 fake-001） | 服务端正式实现已完成；插件端到端验证待 002 T042（M0 后） |
+| VisibleRangeProvider | 待 006 实现（006 T066） |
+| QuotaChecker（007 体检） | 待 007 实现（007 T058） |
+
+生产配置下组装 003、004、005 与 001 的依赖不登记任何替身：`server/tests/integration/auth/no-stubs.test.ts`。
