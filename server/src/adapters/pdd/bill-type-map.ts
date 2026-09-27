@@ -22,3 +22,8 @@ export function mapBillType(rawType: string): { feeKind: FeeKind; unmapped: bool
   const kind = MAP[rawType.trim()];
   return kind ? { feeKind: kind, unmapped: false } : { feeKind: 'OTHER', unmapped: true };
 }
+
+/** 入库时标记 BillFlow.rawTypeUnrecognized 用（003 T042） */
+export function isKnown(rawType: string): boolean {
+  return !mapBillType(rawType).unmapped;
+}

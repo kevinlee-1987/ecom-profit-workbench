@@ -34,3 +34,31 @@ export interface OrderRow {
   refundStatusUnrecognized: boolean;
   bizDate: string;
 }
+
+/** 资金明细 / 对账单的一条流水（005 A2）。金额收入为正、扣费为负 */
+export interface BillRow {
+  flowNo: string;
+  orderNo: string | null;
+  /** 平台原始类型，FeeKind 在 005 中映射 */
+  rawType: string;
+  /** 账单类型映射表中没有这个类型（告警，M0 校准） */
+  rawTypeUnrecognized: boolean;
+  amount: string;
+  occurredAt: Date;
+  /** occurredAt 所在日（Asia/Shanghai） */
+  bizDate: string;
+}
+
+export type PlanType = 'FULL_SITE' | 'SEARCH' | 'SCENE';
+
+/** 推广计划 × 商品 × 日（005 A3）。planType 取报表的 subKind */
+export interface PromoRow {
+  planId: string;
+  planName: string;
+  planType: PlanType;
+  productId: string;
+  bizDate: string;
+  spend: string;
+  /** 推广成交额 */
+  gmv: string;
+}

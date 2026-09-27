@@ -207,13 +207,13 @@ description: "Task list for 003-report-ingest"
 
 **Independent Test**: quickstart 中的账单和推广场景（US3-1 到 US3-3）
 
-- [ ] T042 [P] [US3] 实现 `server/src/adapters/pdd/bill-type-map.ts`（M0 校准）：rawType → FeeKind 映射表，以及 `isKnown(rawType)`；未知类型返回 `{feeKind: 'OTHER', unmapped: true}`。同时编写 `server/tests/unit/adapters/pdd/bill-type-map.test.ts`。005 T055 直接复用这个文件
-- [ ] T043 [P] [US3] 准备 fixtures `server/tests/fixtures/ingest/pdd/`：`bill-fund-detail.csv`、`bill-reconciliation.csv`、`bill-no-order.csv`（没有订单号的店铺级费用）、`bill-unknown-type.csv`、`promo-full-site.csv`、`promo-search.csv`、`promo-scene.csv`、`promo-overlap-newer.csv`
+- [X] T042 [P] [US3] 实现 `server/src/adapters/pdd/bill-type-map.ts`（M0 校准）：rawType → FeeKind 映射表，以及 `isKnown(rawType)`；未知类型返回 `{feeKind: 'OTHER', unmapped: true}`。同时编写 `server/tests/unit/adapters/pdd/bill-type-map.test.ts`。005 T055 直接复用这个文件
+- [ ] T043 [P] [US3] 【M0 后执行：需要真实列名；M0 前用 `tests/fixtures/ingest/test-bill-promo-spec.ts` 的虚构报表】准备 fixtures `server/tests/fixtures/ingest/pdd/`：`bill-fund-detail.csv`、`bill-reconciliation.csv`、`bill-no-order.csv`（没有订单号的店铺级费用）、`bill-unknown-type.csv`、`promo-full-site.csv`、`promo-search.csv`、`promo-scene.csv`、`promo-overlap-newer.csv`
 - [ ] T044 [US3] 实现 `server/src/adapters/pdd/reports/bill.ts`，包含 `FUND_DETAIL` 和 `RECONCILIATION` 两个 ReportSpec，依赖 T042：金额「收入为正、扣费为负」，`bizDateOf` 取 occurredAt 所在日，idColumns 包含流水号和订单号。同时编写 `server/tests/unit/adapters/pdd/bill-spec.test.ts`
 - [ ] T045 [P] [US3] 实现 `server/src/adapters/pdd/reports/promo.ts`，包含 `FULL_SITE`、`SEARCH`、`SCENE` 三个 ReportSpec，subKind 直接作为 planType，idColumns 为计划 ID 和商品 ID。同时编写 `server/tests/unit/adapters/pdd/promo-spec.test.ts`
-- [ ] T046 [US3] 在 `server/prisma/schema.prisma` 中新增 BillFlow（唯一键 (storeId, flowNo)，含 `rawTypeUnrecognized`）和 PromoDaily（唯一键 (storeId, planId, productId, bizDate)），都带来源字段。执行 `prisma migrate dev --name ingest_bill_promo`
-- [ ] T047 [US3] 实现 `server/src/ingest/repo/bill.sql.ts` 和 `server/src/ingest/repo/promo.sql.ts`，写入规则都是「较新者为准」，所有语句都带 tenant 条件；在 `writers.ts` 中注册 BILL 和 PROMO 写入器；批次中有 `rawTypeUnrecognized` 的行时发出告警
-- [ ] T048 [US3] 编写 `server/tests/integration/ingest/us3-bill-promo.test.ts`：
+- [X] T046 [US3] 在 `server/prisma/schema.prisma` 中新增 BillFlow（唯一键 (storeId, flowNo)，含 `rawTypeUnrecognized`）和 PromoDaily（唯一键 (storeId, planId, productId, bizDate)），都带来源字段。执行 `prisma migrate dev --name ingest_bill_promo`
+- [X] T047 [US3] 实现 `server/src/ingest/repo/bill.sql.ts` 和 `server/src/ingest/repo/promo.sql.ts`，写入规则都是「较新者为准」，所有语句都带 tenant 条件；在 `writers.ts` 中注册 BILL 和 PROMO 写入器；批次中有 `rawTypeUnrecognized` 的行时发出告警
+- [X] T048 [US3] 编写 `server/tests/integration/ingest/us3-bill-promo.test.ts`：
   - US3-1：逐条金额与原报表一致
   - US3-2：重叠的推广报表取导出时间较新的那份
   - US3-3：没有订单号的流水照常保存

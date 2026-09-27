@@ -170,3 +170,54 @@ model Order {
   @@index([storeId, productId, orderedAt])
   @@map("orders")
 }
+
+/// 资金明细 / 对账单流水（003 data-model §2，满足 005 A2）
+model BillFlow {
+  id                  String   @id @default(uuid())
+  tenantId            String
+  storeId             String
+  platform            String
+  flowNo              String
+  orderNo             String?
+  rawType             String
+  rawTypeUnrecognized Boolean  @default(false)
+  amount              Decimal  @db.Decimal(18, 4)
+  currency            String   @default("CNY")
+  occurredAt          DateTime
+  bizDate             DateTime @db.Date
+  sourceBatchId       String
+  sourceExportedAt    DateTime
+  ruleVersion         String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @default(now())
+
+  @@unique([storeId, flowNo])
+  @@index([tenantId, storeId, bizDate])
+  @@index([storeId, orderNo])
+  @@map("bill_flows")
+}
+
+/// 推广计划 × 商品 × 日（003 data-model §2，满足 005 A3）
+model PromoDaily {
+  id               String   @id @default(uuid())
+  tenantId         String
+  storeId          String
+  platform         String
+  planId           String
+  planName         String
+  planType         String
+  productId        String
+  bizDate          DateTime @db.Date
+  spend            Decimal  @db.Decimal(18, 4)
+  gmv              Decimal  @db.Decimal(18, 4)
+  currency         String   @default("CNY")
+  sourceBatchId    String
+  sourceExportedAt DateTime
+  ruleVersion      String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @default(now())
+
+  @@unique([storeId, planId, productId, bizDate])
+  @@index([tenantId, storeId, bizDate])
+  @@map("promo_daily")
+}
