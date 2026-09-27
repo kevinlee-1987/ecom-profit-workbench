@@ -26,11 +26,12 @@ const NAV = [
   { href: '/settings/plan', label: '套餐' },
 ];
 
-/** 登录后的顶部栏（001 T022）：导航、租户切换 / 新建、店铺切换、退出 */
+/** 登录后的顶部栏（001 T022、T056）：导航、租户切换 / 新建、店铺切换、通知、账号设置、退出 */
 export function AppHeader() {
   const [me, setMe] = useState<Me | null>(null);
   const [stores, setStores] = useState<StoreItem[]>([]);
   const [store, setStore] = useState('');
+  const [unread, setUnread] = useState(0);
 
   useEffect(() => {
     api<Me>('/api/me')
@@ -46,6 +47,9 @@ export function AppHeader() {
         setStore(pick);
       })
       .catch(() => setStores([]));
+    api<{ unread: number }>('/api/me/notifications')
+      .then((r) => setUnread(r.unread))
+      .catch(() => setUnread(0));
   }, []);
 
   const switchTenant = async (tenantId: string) => {
@@ -101,7 +105,14 @@ export function AppHeader() {
               ))}
             </select>
           )}
-          {me && <span className="text-gray-500">{me.user.phoneMasked}</span>}
+          <a href="/notifications" className="text-gray-600 hover:text-gray-900">
+            通知{unread > 0 && <span className="ml-1 rounded-full bg-red-600 px-1.5 text-xs text-white">{unread}</span>}
+          </a>
+          {me && (
+            <a href="/settings/account" className="text-gray-500 hover:text-gray-900">
+              {me.user.phoneMasked}
+            </a>
+          )}
           <button onClick={() => void logout()} className="text-gray-500 hover:text-gray-900">
             退出
           </button>

@@ -243,7 +243,7 @@ description: "Task list for 001-tenant-auth"
 
 ## Phase 10: Polish & Cross-Cutting
 
-- [ ] T056 [P] 实现账号设置：`web/app/api/me/**`（资料、更换手机号需验证新旧两个号码并在成功后撤销全部会话、注销账号时本人是所有者则返回 409 `OWNS_TENANT`、通知列表和已读），以及页面 `web/app/(app)/settings/account/page.tsx` 和通知中心；同时编写集成测试
+- [X] T056 [P] 实现账号设置：`web/app/api/me/**`（资料、更换手机号需验证新旧两个号码并在成功后撤销全部会话、注销账号时本人是所有者则返回 409 `OWNS_TENANT`、通知列表和已读），以及页面 `web/app/(app)/settings/account/page.tsx` 和通知中心；同时编写集成测试
 - [ ] T057 实现注销租户：`POST /api/tenants/current/delete` 和 `.../cancel`，把租户改为 PENDING_DELETE 并设置 deleteAfter；到期后，先对全部店铺走 T036 的 purge 流程，再通过 outbox 发出 `tenant.purge`，删除成员、邀请、设备令牌、会话中的 activeTenantId，AuditLog 保留；同时编写集成测试
 - [ ] T058 按 contracts/stub-replacements.md 逐项替换替身：在 T011 的登记表中切换为正式实现，连接真实服务端重跑 002–005 的集成测试和端到端测试；把 002 T042、003 T062、004 T045、005 T077、006 T066、007 T058 标记为完成；在生产配置下启动 web 和 worker，确认 `assertNoStubsInProduction` 没有报错（SC-006）
 - [ ] T059 [P] 编写 `server/src/auth/README.md` 和 `server/src/tenancy/README.md`：说明身份的来源（会话、设备令牌、运营方会话）、权限矩阵的维护方式、店铺状态机、删除流程和 purge 确认、套餐额度的配置方式；在 `docs/deploy.md` 中补充短信签名、微信开放平台、运营方账号的初始化步骤
