@@ -262,6 +262,7 @@ description: "Task list for 006-profit-dashboard"
   - 2026-09-27 实测（20 店 × 90 天 × 200 商品，约 36 万行）：首测各页 12–18 秒（逐行读入内存汇总）；改为数据库内 groupBy + jsonb_each 后，保本 ROI 306ms、利润总览 345ms、SKU 排行 584ms、多店汇总 232ms、下钻 12ms，漏斗 8.8 秒（逐页重复聚合）已改为一次取全部，复测时本机内存不足被中止，待重跑确认
 - [X] T062 [P] 编写 `server/src/dashboard/README.md`：只读边界（不写任何表、不计算利润）、RunSnapshot 的用法、提示判定规则、导出上限，以及新增看板接口时要在 T057 中登记负向测试参数
 - [ ] T063 按 `specs/006-profit-dashboard/quickstart.md` 的「人工验证」逐项执行，把结果记录到本文件末尾
+  - 2026-09-28：人工验证第 1–8 条都已有 Playwright 用例（web/tests/e2e/dashboard/*.spec.ts，17 个用例通过）；本任务保留给真实数据下的人工走查
 - [X] T064 运行 `/code-review high`；因为涉及租户数据，再运行 `/security-review`，修复发现的问题
   - 结果（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）10 条问题已修复（bf359cb、3e335b4）；安全审查（ded7bbb..3e335b4，按模块 5 路并行）发现 2 条——登录后 `next` 开放重定向、订单追溯不受可查看范围限制——已修复并补测试。低于门槛未修：未登录可判断手机号是否已注册（otp/verify 的 TERMS_REQUIRED 与 OTP_INVALID 区别）
 - [X] T065 实现过程中如有口径、接口或文案变化，同步更新 `specs/006-profit-dashboard/` 下的 contracts 和 data-model、005 的 contracts/profit-api.md，以及本地和线上的 `docs/PRD.md`

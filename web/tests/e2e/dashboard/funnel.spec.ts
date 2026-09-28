@@ -7,7 +7,7 @@ test.describe('商品漏斗（006 US6）', () => {
   test('示例商品显示访客、下单转化率、支付转化率；访客为 0 的商品转化率显示「—」；没有流量数据的商品标明暂无流量数据', async ({ page }) => {
     await clearPrefs(page);
     await page.goto('/dashboard/funnel?stores=all&preset=last30');
-    const row = (name: string) => page.locator('tbody tr', { hasText: name });
+    const row = (name: string) => page.locator('section tbody tr', { hasText: name });
     await expect(row('保温杯')).toContainText('1000');
     await expect(row('保温杯')).toContainText('6.0%');
     await expect(row('保温杯')).toContainText('5.0%');

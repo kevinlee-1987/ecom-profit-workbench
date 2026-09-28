@@ -6,7 +6,7 @@ import { makeDashEnv, seedCatalog, seedDaily, seedOrderTrace, seedPlans, seedPro
 /**
  * 端到端测试数据（006 T012 / T060、007 T052），按 quickstart.md「前置条件」精简：日期都相对今天（北京时间），看板用真实时钟。
  * - 租户 A（内测）：3 家店；店铺 1 有示例亏钱计划（实际 ROI 3.00、保本 ROI 4.00、估算亏损 250.00）、今日实时快照、商品流量，订单报表 25 小时未同步；
- *   店铺 3 已暂停同步；另有一名只读成员
+ *   店铺 1 成本覆盖率 90%；店铺 2 正在重算；店铺 3 已暂停同步；另有一名只读成员
  * - 租户 B（免费版）：1 家店，数据覆盖 30 天
  * - 租户 C（内测）：20 家店，用于保本 ROI 首屏耗时
  */
@@ -52,7 +52,7 @@ export async function seedE2e(now: Date = new Date()): Promise<E2eSeed> {
     ...dailyRows(a1, last30, [
       ['P1', '300', '45'],
       ['P2', '100', '-12'],
-    ]),
+    ]).map((r) => (r.productId === 'P2' ? { ...r, costedIncome: '60', costMissingCount: 1 } : r)), // 店铺 1 成本覆盖率 (300+60)/400 = 90%
     ...dailyRows(a2, last30, [['P4', '200', '30']]),
     ...dailyRows(a3, last30, [['P5', '50', '5']]),
   ]);
@@ -108,12 +108,16 @@ export async function seedE2e(now: Date = new Date()): Promise<E2eSeed> {
   await freshSync(a, a2, t);
   await freshSync(a, a3, t);
   await a.deps.db.store.updateMany({ where: { tenantId: a.tenantId, id: a3 }, data: { syncEnabled: false } });
+  // 店铺 2 正在全量重算：看板显示「重算中」，数值仍是当前 run 的结果
+  await a.deps.db.storeProfitState.updateMany({ where: { tenantId: a.tenantId, storeId: a2 }, data: { rebuildingRunId: `rebuild-${a2.slice(0, 8)}` } });
   const viewer = await login(a.auth, randomPhone());
   await a.deps.db.membership.create({ data: { tenantId: a.tenantId, userId: viewer.user.id, role: 'VIEWER' } });
   const viewerSid = (await createSession(a.deps.db, { userId: viewer.user.id, activeTenantId: a.tenantId })).token;
 
   // 租户 B：免费版
   const b = await makeDashEnv(1, { plan: 'FREE' });
+  // 注册时自动写入的内测套餐生效时间晚于这条免费版记录，e2e 用真实时钟，只保留免费版
+  await b.deps.db.tenantPlan.deleteMany({ where: { tenantId: b.tenantId, planCode: { not: 'FREE' } } });
   const [b1] = b.stores as [string];
   await seedCatalog(b, b1, 'P1', '免费版商品');
   await seedDaily(b, dailyRows(b1, last30, [['P1', '100', '10']]));
