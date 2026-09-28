@@ -1,4 +1,4 @@
-import type { ReportKind, TransportMode } from '../core/adapter';
+import type { Platform, ReportKind, TransportMode } from '../core/adapter';
 
 /** 002 data-model §A：插件本地状态。本地不存任何买家个人信息 */
 export interface AuthState {
@@ -8,7 +8,9 @@ export interface AuthState {
 
 export interface StoreBinding {
   storeId: string;
-  platform: 'PDD';
+  platform: Platform;
+  /** 009：淘宝平台为 TAOBAO / TMALL；拼多多不带 */
+  shopType?: string;
   platformStoreId: string;
   storeName: string;
   syncEnabled: boolean;

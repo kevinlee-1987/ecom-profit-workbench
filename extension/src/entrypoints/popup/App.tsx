@@ -25,6 +25,8 @@ function bindMessage(b: BindOutcome | undefined): string {
       return '这家店铺 7 天内已经转移过，不能再次转移，请联系客服处理。';
     case 'PLAN_LIMIT':
       return `${b.message}。可以在网页上升级套餐，或先解绑其他店铺。`;
+    case 'SHOP_TYPE_CHANGED':
+      return b.message;
     case 'RATE_LIMITED':
       return '操作太频繁，请稍后再试。';
     case 'READ_ONLY':

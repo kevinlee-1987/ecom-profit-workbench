@@ -176,16 +176,30 @@ function Links({ run }: { run: Run }) {
   );
 }
 
+/** 转移店铺可选的平台（与服务端平台注册表一致；天猫店属于淘宝平台） */
+const TRANSFER_PLATFORMS = [
+  { value: 'PDD', label: '拼多多' },
+  { value: 'TAOBAO', label: '淘宝 / 天猫' },
+];
+
 function Transfers({ run }: { run: Run }) {
+  const [platform, setPlatform] = useState('PDD');
   const [platformStoreId, setStoreId] = useState('');
   const [toTenantId, setTo] = useState('');
   const [reason, setReason] = useState('');
   const submit = () =>
-    void run(() => postJson('/api/admin/store-transfers', { platform: 'PDD', platformStoreId, toTenantId, reason }), '已批准转移，原租户会收到通知');
+    void run(() => postJson('/api/admin/store-transfers', { platform, platformStoreId, toTenantId, reason }), '已批准转移，原租户会收到通知');
   return (
     <section className="max-w-lg space-y-3">
       <p className="text-sm text-gray-600">冷却期内的店铺转移需要运营方核实后批准（店铺归属以卖家在平台后台的登录为准）。</p>
-      <input className={`${input} w-full`} placeholder="拼多多店铺 ID" value={platformStoreId} onChange={(e) => setStoreId(e.target.value)} />
+      <select className={`${input} w-full`} aria-label="平台" value={platform} onChange={(e) => setPlatform(e.target.value)}>
+        {TRANSFER_PLATFORMS.map((p) => (
+          <option key={p.value} value={p.value}>
+            {p.label}
+          </option>
+        ))}
+      </select>
+      <input className={`${input} w-full`} placeholder="平台店铺 ID" value={platformStoreId} onChange={(e) => setStoreId(e.target.value)} />
       <input className={`${input} w-full`} placeholder="转入的租户 ID" value={toTenantId} onChange={(e) => setTo(e.target.value)} />
       <input className={`${input} w-full`} placeholder="原因（必填）" value={reason} onChange={(e) => setReason(e.target.value)} />
       <button className={btn} disabled={!platformStoreId || !toTenantId || !reason} onClick={submit}>

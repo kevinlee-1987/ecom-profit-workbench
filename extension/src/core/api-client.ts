@@ -1,5 +1,6 @@
 import { getLocal, setLocal } from '../storage/local';
 import type { RemoteConfig } from '../storage/types';
+import type { Platform } from './adapter';
 
 /**
  * 本产品服务端接口的类型化调用（002 T012、contracts/server-api.md）。
@@ -64,6 +65,7 @@ const post = <T>(path: string, body: unknown) => call<T>('POST', path, JSON.stri
 export interface ServerStore {
   storeId: string;
   platform: string;
+  shopType?: string | null;
   platformStoreId: string;
   name: string;
   status: string;
@@ -110,8 +112,8 @@ export interface SyncRound {
 
 export const api = {
   listStores: () => call<{ items: ServerStore[] }>('GET', '/api/stores').then((r) => r.items),
-  bindStore: (b: { platform: 'PDD'; platformStoreId: string; storeName: string }) => post<{ storeId: string; status: 'BOUND' }>('/api/stores/bind', b),
-  transferStore: (b: { platform: 'PDD'; platformStoreId: string }) => post<{ storeId: string }>('/api/stores/transfer', { ...b, confirm: true }),
+  bindStore: (b: { platform: Platform; shopType?: string; platformStoreId: string; storeName: string }) => post<{ storeId: string; status: 'BOUND' }>('/api/stores/bind', b),
+  transferStore: (b: { platform: Platform; shopType?: string; platformStoreId: string }) => post<{ storeId: string }>('/api/stores/transfer', { ...b, confirm: true }),
   config: () => call<RemoteConfig>('GET', '/api/extension/config'),
   upload(fields: UploadFields, file: { bytes: ArrayBuffer; name: string; type: string }): Promise<{ batchId: string; status: string }> {
     const form = new FormData();

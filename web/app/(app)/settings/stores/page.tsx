@@ -7,6 +7,8 @@ import { tableBox, tableCls } from '../../../../lib/ui.js';
 interface StoreView {
   storeId: string;
   platform: string;
+  /** 显示名：拼多多、淘宝、天猫 */
+  platformLabel: string;
   platformStoreId: string;
   name: string;
   status: 'ACTIVE' | 'UNBOUND' | 'PENDING_DELETE';
@@ -43,13 +45,14 @@ export default function StoresPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">店铺</h1>
-      <p className="text-sm text-gray-600">在浏览器插件里登录拼多多商家后台即可绑定店铺；同一家店同一时间只能属于一个账号。</p>
+      <p className="text-sm text-gray-600">在浏览器插件里登录拼多多、淘宝或天猫的商家后台即可绑定店铺；同一家店同一时间只能属于一个账号。</p>
       {msg && <p className="rounded bg-gray-100 px-3 py-2 text-sm">{msg}</p>}
       <div className={tableBox}>
         <table className={tableCls}>
           <thead className="text-left text-gray-500">
             <tr>
               <th className="px-3 py-2">店铺</th>
+              <th className="px-3 py-2">平台</th>
               <th className="px-3 py-2">平台店铺 ID</th>
               <th className="px-3 py-2">状态</th>
               <th className="px-3 py-2">绑定时间</th>
@@ -60,6 +63,7 @@ export default function StoresPage() {
             {items.map((s) => (
               <tr key={s.storeId} className="border-t border-gray-100">
                 <td className="px-3 py-2">{s.name}</td>
+                <td className="px-3 py-2">{s.platformLabel}</td>
                 <td className="px-3 py-2">{s.platformStoreId}</td>
                 <td className="px-3 py-2">
                   {STATUS[s.status]}
@@ -83,8 +87,8 @@ export default function StoresPage() {
             ))}
             {items.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-3 py-6 text-center text-gray-500">
-                  还没有绑定店铺。安装浏览器插件并登录拼多多商家后台后会自动提示绑定。
+                <td colSpan={6} className="px-3 py-6 text-center text-gray-500">
+                  还没有绑定店铺。安装浏览器插件并登录拼多多、淘宝或天猫的商家后台后会自动提示绑定。
                 </td>
               </tr>
             )}

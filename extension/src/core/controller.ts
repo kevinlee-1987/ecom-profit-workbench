@@ -30,7 +30,7 @@ export async function buildState(): Promise<PopupState> {
   }
   const login = await adapter.checkLogin().catch(() => null);
   const detected = login?.state === 'OK' ? await adapter.detectStore().catch(() => null) : null;
-  const binding = detected ? await bindingFor(detected.platformStoreId) : null;
+  const binding = detected ? await bindingFor(adapter.platform, detected.platformStoreId) : null;
   const status = await buildStatus(binding?.storeId ?? null, adapter.targets());
   return { loggedIn: (await getLocal('auth')) !== null, adapterReady: true, login, detected, binding, readOnlyMember: (await getLocal('scheduler')).readOnlyMember, status };
 }
@@ -60,8 +60,8 @@ export async function handlePopup(req: PopupRequest): Promise<PopupResponse> {
     case 'BIND':
     case 'TRANSFER': {
       const store = adapter ? await adapter.detectStore() : null;
-      if (!store) return { ok: false, message: '没有识别到已登录的拼多多店铺，请先登录拼多多商家后台' };
-      const r = req.type === 'BIND' ? await bind(store) : await transfer(store);
+      if (!adapter || !store) return { ok: false, message: '没有识别到已登录的店铺，请先登录平台的商家后台' };
+      const r = req.type === 'BIND' ? await bind(adapter.platform, store) : await transfer(adapter.platform, store);
       bindingsFetchedAt = Date.now();
       if (r.kind === 'BOUND') runInBackground();
       return ok({ bind: r });

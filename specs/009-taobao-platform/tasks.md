@@ -119,28 +119,32 @@ description: "Task list for 009-taobao-platform"
 
 **Independent Test**：quickstart §1 第 2 条。
 
-- [ ] T012 [P] [US1] 编写 `server/tests/integration/tenancy/bind-platform.test.ts`（contracts/api-changes.md §1）：
+- [X] T012 [P] [US1] 编写 `server/tests/integration/tenancy/bind-platform.test.ts`（contracts/api-changes.md §1）：
   - 绑定淘宝店、天猫店：带 shopType，列表中有 `platformLabel`
   - 淘宝不带 shopType、带不合法的 shopType、拼多多带 shopType：都返回 400
   - 已有有效绑定、类型变了：409 `SHOP_TYPE_CHANGED`；解绑原店后重新绑定成功，生成新店，原店的历史数据不变
   - 套餐上限按全部平台合计
   - 转移沿用冷却期规则
   - `store.bound`、`store.transferred` 事件带上平台和店铺类型
-- [ ] T013 [US1] 修改 `server/src/tenancy/store.ts`，依赖 T005、T012：
+  - 现有代码里没有 store.bound 事件，不新增（没有消费方）：绑定的审计记录带平台和店铺类型；store.transferred 带 shopType。另覆盖：不同平台相同店铺 ID 各是各的店
+- [X] T013 [US1] 修改 `server/src/tenancy/store.ts`，依赖 T005、T012：
   - 绑定和转移的请求体从注册表取合法平台
   - 按平台校验店铺类型
   - 保存 shopType，`StoreView` 带 `shopType` 和 `platformLabel`
   - 事件 payload 带上平台和店铺类型
+  - 解绑过的店只在店铺类型相同时恢复原记录，类型变了建新店；转移时新店沿用原店的店铺类型；运营方批准的转移不需要传店铺类型
 
   同步修改 `web/app/api/stores/bind/route.ts`、`web/app/api/stores/transfer/route.ts` 的提示，去掉「拼多多」。
-- [ ] T014 [P] [US1] 修改 `web/app/api/admin/store-transfers/route.ts`（平台来自注册表）和 `web/app/(admin)/admin/page.tsx`（转移店铺时选择平台）；修改 `web/app/(app)/settings/stores/page.tsx`：表格新增「平台」列，文案不再写死拼多多。
-- [ ] T015 [US1] 插件：
+- [X] T014 [P] [US1] 修改 `web/app/api/admin/store-transfers/route.ts`（平台来自注册表）和 `web/app/(admin)/admin/page.tsx`（转移店铺时选择平台）；修改 `web/app/(app)/settings/stores/page.tsx`：表格新增「平台」列，文案不再写死拼多多。
+  - 运营后台的平台选项写在页面里（拼多多 / 淘宝·天猫），服务端按注册表校验
+- [X] T015 [US1] 插件：
   - `extension/src/core/adapter.ts`：`Platform = 'PDD' | 'TAOBAO'`；`DetectedStore.shopType?`
   - `extension/src/storage/types.ts`：`StoreBinding.platform` 放宽，新增 `shopType?`
   - `extension/src/core/binding.ts`：
     - 刷新绑定时保留所有已支持平台，不再只留拼多多
     - `bindingFor(platform, platformStoreId)` 按平台加店铺 ID 查找
     - `bind`、`transfer` 发送适配器的平台和识别到的 shopType
+  - 插件新增 SHOP_TYPE_CHANGED 结果，弹出面板显示服务端提示；extension 72 通过
 
   同时新建 `extension/tests/unit/binding.test.ts`：两个平台出现相同的店铺 ID 时不会串。
 

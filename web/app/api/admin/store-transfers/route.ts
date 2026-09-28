@@ -1,3 +1,4 @@
+import { isPlatform } from '@pdd-profit/server/platforms/index.js';
 import { approveTransferByOperator } from '@pdd-profit/server/tenancy/store.js';
 import { z } from 'zod';
 import { authDeps } from '../../../../lib/deps.js';
@@ -6,7 +7,7 @@ import { withOperator } from '../../../../lib/route-context.js';
 
 export const runtime = 'nodejs';
 
-const body = z.object({ platform: z.enum(['PDD']), platformStoreId: z.string().min(1).max(64), toTenantId: z.string().min(1).max(64), reason: z.string().trim().min(1).max(200) });
+const body = z.object({ platform: z.string().refine(isPlatform), platformStoreId: z.string().min(1).max(64), toTenantId: z.string().min(1).max(64), reason: z.string().trim().min(1).max(200) });
 
 /** POST /api/admin/store-transfers — {platform, platformStoreId, toTenantId, reason}：冷却期内的转移由运营方批准 */
 export const POST = withOperator(async (request, operatorId) => {

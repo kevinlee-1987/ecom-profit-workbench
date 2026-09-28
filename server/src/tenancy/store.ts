@@ -9,6 +9,7 @@ import { writeEvent } from '../shared/outbox.js';
 import { roleCan, type Action } from '../shared/permissions.js';
 import type { Redis } from '../shared/redis.js';
 import { tenantScope, type TenantScope } from '../shared/tenant/scope.js';
+import { displayLabel, isPlatform, platform as platformOf, validShopType } from '../platforms/index.js';
 import { getCurrentPlan } from './plans.js';
 import { assertStoreTransition, cooldownRemainingSec, DELETE_GRACE_MS } from './store-state.js';
 
@@ -27,6 +28,10 @@ export const BIND_PER_HOUR = 10;
 export interface StoreView {
   storeId: string;
   platform: string;
+  /** 009：淘宝平台为 TAOBAO / TMALL；拼多多为 null */
+  shopType: string | null;
+  /** 显示名：拼多多、淘宝、天猫 */
+  platformLabel: string;
   platformStoreId: string;
   name: string;
   status: string;
@@ -38,6 +43,8 @@ export interface StoreView {
 const view = (s: Store): StoreView => ({
   storeId: s.id,
   platform: s.platform,
+  shopType: s.shopType,
+  platformLabel: displayLabel(s.platform, s.shopType),
   platformStoreId: s.platformStoreId,
   name: s.name,
   status: s.status,
@@ -59,10 +66,10 @@ export async function listStores(db: Db, scope: TenantScope): Promise<StoreView[
   return list.map(view);
 }
 
-/** 这家平台店铺当前的有效绑定（任意租户）：身份层的跨租户查询，只取 id 和 tenantId */
-async function activeBinding(db: Db | Tx, platform: string, platformStoreId: string): Promise<{ id: string; tenantId: string } | null> {
-  const rows = await db.$queryRaw<Array<{ id: string; tenantId: string }>>`
-    SELECT "id", "tenantId" FROM "Store" WHERE "platform" = ${platform} AND "platformStoreId" = ${platformStoreId} AND "status" = 'ACTIVE' LIMIT 1`;
+/** 这家平台店铺当前的有效绑定（任意租户）：身份层的跨租户查询，只取 id、tenantId 和店铺类型 */
+async function activeBinding(db: Db | Tx, platform: string, platformStoreId: string): Promise<{ id: string; tenantId: string; shopType: string | null } | null> {
+  const rows = await db.$queryRaw<Array<{ id: string; tenantId: string; shopType: string | null }>>`
+    SELECT "id", "tenantId", "shopType" FROM "Store" WHERE "platform" = ${platform} AND "platformStoreId" = ${platformStoreId} AND "status" = 'ACTIVE' LIMIT 1`;
   return rows[0] ?? null;
 }
 
@@ -85,11 +92,22 @@ async function rateLimitBind(redis: Redis, userId: string): Promise<void> {
   if (n > BIND_PER_HOUR) throw new HttpError(429, 'RATE_LIMITED', '绑定太频繁，请稍后再试');
 }
 
-const bindBody = z.object({
-  platform: z.enum(['PDD']),
+/** 平台来自注册表；店铺类型按平台校验（009：淘宝平台必填，拼多多不能带） */
+const platformFields = {
+  platform: z.string().refine(isPlatform),
+  shopType: z.string().trim().min(1).max(20).optional(),
   platformStoreId: z.string().trim().min(1).max(64),
-  storeName: z.string().trim().min(1).max(100),
-});
+};
+const shopTypeOk = (b: { platform: string; shopType?: string | undefined }) => isPlatform(b.platform) && validShopType(b.platform, b.shopType ?? null);
+
+const bindBody = z.object({ ...platformFields, storeName: z.string().trim().min(1).max(100) }).refine(shopTypeOk);
+
+const SHOP_TYPE_CHANGED = () => new HttpError(409, 'SHOP_TYPE_CHANGED', '店铺类型已变化，请先在网页上解绑原来的店，再重新绑定');
+
+/** 已有有效绑定、本次识别的店铺类型不同时拒绝（009 data-model A1：不在原记录上改类型） */
+function assertSameShopType(bound: { shopType: string | null }, shopType: string | null): void {
+  if ((bound.shopType ?? null) !== shopType) throw SHOP_TYPE_CHANGED();
+}
 
 /**
  * 绑定（US4-1、US4-2）：同一租户重复绑定幂等；同一租户解绑过的店铺恢复为 ACTIVE（沿用原 storeId）；
@@ -98,12 +116,16 @@ const bindBody = z.object({
 export async function bindStore(deps: StoreDeps, actor: UserContext, body: unknown, now: Date = new Date()): Promise<{ storeId: string; status: 'BOUND' }> {
   need(actor, 'store.bind');
   const p = bindBody.safeParse(body);
-  if (!p.success) throw new HttpError(400, 'VALIDATION', '缺少平台、店铺 ID 或店铺名称');
+  if (!p.success) throw new HttpError(400, 'VALIDATION', '缺少平台、店铺 ID 或店铺名称，或者店铺类型不对');
   const { platform, platformStoreId, storeName } = p.data;
+  const shopType = p.data.shopType ?? null;
   await rateLimitBind(deps.redis, actor.userId);
 
   const bound = await activeBinding(deps.db, platform, platformStoreId);
-  if (bound?.tenantId === actor.scope.tenantId) return { storeId: bound.id, status: 'BOUND' };
+  if (bound?.tenantId === actor.scope.tenantId) {
+    assertSameShopType(bound, shopType);
+    return { storeId: bound.id, status: 'BOUND' };
+  }
   if (bound) {
     const left = cooldownRemainingSec(await lastTransferAt(deps.db, platform, platformStoreId), now);
     if (left > 0) throw new HttpError(409, 'TRANSFER_COOLDOWN', '这家店铺 7 天内已经转移过，请联系客服处理', { retryAfter: left });
@@ -113,16 +135,17 @@ export async function bindStore(deps: StoreDeps, actor: UserContext, body: unkno
   try {
     return await deps.db.$transaction(async (tx) => {
       await assertUnderPlanLimit(tx, actor.scope);
-      const previous = await tx.store.findFirst({ where: { tenantId: actor.scope.tenantId, platform, platformStoreId, status: 'UNBOUND', purgedAt: null }, orderBy: { boundAt: 'desc' } });
+      // 解绑过的同类型店铺恢复原记录；类型变了就建新店（原店的历史数据保持原来的口径）
+      const previous = await tx.store.findFirst({ where: { tenantId: actor.scope.tenantId, platform, shopType, platformStoreId, status: 'UNBOUND', purgedAt: null }, orderBy: { boundAt: 'desc' } });
       let store: Store;
       if (previous) {
         assertStoreTransition(previous.status, 'ACTIVE');
         await tx.store.updateMany({ where: { tenantId: actor.scope.tenantId, id: previous.id }, data: { status: 'ACTIVE', syncEnabled: true, name: storeName, boundBy: actor.userId, boundAt: now } });
         store = { ...previous, status: 'ACTIVE', name: storeName };
       } else {
-        store = await tx.store.create({ data: { tenantId: actor.scope.tenantId, platform, platformStoreId, name: storeName, status: 'ACTIVE', boundBy: actor.userId, boundAt: now } });
+        store = await tx.store.create({ data: { tenantId: actor.scope.tenantId, platform, shopType, platformStoreId, name: storeName, status: 'ACTIVE', boundBy: actor.userId, boundAt: now } });
       }
-      await writeAudit(tx, { tenantId: actor.scope.tenantId, actorType: 'USER', actorId: actor.userId, action: 'store.bind', targetType: 'Store', targetId: store.id, after: { platform, platformStoreId, name: storeName } });
+      await writeAudit(tx, { tenantId: actor.scope.tenantId, actorType: 'USER', actorId: actor.userId, action: 'store.bind', targetType: 'Store', targetId: store.id, after: { platform, shopType, platformStoreId, name: storeName } });
       return { storeId: store.id, status: 'BOUND' as const };
     });
   } catch (e) {
@@ -143,7 +166,7 @@ async function doTransfer(
   // 先让出唯一索引，再建新记录
   await tx.store.updateMany({ where: { tenantId: old.tenantId, id: old.id }, data: { status: 'TRANSFERRED_OUT', syncEnabled: false } });
   const fresh = await tx.store.create({
-    data: { tenantId: p.toTenantId, platform: p.platform, platformStoreId: p.platformStoreId, name: p.name, status: 'ACTIVE', boundBy: p.actorUserId ?? p.operatorId ?? 'operator', boundAt: p.now },
+    data: { tenantId: p.toTenantId, platform: p.platform, shopType: old.shopType, platformStoreId: p.platformStoreId, name: p.name, status: 'ACTIVE', boundBy: p.actorUserId ?? p.operatorId ?? 'operator', boundAt: p.now },
   });
   await tx.store.updateMany({ where: { tenantId: old.tenantId, id: old.id }, data: { transferredToStoreId: fresh.id } });
   await tx.storeTransferAudit.create({
@@ -161,7 +184,7 @@ async function doTransfer(
     },
   });
   const actor = p.operatorId ? { actorType: 'OPERATOR' as const, actorId: p.operatorId } : { actorType: 'USER' as const, actorId: p.actorUserId ?? '' };
-  const detail = { platform: p.platform, platformStoreId: p.platformStoreId, fromStoreId: old.id, toStoreId: fresh.id };
+  const detail = { platform: p.platform, shopType: old.shopType, platformStoreId: p.platformStoreId, fromStoreId: old.id, toStoreId: fresh.id };
   await writeAudit(tx, { tenantId: old.tenantId, ...actor, action: 'store.transfer', targetType: 'Store', targetId: old.id, before: { status: 'ACTIVE' }, after: { status: 'TRANSFERRED_OUT', ...detail }, reason: p.reason });
   await writeAudit(tx, { tenantId: p.toTenantId, ...actor, action: 'store.transfer', targetType: 'Store', targetId: fresh.id, after: { status: 'ACTIVE', ...detail }, reason: p.reason });
   await notify(tx, tenantScope(old.tenantId), { type: 'STORE_TRANSFERRED_OUT', payload: { storeName: old.name, platform: p.platform, at: p.now.toISOString() } });
@@ -171,21 +194,23 @@ async function doTransfer(
     toTenantId: p.toTenantId,
     toStoreId: fresh.id,
     platform: p.platform,
+    shopType: old.shopType,
     platformStoreId: p.platformStoreId,
     at: p.now.toISOString(),
   });
   return fresh.id;
 }
 
-const transferBody = z.object({ platform: z.enum(['PDD']), platformStoreId: z.string().trim().min(1).max(64), storeName: z.string().trim().min(1).max(100).optional(), confirm: z.literal(true) });
+const transferBody = z.object({ ...platformFields, storeName: z.string().trim().min(1).max(100).optional(), confirm: z.literal(true) }).refine(shopTypeOk);
 
 /** 确认转移（US4-3、US4-4）：冷却期内拒绝，请联系客服（运营方可以批准） */
 export async function transferStore(deps: StoreDeps, actor: UserContext, body: unknown, now: Date = new Date()): Promise<{ storeId: string }> {
   need(actor, 'store.transfer');
   const p = transferBody.safeParse(body);
-  if (!p.success) throw new HttpError(400, 'VALIDATION', '需要确认转移（confirm: true）');
+  if (!p.success) throw new HttpError(400, 'VALIDATION', '需要确认转移（confirm: true），并且平台和店铺类型要对');
   const bound = await activeBinding(deps.db, p.data.platform, p.data.platformStoreId);
   if (!bound) throw notFoundError('店铺绑定');
+  assertSameShopType(bound, p.data.shopType ?? null);
   if (bound.tenantId === actor.scope.tenantId) return { storeId: bound.id };
   const left = cooldownRemainingSec(await lastTransferAt(deps.db, p.data.platform, p.data.platformStoreId), now);
   if (left > 0) throw new HttpError(409, 'TRANSFER_COOLDOWN', '这家店铺 7 天内已经转移过，请联系客服处理', { retryAfter: left });
@@ -204,6 +229,7 @@ export async function approveTransferByOperator(
   p: { platform: string; platformStoreId: string; toTenantId: string; reason: string },
   now: Date = new Date(),
 ): Promise<{ storeId: string }> {
+  platformOf(p.platform); // 不认识的平台直接报错
   const bound = await activeBinding(deps.db, p.platform, p.platformStoreId);
   if (!bound) throw notFoundError('店铺绑定');
   if (bound.tenantId === p.toTenantId) return { storeId: bound.id };

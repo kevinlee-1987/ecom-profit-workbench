@@ -5,6 +5,10 @@ import type { StripRule } from './strip';
  * 新增平台 = 新增适配器 + 注册，不在引擎里写平台 if-else。
  */
 export type ReportKind = 'ORDER' | 'BILL' | 'PROMO' | 'PRODUCT';
+/** 已支持的平台（009：天猫店属于淘宝平台，用店铺类型区分） */
+export const PLATFORMS = ['PDD', 'TAOBAO'] as const;
+export type Platform = (typeof PLATFORMS)[number];
+export const isPlatform = (p: string): p is Platform => (PLATFORMS as readonly string[]).includes(p);
 export interface ReportTarget {
   kind: ReportKind;
   subKind?: string;
@@ -15,6 +19,8 @@ export type TransportMode = 'BACKGROUND' | 'PAGE';
 export interface DetectedStore {
   platformStoreId: string;
   storeName: string;
+  /** 009：淘宝平台识别到的店铺类型（TAOBAO / TMALL）；拼多多不带 */
+  shopType?: string;
 }
 
 export interface TargetInfo {
@@ -35,7 +41,7 @@ export interface RealtimePromo {
 export type PollResult = { state: 'PENDING' } | { state: 'READY'; downloadRef: string } | { state: 'FAILED'; code: string };
 
 export interface PlatformAdapter {
-  platform: 'PDD';
+  platform: Platform;
   /** 采集逻辑有变化时升级；错误上报中会带上 */
   adapterVersion: string;
   /** 登录页（登录过期提醒里的跳转地址） */

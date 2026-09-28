@@ -1,6 +1,6 @@
 import { getLocal, setLocal, updateLocal } from '../storage/local';
 import type { StoreBinding } from '../storage/types';
-import type { DetectedStore } from './adapter';
+import { isPlatform, type DetectedStore, type Platform } from './adapter';
 import { api, ApiError, NotLoggedInError } from './api-client';
 
 /**
@@ -13,6 +13,8 @@ export type BindOutcome =
   | { kind: 'NEEDS_TRANSFER' }
   | { kind: 'TRANSFER_COOLDOWN'; retryAfterSec: number | null }
   | { kind: 'PLAN_LIMIT'; message: string }
+  /** 009：这家店已有有效绑定，但店铺类型变了（例如淘宝店升级为天猫店），需要先在网页上解绑 */
+  | { kind: 'SHOP_TYPE_CHANGED'; message: string }
   | { kind: 'RATE_LIMITED' }
   | { kind: 'READ_ONLY' }
   | { kind: 'NOT_LOGGED_IN' }
@@ -25,18 +27,21 @@ export function setOnBound(f: OnBound): void {
   onBound = f;
 }
 
-/** 用服务端的店铺列表刷新本地缓存：只保留拼多多、状态 ACTIVE 的店铺 */
+/** 用服务端的店铺列表刷新本地缓存：保留插件已支持的平台、状态 ACTIVE 的店铺 */
 export async function refreshBindings(): Promise<StoreBinding[]> {
   const items = await api.listStores();
-  const list: StoreBinding[] = items
-    .filter((s) => s.platform === 'PDD' && s.status === 'ACTIVE')
-    .map((s) => ({ storeId: s.storeId, platform: 'PDD', platformStoreId: s.platformStoreId, storeName: s.name, syncEnabled: s.syncEnabled }));
+  const list: StoreBinding[] = [];
+  for (const s of items) {
+    if (s.status !== 'ACTIVE' || !isPlatform(s.platform)) continue;
+    list.push({ storeId: s.storeId, platform: s.platform, ...(s.shopType ? { shopType: s.shopType } : {}), platformStoreId: s.platformStoreId, storeName: s.name, syncEnabled: s.syncEnabled });
+  }
   await setLocal('bindings', list);
   return list;
 }
 
-export async function bindingFor(platformStoreId: string): Promise<StoreBinding | null> {
-  return (await getLocal('bindings')).find((b) => b.platformStoreId === platformStoreId) ?? null;
+/** 按「平台 + 平台店铺 ID」查找：不同平台的店铺 ID 可能相同，不能只按店铺 ID 找 */
+export async function bindingFor(platform: Platform, platformStoreId: string): Promise<StoreBinding | null> {
+  return (await getLocal('bindings')).find((b) => b.platform === platform && b.platformStoreId === platformStoreId) ?? null;
 }
 
 async function markReadOnly(): Promise<void> {
@@ -49,6 +54,7 @@ function toOutcome(e: unknown): BindOutcome {
   if (e.code === 'BOUND_TO_OTHER_TENANT') return { kind: 'NEEDS_TRANSFER' };
   if (e.code === 'TRANSFER_COOLDOWN') return { kind: 'TRANSFER_COOLDOWN', retryAfterSec: typeof e.extra['retryAfter'] === 'number' ? e.extra['retryAfter'] : null };
   if (e.code === 'PLAN_LIMIT') return { kind: 'PLAN_LIMIT', message: e.message };
+  if (e.code === 'SHOP_TYPE_CHANGED') return { kind: 'SHOP_TYPE_CHANGED', message: e.message };
   if (e.status === 429) return { kind: 'RATE_LIMITED' };
   if (e.code === 'FORBIDDEN_ROLE') return { kind: 'READ_ONLY' };
   return { kind: 'ERROR', message: e.message };
@@ -61,9 +67,12 @@ async function afterBound(storeId: string): Promise<BindOutcome> {
   return { kind: 'BOUND', storeId };
 }
 
-export async function bind(store: DetectedStore): Promise<BindOutcome> {
+/** 平台来自识别到这家店的适配器；店铺类型来自适配器的识别结果 */
+const shopTypeOf = (store: DetectedStore) => (store.shopType ? { shopType: store.shopType } : {});
+
+export async function bind(platform: Platform, store: DetectedStore): Promise<BindOutcome> {
   try {
-    const r = await api.bindStore({ platform: 'PDD', platformStoreId: store.platformStoreId, storeName: store.storeName });
+    const r = await api.bindStore({ platform, ...shopTypeOf(store), platformStoreId: store.platformStoreId, storeName: store.storeName });
     return await afterBound(r.storeId);
   } catch (e) {
     const o = toOutcome(e);
@@ -73,9 +82,9 @@ export async function bind(store: DetectedStore): Promise<BindOutcome> {
 }
 
 /** 卖家确认后转移（已被其他账号绑定的店铺） */
-export async function transfer(store: DetectedStore): Promise<BindOutcome> {
+export async function transfer(platform: Platform, store: DetectedStore): Promise<BindOutcome> {
   try {
-    const r = await api.transferStore({ platform: 'PDD', platformStoreId: store.platformStoreId });
+    const r = await api.transferStore({ platform, ...shopTypeOf(store), platformStoreId: store.platformStoreId });
     return await afterBound(r.storeId);
   } catch (e) {
     const o = toOutcome(e);
