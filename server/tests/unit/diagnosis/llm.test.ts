@@ -61,6 +61,9 @@ describe('007 配置（T001）', () => {
     expect(() => loadDiagnosisPushConfig({ ...ok, APP_BASE_URL: 'http://app.example.com' })).toThrow(/APP_BASE_URL/);
     expect(() => loadDiagnosisPushConfig({ ...ok, OPS_WECOM_WEBHOOK: 'https://evil.com/hook' })).toThrow(/OPS_WECOM_WEBHOOK/);
     expect(() => loadDiagnosisPushConfig({ ...ok, LLM_PROVIDERS: '[]' })).toThrow(/LLM_PROVIDERS/);
+    // 008 审查：环境变量里的接口地址与后台保存时同样校验
+    for (const baseUrl of ['http://api.deepseek.com/v1', 'https://10.0.0.1/v1', 'https://localhost/v1', 'https://api.deepseek.com:8443/v1'])
+      expect(() => loadDiagnosisPushConfig({ ...ok, LLM_PROVIDERS: JSON.stringify([{ name: 'x', baseUrl, model: 'm', apiKeyEnv: 'DEEPSEEK_API_KEY' }]) })).toThrow(/LLM_PROVIDERS/);
     // 008 T001：模型密钥的加密主密钥，生产环境必填且为 32 字节
     expect(() => loadDiagnosisPushConfig({ ...ok, PLATFORM_SECRET_KEY: '' })).toThrow(/PLATFORM_SECRET_KEY/);
     expect(() => loadDiagnosisPushConfig({ ...ok, PLATFORM_SECRET_KEY: Buffer.alloc(16).toString('base64') })).toThrow(/PLATFORM_SECRET_KEY/);

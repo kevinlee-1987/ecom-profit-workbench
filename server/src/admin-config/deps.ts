@@ -1,5 +1,6 @@
 import { OpenAiCompatibleProvider } from '../diagnosis/llm/openai-compatible.js';
 import type { LlmProvider } from '../diagnosis/llm/provider.js';
+import { parseEnvProviders } from '../shared/config/diagnosis-push.js';
 import type { Db } from '../shared/db.js';
 import type { Redis } from '../shared/redis.js';
 
@@ -35,16 +36,10 @@ export const defaultProviderFactory: ProviderFactory = (cfg) => new OpenAiCompat
 
 /** 从 LLM_PROVIDERS 读出摘要；格式不对时返回空列表（启动时的配置校验会另外报错） */
 export function envProviderSummary(env: NodeJS.ProcessEnv = process.env): EnvProviderSummary[] {
+  const raw = env['LLM_PROVIDERS'];
+  if (!raw) return [];
   try {
-    const list = JSON.parse(env['LLM_PROVIDERS'] ?? '[]') as unknown;
-    if (!Array.isArray(list)) return [];
-    return list.flatMap((p: unknown) => {
-      if (typeof p !== 'object' || p === null) return [];
-      const o = p as Record<string, unknown>;
-      if (typeof o['name'] !== 'string' || typeof o['baseUrl'] !== 'string' || typeof o['model'] !== 'string') return [];
-      const keyEnv = typeof o['apiKeyEnv'] === 'string' ? o['apiKeyEnv'] : '';
-      return [{ name: o['name'], baseUrl: o['baseUrl'], model: o['model'], hasKey: !!(keyEnv && env[keyEnv]) }];
-    });
+    return parseEnvProviders(raw).map((p) => ({ name: p.name, baseUrl: p.baseUrl, model: p.model, hasKey: !!env[p.apiKeyEnv] }));
   } catch {
     return [];
   }

@@ -58,6 +58,8 @@ function parse<T>(schema: z.ZodType<T>, body: unknown): T {
 }
 
 const nameTaken = () => new HttpError(409, 'NAME_TAKEN', '模型名称已存在');
+/** 改了接口地址却沿用已保存的密钥：拒绝，否则可以把密钥发到别的地址（008 安全审查） */
+const keyRequired = () => new HttpError(400, 'KEY_REQUIRED', '修改接口地址后请重新填写密钥');
 
 /** 操作后没有任何启用的模型时，必须带 confirmNoProvider（R8） */
 async function ensureEnabledOrConfirmed(tx: Tx, confirmed: boolean | undefined): Promise<void> {
@@ -112,6 +114,7 @@ export async function updateProvider(d: AdminConfigDeps, operatorId: string, id:
     const before = await tx.llmProvider.findUnique({ where: { id } });
     if (!before) throw notFoundError('模型');
     if (b.name !== undefined && b.name !== before.name && (await tx.llmProvider.findUnique({ where: { name: b.name }, select: { id: true } }))) throw nameTaken();
+    if (url !== undefined && url !== before.baseUrl && b.apiKey === undefined) throw keyRequired();
     const row = await tx.llmProvider.update({
       where: { id },
       data: {
@@ -186,32 +189,38 @@ export async function testConnection(d: AdminConfigDeps, operatorId: string, bod
     if (!row) throw notFoundError('模型');
     return row;
   };
-  let cfg: ProviderConfig;
-  try {
-    if ('id' in b) {
-      const row = await stored(b.id);
-      cfg = { name: row.name, baseUrl: row.baseUrl, model: row.model, apiKey: box.open(Buffer.from(row.apiKeyEnc, 'base64')) };
-    } else {
-      const url = parseProviderUrl(b.draft.baseUrl);
-      const row = b.draft.id ? await stored(b.draft.id) : null;
-      if (b.draft.apiKey === undefined && !row) throw new HttpError(400, 'VALIDATION', '请检查：密钥');
-      cfg = { name: row?.name ?? '测试', baseUrl: url, model: b.draft.model, apiKey: b.draft.apiKey ?? box.open(Buffer.from((row as LlmProviderRow).apiKeyEnc, 'base64')) };
+  /** 只包住解密：数据库错误照常抛出，不会被误报成「密钥无法解密」 */
+  const decrypt = (row: LlmProviderRow): string | null => {
+    try {
+      return box.open(Buffer.from(row.apiKeyEnc, 'base64'));
+    } catch {
+      return null;
     }
-  } catch (e) {
-    if (e instanceof HttpError) throw e;
-    // 只可能是密钥无法解密
-    return { ok: false, ms: 0, error: '已保存的密钥无法解密，请重新填写密钥' };
-  }
+  };
+  const row = 'id' in b ? await stored(b.id) : b.draft.id ? await stored(b.draft.id) : null;
+  const baseUrlToUse = 'id' in b ? (row as LlmProviderRow).baseUrl : parseProviderUrl(b.draft.baseUrl);
+  const newKey = 'id' in b ? undefined : b.draft.apiKey;
+  if (newKey === undefined && !row) throw new HttpError(400, 'VALIDATION', '请检查：密钥');
+  // 沿用已保存的密钥时，地址必须与保存的一致：否则可以把密钥发到任意地址（安全审查）
+  if (newKey === undefined && row && baseUrlToUse !== row.baseUrl) throw keyRequired();
+  const apiKey = newKey ?? decrypt(row as LlmProviderRow);
+  const host = new URL(baseUrlToUse).hostname;
+  const record = async (result: { ok: boolean; ms: number; error?: string }) => {
+    await writeAudit(d.db, { tenantId: null, actorType: 'OPERATOR', actorId: operatorId, action: 'platform.llm.test', targetType: 'LlmProvider', targetId: row?.id ?? 'draft', after: { host, ok: result.ok, ...(result.error ? { error: result.error } : {}) } });
+    return result;
+  };
+  if (apiKey === null) return record({ ok: false, ms: 0, error: '已保存的密钥无法解密，请重新填写密钥' });
+  const cfg: ProviderConfig = { name: row?.name ?? '测试', baseUrl: baseUrlToUse, model: 'id' in b ? (row as LlmProviderRow).model : b.draft.model, apiKey };
 
   const provider = (d.providerFactory ?? defaultProviderFactory)(cfg);
   const started = Date.now();
   try {
     await provider.complete(TEST_REQUEST);
-    return { ok: true, ms: Date.now() - started };
+    return record({ ok: true, ms: Date.now() - started });
   } catch (e) {
     const ms = Date.now() - started;
-    if (e instanceof LlmError) return { ok: false, ms, error: TEST_ERRORS[e.code] };
+    if (e instanceof LlmError) return record({ ok: false, ms, error: TEST_ERRORS[e.code] });
     log('warn', 'admin.llm-test-failed', { error: e instanceof Error ? e.name : 'unknown' });
-    return { ok: false, ms, error: '连接失败' };
+    return record({ ok: false, ms, error: '连接失败' });
   }
 }

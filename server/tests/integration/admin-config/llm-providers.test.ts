@@ -62,8 +62,11 @@ describe('模型配置（008 US1）', () => {
     await expect(createProvider(d, OP, deepseek(1, { name: 'X', baseUrl: 'https://10.0.0.1/v1' }))).rejects.toMatchObject({ status: 400, code: 'URL_NOT_ALLOWED' });
     await expect(updateProvider(d, OP, a.item.id, { baseUrl: 'http://api.deepseek.com/v1', expectedVersion: 1, reason: 'x' })).rejects.toMatchObject({ code: 'URL_NOT_ALLOWED' });
     await expect(updateProvider(d, OP, 'no-such-id', { model: 'm', expectedVersion: 1, reason: 'x' })).rejects.toMatchObject({ status: 404 });
+    // 安全审查：改地址必须同时重新填写密钥，否则下一次体检会把原密钥发到新地址
+    await expect(updateProvider(d, OP, a.item.id, { baseUrl: 'https://attacker.example.com/v1', expectedVersion: 1, reason: 'x' })).rejects.toMatchObject({ status: 400, code: 'KEY_REQUIRED' });
+    await expect(updateProvider(d, OP, a.item.id, { baseUrl: 'https://api.deepseek.com/v1/', expectedVersion: 1, reason: '规范化后地址不变' })).resolves.toMatchObject({ version: 2 });
     await expect(createProvider(d, OP, { ...qwen(1), reason: '' })).rejects.toMatchObject({ status: 400, code: 'VALIDATION' });
-    expect((await listProviders(d)).version).toBe(1);
+    expect((await listProviders(d)).version).toBe(2);
   });
 
   it('操作后没有启用的模型：未确认时 409 NEEDS_CONFIRM 且不保存，确认后保存；此后不再退回环境变量', async () => {

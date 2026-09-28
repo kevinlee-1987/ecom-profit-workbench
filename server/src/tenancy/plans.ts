@@ -49,15 +49,24 @@ export const planLimitsSchema = z.object({
   uploadsPerHourPerStore: limit,
 });
 
-/** 读取一个套餐的名称和额度；行缺失或结构不对时用默认值并写错误日志（只会发生在未初始化或被手工改坏的环境） */
-export async function readPlan(db: Db | Tx, code: PlanCode): Promise<{ name: string; limits: PlanLimits }> {
-  const row = await db.plan.findUnique({ where: { code } });
+/** 把 Plan 表的一行解析成名称和额度；行缺失或结构不对时用默认值并写错误日志（只会发生在未初始化或被手工改坏的环境） */
+function planFromRow(code: PlanCode, row: { name: string; limits: unknown } | null): { name: string; limits: PlanLimits } {
   const parsed = row ? planLimitsSchema.safeParse({ ...DEFAULT_PLANS[code].limits, ...(row.limits as object) }) : null;
   if (!row || !parsed?.success) {
     log('error', 'plan.row-missing', { code, reason: row ? 'invalid' : 'missing' });
     return DEFAULT_PLANS[code];
   }
   return { name: row.name, limits: parsed.data };
+}
+
+export async function readPlan(db: Db | Tx, code: PlanCode): Promise<{ name: string; limits: PlanLimits }> {
+  return planFromRow(code, await db.plan.findUnique({ where: { code } }));
+}
+
+/** 一次读取全部套餐（运营后台列表用） */
+export async function readPlans(db: Db | Tx): Promise<Record<PlanCode, { name: string; limits: PlanLimits }>> {
+  const rows = new Map((await db.plan.findMany({ where: { code: { in: [...PLAN_CODES] } } })).map((r) => [r.code, r]));
+  return Object.fromEntries(PLAN_CODES.map((code) => [code, planFromRow(code, rows.get(code) ?? null)])) as Record<PlanCode, { name: string; limits: PlanLimits }>;
 }
 
 export interface CurrentPlan {

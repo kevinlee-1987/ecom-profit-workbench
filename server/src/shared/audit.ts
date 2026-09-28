@@ -28,6 +28,7 @@ export type AuditAction =
   | 'tenant.purged'
   // 008 运营后台的平台配置（tenantId 为空）
   | 'platform.llm.update'
+  | 'platform.llm.test'
   | 'platform.plan.update';
 
 export interface AuditEntry {

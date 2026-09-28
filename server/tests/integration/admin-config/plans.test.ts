@@ -42,7 +42,7 @@ async function current(code: string): Promise<{ name: string; limits: PlanLimits
 
 async function put(code: string, patch: Partial<PlanLimits>, over: Record<string, unknown> = {}) {
   const c = await current(code);
-  return updatePlan(db, OP, code, { name: c.name, limits: { ...c.limits, ...patch }, expectedVersion: c.version, reason: `测试调整 ${code}`, ...over });
+  return updatePlan({ db, redis }, OP, code, { name: c.name, limits: { ...c.limits, ...patch }, expectedVersion: c.version, reason: `测试调整 ${code}`, ...over });
 }
 
 /** 008 T020：套餐额度即时生效、重启不回退、调低店铺上限按 001 降级规则处理、审计 */
@@ -93,14 +93,26 @@ describe('套餐配置（008 US2）', () => {
     expect(await syncing()).toBe(3);
   });
 
+  it('只改名称或其他额度时不动店铺：所有者自己暂停的店铺不会被重新打开，也不写 plan.changed', async () => {
+    const env = await tenantOn('PAID_2', 2);
+    const paused = env.stores[1] as string;
+    await db.store.updateMany({ where: { tenantId: env.tenantId, id: paused }, data: { syncEnabled: false } });
+    const events = () => db.outboxEvent.count({ where: { tenantId: env.tenantId, type: 'plan.changed' } });
+    const before = await events();
+    const r = await put('PAID_2', { rebuildPerMonth: 8 }, { name: '付费 5 店（改名）' });
+    expect(r).toMatchObject({ paused: 0, resumed: 0 });
+    expect((await db.store.findFirstOrThrow({ where: { tenantId: env.tenantId, id: paused } })).syncEnabled).toBe(false);
+    expect(await events()).toBe(before);
+  });
+
   it('重启时 ensurePlans 不覆盖修改；版本过期 409；未知套餐 404；额度不合法 400；列表带租户数', async () => {
     await put('PAID_1', { aiDiagnosisPerMonth: 42 });
     await ensurePlans(db);
     expect((await current('PAID_1')).limits.aiDiagnosisPerMonth).toBe(42);
 
     const c = await current('PAID_1');
-    await expect(updatePlan(db, OP, 'PAID_1', { name: c.name, limits: c.limits, expectedVersion: c.version - 1, reason: '过期' })).rejects.toMatchObject({ status: 409, code: 'CONFIG_CONFLICT' });
-    await expect(updatePlan(db, OP, 'VIP', { name: 'x', limits: c.limits, expectedVersion: c.version, reason: 'x' })).rejects.toMatchObject({ status: 404 });
+    await expect(updatePlan({ db, redis }, OP, 'PAID_1', { name: c.name, limits: c.limits, expectedVersion: c.version - 1, reason: '过期' })).rejects.toMatchObject({ status: 409, code: 'CONFIG_CONFLICT' });
+    await expect(updatePlan({ db, redis }, OP, 'VIP', { name: 'x', limits: c.limits, expectedVersion: c.version, reason: 'x' })).rejects.toMatchObject({ status: 404 });
     await expect(put('PAID_1', { visibleDays: 401 })).rejects.toMatchObject({ status: 400, code: 'VALIDATION' });
     await expect(put('PAID_1', {}, { reason: '' })).rejects.toMatchObject({ status: 400 });
     expect((await current('PAID_1')).version).toBe(c.version);

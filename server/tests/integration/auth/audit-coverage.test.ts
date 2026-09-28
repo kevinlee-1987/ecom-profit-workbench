@@ -6,7 +6,7 @@ import { setUserStatus } from '../../../src/auth/admin.service.js';
 import { issueLoginLink } from '../../../src/auth/one-time-link.js';
 import { createOperator } from '../../../src/auth/operator-auth.js';
 import { resolveSessionUser } from '../../../src/auth/session-resolver.js';
-import { createProvider } from '../../../src/admin-config/llm-providers.service.js';
+import { createProvider, testConnection } from '../../../src/admin-config/llm-providers.service.js';
 import { listPlans, updatePlan } from '../../../src/admin-config/plans.service.js';
 import { requestReparse } from '../../../src/ingest/services/reparse.service.js';
 import { acceptOwnershipTransfer, changeRole, invite, removeMember, requestOwnershipTransfer } from '../../../src/tenancy/membership.js';
@@ -111,13 +111,17 @@ describe('审计覆盖（001 T062、SC-005）', () => {
     await one('platform.llm.update', { actorId: opId, tenantId: null }, () =>
       createProvider({ db, redis, secretKey: Buffer.alloc(32, 8).toString('base64'), envSummary: [] }, opId, { name: `审计-${randomUUID().slice(0, 6)}`, baseUrl: 'https://api.example.com/v1', model: 'm', apiKey: 'sk-audit-coverage-0000', expectedVersion: llmVersion, reason: '接入' }),
     );
+    const fakeLlm = { providerFactory: () => ({ name: 'fake', complete: () => Promise.resolve({ text: '{"ok":true}', usage: { inputTokens: 1, outputTokens: 1 } }) }) };
+    await one('platform.llm.test', { actorId: opId, tenantId: null }, () =>
+      testConnection({ db, redis, secretKey: Buffer.alloc(32, 8).toString('base64'), envSummary: [], ...fakeLlm }, opId, { draft: { baseUrl: 'https://api.example.com/v1', model: 'm', apiKey: 'sk-audit-coverage-0000' } }),
+    );
     if (llmVersion === 0) {
       await db.llmProvider.deleteMany({});
       await db.platformConfig.deleteMany({ where: { key: 'llm' } });
     }
     const plans = await listPlans(db);
     const paid1 = plans.items.find((p) => p.code === 'PAID_1');
-    await one('platform.plan.update', { actorId: opId, tenantId: null, targetId: 'PAID_1' }, () => updatePlan(db, opId, 'PAID_1', { name: paid1?.name, limits: paid1?.limits, expectedVersion: plans.version, reason: '核对额度' }));
+    await one('platform.plan.update', { actorId: opId, tenantId: null, targetId: 'PAID_1' }, () => updatePlan({ db, redis }, opId, 'PAID_1', { name: paid1?.name, limits: paid1?.limits, expectedVersion: plans.version, reason: '核对额度' }));
 
     // 注销租户与撤销，然后转让所有权
     await one('tenant.delete_request', { tenantId: A }, async () => requestTenantDelete(db, await a()));

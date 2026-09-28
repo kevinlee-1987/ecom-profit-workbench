@@ -54,7 +54,8 @@
 | action | targetType / targetId | before / after |
 |---|---|---|
 | `platform.llm.update` | `LlmProvider` / 模型 id；排序时 `LlmProvider` / `order` | 名称、地址、模型名、顺序、启用；另有 `op`（create / update / delete / reorder）；换密钥时 after 为 `apiKey: "已更换"` |
-| `platform.plan.update` | `Plan` / 套餐 code | 名称与全部额度；after 另记 `affectedTenants`（执行了店铺上限处理的租户数） |
+| `platform.plan.update` | `Plan` / 套餐 code | 名称与全部额度；after 另记 `affectedTenants`（按新店铺上限会有店铺暂停同步的租户数） |
+| `platform.llm.test` | `LlmProvider` / 模型 id，草稿为 `draft` | 只有 after：`host`（接口主机名）、`ok`、失败时的 `error` 中文提示；不记密钥、路径和查询参数 |
 
 `tenantId` 为空；`actorType = 'OPERATOR'`；`reason` 必填。同步修改 001 data-model §6 的动作清单。
 

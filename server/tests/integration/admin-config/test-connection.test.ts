@@ -37,14 +37,25 @@ describe('测试连接（008 US1）', () => {
     expect(s.seen[0]?.cfg).toEqual({ name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', apiKey: KEY_A });
     expect(s.seen[0]?.req).toMatchObject({ system: '你是连接测试。', user: '请只回复 JSON：{"ok":true}', timeoutMs: 25_000 });
 
-    await testConnection(d, OP, { draft: { id: a.item.id, baseUrl: 'https://api.deepseek.com/beta', model: 'deepseek-reasoner' } });
-    expect(s.seen[1]?.cfg).toMatchObject({ baseUrl: 'https://api.deepseek.com/beta', model: 'deepseek-reasoner', apiKey: KEY_A });
+    // 地址不变、只改模型名：可以沿用已保存的密钥
+    await testConnection(d, OP, { draft: { id: a.item.id, baseUrl: 'https://api.deepseek.com/v1/', model: 'deepseek-reasoner' } });
+    expect(s.seen[1]?.cfg).toMatchObject({ baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-reasoner', apiKey: KEY_A });
     await testConnection(d, OP, { draft: { id: a.item.id, baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', apiKey: KEY_B } });
     expect(s.seen[2]?.cfg.apiKey).toBe(KEY_B);
 
     await expect(testConnection(d, OP, { draft: { baseUrl: 'https://api.deepseek.com/v1', model: 'm' } })).rejects.toMatchObject({ status: 400, code: 'VALIDATION' });
+    // 安全审查：改了地址却沿用已保存的密钥 → 拒绝，防止把密钥发到别的地址
+    const before = s.seen.length;
+    await expect(testConnection(d, OP, { draft: { id: a.item.id, baseUrl: 'https://attacker.example.com/v1', model: 'x' } })).rejects.toMatchObject({ status: 400, code: 'KEY_REQUIRED' });
+    expect(s.seen).toHaveLength(before);
     await expect(testConnection(d, OP, { draft: { baseUrl: 'https://10.0.0.1/v1', model: 'm', apiKey: KEY_A } })).rejects.toMatchObject({ status: 400, code: 'URL_NOT_ALLOWED' });
     await expect(testConnection(d, OP, { id: 'no-such-id' })).rejects.toMatchObject({ status: 404 });
+
+    // 每次测试都写 platform.llm.test 审计：只记主机名和结果，不记密钥
+    const logs = await d.db.auditLog.findMany({ where: { actorId: OP, action: 'platform.llm.test' }, orderBy: { at: 'asc' } });
+    expect(logs.length).toBe(3);
+    expect(logs[0]).toMatchObject({ tenantId: null, targetType: 'LlmProvider', targetId: a.item.id, after: { host: 'api.deepseek.com', ok: true } });
+    expect(JSON.stringify(logs)).not.toMatch(/LEAKCHECK/);
   });
 
   it('各类错误映射为中文提示，提示中不含地址和密钥', async () => {

@@ -1,18 +1,24 @@
 import { z } from 'zod';
+import { alert } from '../shared/alert.js';
 import { writeAudit } from '../shared/audit.js';
 import type { Db, Tx } from '../shared/db.js';
+import { log } from '../shared/log.js';
+import type { Redis } from '../shared/redis.js';
 import { HttpError, notFoundError } from '../shared/http-error.js';
 import { writeEvent } from '../shared/outbox.js';
 import { tenantScope } from '../shared/tenant/scope.js';
 import { enforceStoreLimit } from '../tenancy/plan-change.js';
-import { isPlanCode, PLAN_CODES, readPlan, type PlanCode, type PlanLimits } from '../tenancy/plans.js';
+import { isPlanCode, PLAN_CODES, readPlan, readPlans, type PlanCode, type PlanLimits } from '../tenancy/plans.js';
 import { bumpVersion, currentVersion } from './config-version.js';
 import { validatePlanLimits } from './plan-limits.js';
 
 /**
  * 套餐配置（008 US2，contracts/admin-api.md 第 2 节，research R6）：
- * Plan 表是额度的唯一来源；保存后在同一事务内，对当前生效套餐为该 code 的每个租户执行 001 的 enforceStoreLimit
- * （调低上限时暂停超出的店铺并通知所有者，调高时恢复因套餐暂停的店铺），并写 plan.changed。
+ * Plan 表是额度的唯一来源。保存分两步：
+ * 1. 短事务：版本号、写 Plan、审计（提交后所有配额判定立即按新额度）
+ * 2. 只有店铺上限变化时，逐个租户用小事务执行 001 的 enforceStoreLimit（调低暂停超出的店铺并通知所有者，调高恢复因套餐暂停的店铺）并写 plan.changed；
+ *    某个租户失败只告警，不影响其他租户。只改名称或其他额度时不动任何店铺——否则会把所有者自己暂停的店铺重新打开（008 审查）。
+ * 分两步也避免了租户很多时的大事务超时，以及大事务期间并发操作读到旧额度的窗口。
  */
 
 export interface PlanView {
@@ -61,13 +67,8 @@ async function overLimit(db: Db | Tx, tenantIds: string[], maxStores: number | n
 }
 
 export async function listPlans(db: Db, now: Date = new Date()): Promise<{ version: number; items: PlanView[] }> {
-  const counts = await tenantCounts(db, now);
-  const items: PlanView[] = [];
-  for (const code of PLAN_CODES) {
-    const p = await readPlan(db, code);
-    items.push({ code, name: p.name, limits: p.limits, tenantCount: counts.get(code) ?? 0 });
-  }
-  return { version: await currentVersion(db, 'plans'), items };
+  const [counts, plans, version] = await Promise.all([tenantCounts(db, now), readPlans(db), currentVersion(db, 'plans')]);
+  return { version, items: PLAN_CODES.map((code) => ({ code, name: plans[code].name, limits: plans[code].limits, tenantCount: counts.get(code) ?? 0 })) };
 }
 
 const updateBody = z.object({
@@ -86,7 +87,8 @@ export interface UpdatePlanResult {
   resumed?: number;
 }
 
-export async function updatePlan(db: Db, operatorId: string, code: string, body: unknown, now: Date = new Date()): Promise<UpdatePlanResult> {
+export async function updatePlan(deps: { db: Db; redis: Redis }, operatorId: string, code: string, body: unknown, now: Date = new Date()): Promise<UpdatePlanResult> {
+  const { db } = deps;
   if (!isPlanCode(code)) throw notFoundError('套餐');
   const p = updateBody.safeParse(body);
   if (!p.success) throw new HttpError(400, 'VALIDATION', '请填写套餐名称（1–20 字）和原因');
@@ -95,37 +97,45 @@ export async function updatePlan(db: Db, operatorId: string, code: string, body:
 
   if (p.data.dryRun) return { overLimitTenants: await overLimit(db, await tenantsOnPlan(db, code, now), limits.maxStores) };
 
-  return db.$transaction(
-    async (tx) => {
-      const version = await bumpVersion(tx, 'plans', p.data.expectedVersion, operatorId);
-      const before = await readPlan(tx, code);
-      await tx.plan.upsert({ where: { code }, create: { code, name, limits: { ...limits } }, update: { name, limits: { ...limits } } });
-      const tenants = await tenantsOnPlan(tx, code, now);
-      const overLimitTenants = await overLimit(tx, tenants, limits.maxStores);
-      let paused = 0;
-      let resumed = 0;
-      let affected = 0;
-      for (const tenantId of tenants) {
-        const scope = tenantScope(tenantId);
-        const r = await enforceStoreLimit(tx, scope, now);
+  const saved = await db.$transaction(async (tx) => {
+    const version = await bumpVersion(tx, 'plans', p.data.expectedVersion, operatorId);
+    const before = await readPlan(tx, code);
+    await tx.plan.upsert({ where: { code }, create: { code, name, limits: { ...limits } }, update: { name, limits: { ...limits } } });
+    const tenants = await tenantsOnPlan(tx, code, now);
+    const overLimitTenants = await overLimit(tx, tenants, limits.maxStores);
+    await writeAudit(tx, {
+      tenantId: null,
+      actorType: 'OPERATOR',
+      actorId: operatorId,
+      action: 'platform.plan.update',
+      targetType: 'Plan',
+      targetId: code,
+      before: { name: before.name, limits: { ...before.limits } },
+      // affectedTenants：按新店铺上限会有店铺暂停同步的租户数
+      after: { name, limits: { ...limits }, affectedTenants: overLimitTenants },
+      reason: p.data.reason,
+    });
+    return { version, tenants, overLimitTenants, maxStoresChanged: before.limits.maxStores !== limits.maxStores };
+  });
+
+  let paused = 0;
+  let resumed = 0;
+  if (saved.maxStoresChanged) {
+    for (const tenantId of saved.tenants) {
+      const scope = tenantScope(tenantId);
+      try {
+        const r = await db.$transaction(async (tx) => {
+          const e = await enforceStoreLimit(tx, scope, now);
+          await writeEvent(tx, scope, 'plan.changed', { fromPlan: code, toPlan: code, effectiveFrom: now.toISOString() });
+          return e;
+        });
         paused += r.paused;
         resumed += r.resumed;
-        if (r.paused > 0 || r.resumed > 0) affected++;
-        await writeEvent(tx, scope, 'plan.changed', { fromPlan: code, toPlan: code, effectiveFrom: now.toISOString() });
+      } catch (e) {
+        log('error', 'admin.plan-enforce-failed', { tenantId, code, error: e instanceof Error ? e.name : 'unknown' });
+        await alert(deps.redis, { code: 'PLAN_ENFORCE_FAILED', tenantId, details: { plan: code } });
       }
-      await writeAudit(tx, {
-        tenantId: null,
-        actorType: 'OPERATOR',
-        actorId: operatorId,
-        action: 'platform.plan.update',
-        targetType: 'Plan',
-        targetId: code,
-        before: { name: before.name, limits: { ...before.limits } },
-        after: { name, limits: { ...limits }, affectedTenants: affected },
-        reason: p.data.reason,
-      });
-      return { version, item: { code, name, limits, tenantCount: tenants.length }, overLimitTenants, paused, resumed };
-    },
-    { timeout: 60_000 },
-  );
+    }
+  }
+  return { version: saved.version, item: { code, name, limits, tenantCount: saved.tenants.length }, overLimitTenants: saved.overLimitTenants, paused, resumed };
 }

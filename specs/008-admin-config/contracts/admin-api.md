@@ -16,10 +16,10 @@
 |---|---|---|
 | GET | `/api/admin/llm-providers` | `{source: "DB" \| "ENV", version, items: 模型[], env: [{name, baseUrl, model, hasKey}]}`。`source = ENV` 时 `items` 为空、`env` 列出部署配置中的模型（不含密钥）；`version` 为 0 表示尚未保存过 |
 | POST | `/api/admin/llm-providers` | 新增：`{name, baseUrl, model, apiKey, enabled, expectedVersion, reason, confirmNoProvider?}` → `{version, item}`；新模型排在最后 |
-| PUT | `/api/admin/llm-providers/:id` | 修改：`{name?, baseUrl?, model?, apiKey?, enabled?, expectedVersion, reason, confirmNoProvider?}`；不带 `apiKey` 时保留原密钥 |
+| PUT | `/api/admin/llm-providers/:id` | 修改：`{name?, baseUrl?, model?, apiKey?, enabled?, expectedVersion, reason, confirmNoProvider?}`；不带 `apiKey` 时保留原密钥；改了 `baseUrl`（规范化后与原地址不同）时必须同时带 `apiKey` |
 | DELETE | `/api/admin/llm-providers/:id` | 删除：请求体 `{expectedVersion, reason, confirmNoProvider?}` |
 | PUT | `/api/admin/llm-providers/order` | 排序：`{ids: string[], expectedVersion, reason}`，`ids` 必须恰好是全部模型 id |
-| POST | `/api/admin/llm-providers/test` | 测试连接：`{id}`（已保存的模型）或 `{draft: {baseUrl, model, apiKey?, id?}}`（编辑中；带 `id` 且没有 `apiKey` 时用原密钥）→ `{ok, ms, error?}`，`error` 为中文提示 |
+| POST | `/api/admin/llm-providers/test` | 测试连接：`{id}`（已保存的模型）或 `{draft: {baseUrl, model, apiKey?, id?}}`（编辑中；带 `id` 且没有 `apiKey` 时用原密钥，但地址必须与已保存的相同）→ `{ok, ms, error?}`，`error` 为中文提示。每次测试写一条 `platform.llm.test` 审计（只记主机名和结果） |
 
 错误：
 
@@ -27,6 +27,7 @@
 |---|---|---|
 | 400 | `VALIDATION` | 字段缺失或超长；原因为空 |
 | 400 | `URL_NOT_ALLOWED` | 接口地址不是公网 https 域名（http、IP、localhost、内网、非默认端口、带用户名密码） |
+| 400 | `KEY_REQUIRED` | 修改或测试时改了接口地址却沿用原密钥（防止把已保存的密钥发到新地址）；message 为「修改接口地址后请重新填写密钥」 |
 | 404 | `NOT_FOUND` | 模型不存在 |
 | 409 | `NAME_TAKEN` | 名称重复 |
 | 409 | `CONFIG_CONFLICT` | `expectedVersion` 与当前版本不一致 |
@@ -50,7 +51,7 @@
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/admin/plans` | `{version, items: [{code, name, limits, tenantCount}]}`；`tenantCount` 为当前生效套餐是它的租户数 |
-| PUT | `/api/admin/plans/:code` | `{name, limits, expectedVersion, reason, dryRun?}`。`dryRun: true` 只返回 `{overLimitTenants}`（按新店铺上限将有店铺暂停同步的租户数），不保存；正式保存返回 `{version, item, overLimitTenants, paused, resumed}` |
+| PUT | `/api/admin/plans/:code` | `{name, limits, expectedVersion, reason, dryRun?}`。`dryRun: true` 只返回 `{overLimitTenants}`（按新店铺上限将有店铺暂停同步的租户数），不保存；正式保存返回 `{version, item, overLimitTenants, paused, resumed}`。只有店铺上限变化时才对该套餐的租户执行「超限暂停 / 恢复」并写 `plan.changed`（逐个租户小事务，单个失败只告警 `PLAN_ENFORCE_FAILED`）；只改名称或其他额度时 `paused`、`resumed` 为 0 |
 
 `limits` 的取值范围见 data-model 第 3 节；不合法时返回 400 `VALIDATION`，message 指明字段（如「可查看天数必须是 1–400 的整数或不限」）。
 `code` 不是 5 个套餐之一时返回 404。

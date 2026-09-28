@@ -29,6 +29,8 @@ interface Draft {
   model: string;
   apiKey: string;
   enabled: boolean;
+  /** 编辑时的原接口地址：地址改了必须重新填写密钥（服务端同样拒绝，防止把原密钥发到新地址） */
+  origUrl?: string;
 }
 
 type Run = (fn: () => Promise<unknown>, ok: string) => Promise<void>;
@@ -59,6 +61,10 @@ export function LlmProvidersTab({ run }: { run: Run }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const trimUrl = (u: string) => u.trim().replace(/\/+$/, '');
+  // 新增，或编辑时改了接口地址：必须填写密钥
+  const needKey = !draft?.id || trimUrl(draft.baseUrl) !== trimUrl(draft.origUrl ?? '');
 
   /** 所有写操作共用：询问原因 → 发送 → 刷新（冲突时也刷新） */
   const write = (question: string, ok: string, fn: (reason: string, version: number) => Promise<unknown>) => {
@@ -181,7 +187,7 @@ export function LlmProvidersTab({ run }: { run: Run }) {
                   <button
                     className={link}
                     onClick={() => {
-                      setDraft({ id: p.id, name: p.name, baseUrl: p.baseUrl, model: p.model, apiKey: '', enabled: p.enabled });
+                      setDraft({ id: p.id, name: p.name, baseUrl: p.baseUrl, model: p.model, apiKey: '', enabled: p.enabled, origUrl: p.baseUrl });
                       setTestResult('');
                     }}
                   >
@@ -221,8 +227,8 @@ export function LlmProvidersTab({ run }: { run: Run }) {
               <input className={input} maxLength={300} placeholder="https://api.deepseek.com/v1" value={draft.baseUrl} onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })} />
             </label>
             <label className="text-sm md:col-span-2">
-              密钥
-              <input className={input} type="password" autoComplete="off" placeholder={draft.id ? '留空表示不修改' : ''} value={draft.apiKey} onChange={(e) => setDraft({ ...draft, apiKey: e.target.value })} />
+              密钥{draft.id && needKey ? '（接口地址已修改，请重新填写）' : ''}
+              <input className={input} type="password" autoComplete="off" placeholder={needKey ? '' : '留空表示不修改'} value={draft.apiKey} onChange={(e) => setDraft({ ...draft, apiKey: e.target.value })} />
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={draft.enabled} onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })} />
@@ -232,12 +238,12 @@ export function LlmProvidersTab({ run }: { run: Run }) {
           <div className="flex flex-wrap items-center gap-2">
             <button
               className={ghost}
-              disabled={testing || !draft.baseUrl || !draft.model || (!draft.apiKey && !draft.id)}
+              disabled={testing || !draft.baseUrl || !draft.model || (!draft.apiKey && needKey)}
               onClick={() => void test({ draft: { baseUrl: draft.baseUrl, model: draft.model, ...(draft.apiKey ? { apiKey: draft.apiKey } : {}), ...(draft.id ? { id: draft.id } : {}) } })}
             >
               {testing ? '测试中…' : '测试连接'}
             </button>
-            <button className={btn} disabled={!draft.name || !draft.baseUrl || !draft.model || (!draft.apiKey && !draft.id)} onClick={save}>
+            <button className={btn} disabled={!draft.name || !draft.baseUrl || !draft.model || (!draft.apiKey && needKey)} onClick={save}>
               保存
             </button>
             <button className={ghost} onClick={() => setDraft(null)}>

@@ -1,11 +1,13 @@
 import { z } from 'zod';
+import { parseProviderUrl } from '../../admin-config/url-guard.js';
 import { OpenAiCompatibleProvider } from '../../diagnosis/llm/openai-compatible.js';
 import type { LlmProvider } from '../../diagnosis/llm/provider.js';
 import { parseWebhookUrl } from '../../push/webhook.js';
 
 /**
  * 007 的配置（T001）：启动时用 zod 校验，生产环境缺少必需项时启动失败。
- * - LLM_PROVIDERS：JSON 数组，按顺序为默认 → 备用；每项 {name, baseUrl, model, apiKeyEnv}；生产环境对应的 apiKey 环境变量必须存在
+ * - LLM_PROVIDERS：JSON 数组，按顺序为默认 → 备用；每项 {name, baseUrl, model, apiKeyEnv}；生产环境对应的 apiKey 环境变量必须存在；
+ *   接口地址与运营后台保存时同一套校验（公网 https 域名，008 审查）
  * - PUSH_SECRET_KEY：base64 编码的 32 字节（Webhook 加密，与手机号密钥分开）
  * - PLATFORM_SECRET_KEY：base64 编码的 32 字节（008 运营后台保存的模型密钥加密，与其他密钥分开）
  * - APP_BASE_URL：推送消息里的链接前缀，https（开发环境允许 http://localhost）
@@ -13,8 +15,19 @@ import { parseWebhookUrl } from '../../push/webhook.js';
  */
 const providerSchema = z.object({ name: z.string().min(1), baseUrl: z.string().url(), model: z.string().min(1), apiKeyEnv: z.string().regex(/^[A-Z][A-Z0-9_]*$/) });
 
+export type EnvProvider = z.infer<typeof providerSchema>;
+
+/** 解析 LLM_PROVIDERS（启动校验与运营后台的「部署配置」摘要共用）；格式或地址不合法时抛错 */
+export function parseEnvProviders(raw: string): EnvProvider[] {
+  return z
+    .array(providerSchema)
+    .min(1)
+    .parse(JSON.parse(raw))
+    .map((p) => ({ ...p, baseUrl: parseProviderUrl(p.baseUrl) }));
+}
+
 export interface DiagnosisPushConfig {
-  providers: Array<z.infer<typeof providerSchema> & { apiKey: string }>;
+  providers: Array<EnvProvider & { apiKey: string }>;
   pushSecretKey: string;
   platformSecretKey: string;
   appBaseUrl: string;
@@ -33,7 +46,7 @@ export function loadDiagnosisPushConfig(env: NodeJS.ProcessEnv = process.env): D
   const raw = env['LLM_PROVIDERS'];
   if (raw) {
     try {
-      const list = z.array(providerSchema).min(1).parse(JSON.parse(raw));
+      const list = parseEnvProviders(raw);
       // 非生产环境缺密钥时跳过这个模型（体检会退回模板报告）；生产环境必须齐全
       providers = list.flatMap((p) => {
         const apiKey = env[p.apiKeyEnv];
@@ -41,7 +54,7 @@ export function loadDiagnosisPushConfig(env: NodeJS.ProcessEnv = process.env): D
         return apiKey ? [{ ...p, apiKey }] : [];
       });
     } catch {
-      problems.push('LLM_PROVIDERS（至少 1 项的 JSON 数组，每项 {name, baseUrl, model, apiKeyEnv}）');
+      problems.push('LLM_PROVIDERS（至少 1 项的 JSON 数组，每项 {name, baseUrl, model, apiKeyEnv}；baseUrl 须为公网 https 域名）');
     }
   } else if (production) problems.push('LLM_PROVIDERS');
 

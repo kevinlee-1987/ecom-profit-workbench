@@ -9,5 +9,5 @@ export const runtime = 'nodejs';
 export const PUT = withOperator<{ params: Promise<{ code: string }> }>(async (request, operatorId, ctx) => {
   const read = await readJsonLimited(request, 4 * 1024);
   if (!read.ok) return read.response;
-  return Response.json(await updatePlan(adminConfigDeps().db, operatorId, (await ctx.params).code, read.body));
+  return Response.json(await updatePlan(adminConfigDeps(), operatorId, (await ctx.params).code, read.body));
 });

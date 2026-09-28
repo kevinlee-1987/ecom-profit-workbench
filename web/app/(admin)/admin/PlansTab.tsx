@@ -43,7 +43,7 @@ function PlanCard({ plan, version, run, reload }: { plan: Plan; version: number;
     setLimits({ ...limits, [key]: raw.trim() === '' ? Number.NaN : Math.trunc(Number(raw)) });
   };
   const setUnlimited = (key: LimitKey, on: boolean) => {
-    setLimits({ ...limits, [key]: on ? null : Number(text[key] || '0') });
+    setLimits({ ...limits, [key]: on ? null : text[key]?.trim() ? Math.trunc(Number(text[key])) : Number.NaN });
   };
 
   const save = async () => {

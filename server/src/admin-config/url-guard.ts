@@ -117,7 +117,10 @@ export interface GuardedFetchInit {
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const NULL_BODY_STATUS = new Set([101, 204, 205, 304]);
 
-/** 只用于模型调用的出站请求：https、域名、连接时校验 IP；返回标准 Response */
+/**
+ * 只用于模型调用的出站请求：https、域名、连接时校验 IP；返回标准 Response。
+ * 不跟随重定向（3xx 原样返回，调用方按失败处理），避免被引到未校验的地址。
+ */
 export function guardedFetch(url: string, init: GuardedFetchInit = {}, resolver?: Resolver): Promise<Response> {
   let u: URL;
   try {
@@ -130,10 +133,13 @@ export function guardedFetch(url: string, init: GuardedFetchInit = {}, resolver?
   if (u.protocol !== 'https:' || u.username || u.password || (u.port !== '' && u.port !== '443') || isIP(host) !== 0) {
     return Promise.reject(new UrlGuardError('接口地址必须是公网 https 域名'));
   }
+  const body = init.body === undefined ? undefined : Buffer.from(init.body, 'utf8');
+  // 有请求体时写明长度，避免分块传输（部分模型网关不接受 chunked 请求）
+  const headers = body ? { ...init.headers, 'content-length': String(body.length) } : (init.headers ?? {});
   return new Promise<Response>((resolve, reject) => {
     const req = request(
       u,
-      { method: init.method ?? 'GET', headers: init.headers ?? {}, lookup: guardedLookup(resolver), ...(init.signal ? { signal: init.signal } : {}) },
+      { method: init.method ?? 'GET', headers, lookup: guardedLookup(resolver), ...(init.signal ? { signal: init.signal } : {}) },
       (res) => {
         const chunks: Buffer[] = [];
         let size = 0;
@@ -147,15 +153,15 @@ export function guardedFetch(url: string, init: GuardedFetchInit = {}, resolver?
         });
         res.on('end', () => {
           const status = res.statusCode ?? 500;
-          const headers = new Headers();
-          for (const [k, v] of Object.entries(res.headers)) if (typeof v === 'string') headers.set(k, v);
-          resolve(new Response(NULL_BODY_STATUS.has(status) ? null : Buffer.concat(chunks), { status, headers }));
+          const out = new Headers();
+          for (const [k, v] of Object.entries(res.headers)) if (typeof v === 'string') out.set(k, v);
+          resolve(new Response(NULL_BODY_STATUS.has(status) ? null : Buffer.concat(chunks), { status, headers: out }));
         });
         res.on('error', reject);
       },
     );
     req.on('error', reject);
-    if (init.body !== undefined) req.write(init.body);
+    if (body) req.write(body);
     req.end();
   });
 }
