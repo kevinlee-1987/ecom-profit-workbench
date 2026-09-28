@@ -22,9 +22,16 @@ interface SessionShape {
 const LOCAL_DEFAULTS: LocalShape = { auth: null, bindings: [], jobs: {}, scheduler: EMPTY_SCHEDULER, backfill: [] };
 const SESSION_DEFAULTS: SessionShape = { locks: {} };
 
+const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
 export async function getLocal<K extends keyof LocalShape>(key: K): Promise<LocalShape[K]> {
   const r = await browser.storage.local.get(key);
-  return (r[key] as LocalShape[K] | undefined) ?? structuredClone(LOCAL_DEFAULTS[key]);
+  const stored = r[key] as LocalShape[K] | undefined;
+  const def = structuredClone(LOCAL_DEFAULTS[key]);
+  if (stored === undefined || stored === null) return def;
+  // 新版本给状态加了字段时，旧版本存下的对象缺这些字段：用默认值补齐（调度状态等）
+  if (key !== 'jobs' && isPlainObject(def) && isPlainObject(stored)) return { ...def, ...stored } as LocalShape[K];
+  return stored;
 }
 
 export async function setLocal<K extends keyof LocalShape>(key: K, value: LocalShape[K]): Promise<void> {

@@ -73,6 +73,16 @@ describe('SyncJob 状态机', () => {
     expect(c).toMatchObject({ created: true, job: { roundId: 'r3', state: 'QUEUED' } });
   });
 
+  it('暂停、因登录过期跳过的同名任务会被新任务替换（卖家点「重试」、登录恢复后重新同步）', async () => {
+    for (const held of ['PAUSED_FORMAT', 'SKIPPED_LOGIN'] as const) {
+      const a = await createJob({ ...base, roundId: `h-${held}` });
+      await transition(a.job.jobId, held);
+      const b = await createJob({ ...base, roundId: `r-${held}` });
+      expect(b).toMatchObject({ created: true, job: { state: 'QUEUED', roundId: `r-${held}`, attempts: 0 } });
+      for (const to of HAPPY.slice(1)) await transition(b.job.jobId, to);
+    }
+  });
+
   it('并发迁移同一个任务不会互相覆盖', async () => {
     const { job } = await createJob(base);
     const other = await createJob({ ...base, kind: 'PRODUCT' });
@@ -89,5 +99,13 @@ describe('SyncJob 状态机', () => {
     expect(await cleanupFinished()).toBe(1);
     expect(Object.keys(await getLocal('jobs'))).toEqual(['s1:BILL:FUND_DETAIL:2026-09-01:2026-09-07:MANUAL']);
     await setLocal('jobs', {});
+  });
+});
+
+describe('存储', () => {
+  it('旧版本存下的调度状态缺字段时用默认值补齐', async () => {
+    await setLocal('scheduler', { nextRegularAt: '2026-09-28T00:00:00.000Z' } as never);
+    const s = await getLocal('scheduler');
+    expect(s).toMatchObject({ nextRegularAt: '2026-09-28T00:00:00.000Z', pausedKinds: {}, pausedStores: {}, pendingRound: null });
   });
 });

@@ -3,6 +3,7 @@
   --muted: #6b7280;
   --line: #e5e7eb;
   --bg: #ffffff;
+  --soft: #f9fafb;
   --accent: #111827;
   --danger: #b91c1c;
   --ok: #047857;
@@ -19,14 +20,138 @@ body {
 }
 
 .popup {
-  padding: 12px 14px;
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 h1 {
   font-size: 15px;
+  margin: 0;
+}
+
+p {
   margin: 0 0 6px;
+  line-height: 1.5;
+}
+
+.card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--soft);
+}
+
+.store {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.between {
+  justify-content: space-between;
+}
+
+button,
+a.primary {
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  padding: 5px 12px;
+  cursor: pointer;
+  color: var(--fg);
+  text-decoration: none;
+  display: inline-block;
+}
+
+.primary {
+  background: var(--accent) !important;
+  color: #fff !important;
+  border-color: var(--accent) !important;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #1d4ed8;
 }
 
 .muted {
   color: var(--muted);
+}
+
+.ok {
+  color: var(--ok);
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.alerts,
+.kinds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.alert {
+  color: var(--danger);
+  background: #fef2f2;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+}
+
+.alert a {
+  margin-left: 6px;
+}
+
+.kind {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  gap: 2px 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+  align-items: baseline;
+}
+
+.kind-note {
+  grid-column: 2 / 4;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.confirm {
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+}
+
+.message {
+  color: var(--warn);
 }

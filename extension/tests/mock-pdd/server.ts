@@ -120,7 +120,7 @@ export function createMockPdd(): { server: Server; state: State } {
       if (path === '/login') {
         const store = url.searchParams.get('store') ?? 'P1';
         const name = url.searchParams.get('name') ?? `模拟店铺${store}`;
-        res.writeHead(200, { 'set-cookie': `mock_sess=${encodeURIComponent(`${store}|${name}`)}; Path=/; SameSite=Lax`, 'content-type': 'text/html; charset=utf-8' });
+        res.writeHead(200, { 'set-cookie': `mock_sess=${encodeURIComponent(`${store}|${name}`)}; Path=/; SameSite=Lax; Max-Age=86400`, 'content-type': 'text/html; charset=utf-8' });
         return res.end(`<p>已登录 ${store}</p>`);
       }
       if (path === '/logout') {

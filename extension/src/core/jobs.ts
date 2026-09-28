@@ -36,8 +36,10 @@ export function canTransition(from: JobState, to: JobState, resumeFrom?: JobStat
     if (NEXT[from] === to || from === to) return true;
     if (to === 'FAILED' || to === 'ABORTED_STORE_CHANGED' || to === 'SKIPPED_LOGIN' || to === 'PAUSED_FORMAT' || to === 'SPLIT') return true;
     if (to === 'REJECTED') return from === 'UPLOADING' || from === 'WAITING_SERVER';
-    // 导出任务丢失或下载地址失效时回到起点重新导出
+    // 导出任务丢失、下载地址失效、改用页面请求时回到起点重新导出
     if (to === 'QUEUED') return true;
+    // 脱敏时 Service Worker 被回收：内存中的文件没了，重新下载
+    if (from === 'STRIPPING' && to === 'DOWNLOADING') return true;
     return false;
   }
   if (from === 'FAILED') return to === 'QUEUED' || (resumeFrom !== undefined && to === resumeFrom) || to === 'ABORTED_STORE_CHANGED' || to === 'SKIPPED_LOGIN';
@@ -74,13 +76,16 @@ export const jobIdOf = (j: Pick<NewJob, 'storeId' | 'kind' | 'subKind' | 'rangeF
 
 export type StoredJob = SyncJob & { resumeFrom?: JobState };
 
-/** 创建任务；同一个 jobId 有未结束的任务时不重复创建，返回已有的那个（手动和自动同步合并，US3-3） */
+/**
+ * 创建任务；同一个 jobId 有进行中或等待重试的任务时不重复创建，返回已有的那个（手动和自动同步合并，US3-3）。
+ * 已结束、暂停（PAUSED_FORMAT）、因登录过期跳过、已放弃重试的同名任务会被新任务替换（例如卖家点「重试」）。
+ */
 export async function createJob(input: NewJob, now: Date = new Date()): Promise<{ job: StoredJob; created: boolean }> {
   const jobId = jobIdOf(input);
   let result: { job: StoredJob; created: boolean } | null = null;
   await updateLocal('jobs', (jobs) => {
     const existing = jobs[jobId] as StoredJob | undefined;
-    if (existing && !FINISHED_STATES.includes(existing.state)) {
+    if (existing && (ACTIVE_STATES.includes(existing.state) || (existing.state === 'FAILED' && existing.attempts < MAX_ATTEMPTS))) {
       result = { job: existing, created: false };
       return jobs;
     }
@@ -100,9 +105,11 @@ export async function transition(jobId: string, to: JobState, patch: Partial<Sto
     const job = jobs[jobId] as StoredJob | undefined;
     if (!job) throw new Error(`任务不存在：${jobId}`);
     if (!canTransition(job.state, to, job.resumeFrom)) throw new JobTransitionError(job.state, to);
-    const next: StoredJob = { ...job, ...patch, state: to, updatedAt: now.toISOString() };
+    // 进入进行中的状态时默认立即可以推进；轮询类的步骤由调用方指定下一次时间
+    const next: StoredJob = { ...job, nextAttemptAt: now.toISOString(), ...patch, state: to, updatedAt: now.toISOString() };
     if (to === 'FAILED') {
-      next.attempts = job.attempts + 1;
+      // 调用方可以直接把次数设到上限（例如文件拆到 1 天仍过大，不再重试）
+      next.attempts = (patch.attempts ?? job.attempts) + 1;
       next.resumeFrom = patch.resumeFrom ?? (ACTIVE_STATES.includes(job.state) ? job.state : job.resumeFrom);
       // 调用方可以指定重试时间（例如配额不足时按服务端给的 retryAfterSec），否则按逐步加大的间隔
       next.nextAttemptAt = patch.nextAttemptAt ?? new Date(now.getTime() + backoffMs(next.attempts)).toISOString();
@@ -141,9 +148,12 @@ export async function listJobs(filter: (j: StoredJob) => boolean = () => true): 
 /** FAILED 且已超过重试次数：不再自动重试 */
 export const gaveUp = (j: StoredJob): boolean => j.state === 'FAILED' && j.attempts >= MAX_ATTEMPTS;
 
-/** 现在可以往下推进的任务：进行中的，或到了重试时间、还没用完次数的 FAILED */
+/** 现在可以往下推进的任务：进行中且到了时间的（轮询类步骤有间隔），或到了重试时间、还没用完次数的 FAILED */
 export const isRunnable = (j: StoredJob, now: Date): boolean =>
-  ACTIVE_STATES.includes(j.state) || (j.state === 'FAILED' && !gaveUp(j) && new Date(j.nextAttemptAt).getTime() <= now.getTime());
+  (ACTIVE_STATES.includes(j.state) || (j.state === 'FAILED' && !gaveUp(j))) && new Date(j.nextAttemptAt).getTime() <= now.getTime();
+
+/** 这一轮还有没结束的任务（进行中，或等待重试的 FAILED） */
+export const isOpen = (j: StoredJob): boolean => ACTIVE_STATES.includes(j.state) || (j.state === 'FAILED' && !gaveUp(j));
 
 /** 删除结束超过 7 天的任务，以及放弃重试超过 7 天的 FAILED；返回删除的数量 */
 export async function cleanupFinished(now: Date = new Date()): Promise<number> {

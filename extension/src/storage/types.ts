@@ -86,6 +86,12 @@ export interface SchedulerState {
   remoteConfigFetchedAt: string | null;
   /** 连接插件的是只读成员（001 的 403 FORBIDDEN_ROLE）：暂停全部同步 */
   readOnlyMember: boolean;
+  /** 最近一次检查拼多多后台登录的结果 */
+  platformLogin: { state: 'OK' | 'EXPIRED'; loginUrl: string | null; checkedAt: string } | null;
+  /** 下一段回填最早的开始时间（段与段之间随机间隔 20–60 秒）；没有回填时为 null */
+  backfillNextAt: string | null;
+  /** 店铺锁被回填或推广同步占着时，等它结束后要补做的一轮（手动优先于日常） */
+  pendingRound: { storeId: string; purpose: 'MANUAL' | 'REGULAR' } | null;
 }
 
 export interface BackfillProgress {
@@ -100,6 +106,7 @@ export interface BackfillProgress {
 export interface StoreLockEntry {
   roundId: string;
   acquiredAt: string;
+  purpose: JobPurpose;
 }
 
 export const DEFAULT_REMOTE_CONFIG: RemoteConfig = {
@@ -118,4 +125,7 @@ export const EMPTY_SCHEDULER: SchedulerState = {
   remoteConfig: null,
   remoteConfigFetchedAt: null,
   readOnlyMember: false,
+  platformLogin: null,
+  backfillNextAt: null,
+  pendingRound: null,
 };

@@ -48,7 +48,6 @@ const defaultDeps: MockAdapterDeps = {
 
 export function createMockAdapter(deps: MockAdapterDeps = defaultDeps): PlatformAdapter {
   const MOCK_ALLOWLIST = mockAllowlist();
-  let cache: { at: number; value: { platformStoreId: string; storeName: string } | null } | null = null;
 
   async function send(req: HttpRequest, mode: TransportMode, step: SyncStep, marker: string): Promise<HttpResponse> {
     let res: HttpResponse;
@@ -82,15 +81,14 @@ export function createMockAdapter(deps: MockAdapterDeps = defaultDeps): Platform
 
   const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
+  /** 不缓存：引擎在发起导出前、下载后、上传前都要靠它发现账号切换（约束 3：缓存不能超过 1 分钟） */
   async function session(): Promise<{ platformStoreId: string; storeName: string } | null> {
-    if (cache && Date.now() - cache.at < 10_000) return cache.value;
     const res = await deps.transport('BACKGROUND').send({ method: 'GET', url: `${MOCK_ORIGIN}/api/session` }, MOCK_ALLOWLIST).catch(() => null);
     let value: { platformStoreId: string; storeName: string } | null = null;
     if (res && res.status === 200) {
       const v = JSON.parse(new TextDecoder().decode(res.bytes)) as unknown;
       if (isObj(v) && typeof v['storeId'] === 'string' && typeof v['storeName'] === 'string') value = { platformStoreId: v['storeId'], storeName: v['storeName'] };
     }
-    cache = { at: Date.now(), value };
     return value;
   }
 

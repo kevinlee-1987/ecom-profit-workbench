@@ -58,10 +58,12 @@ describe('测试适配器对接模拟后台', () => {
     expect(await codeOf({ loginExpired: true })).toEqual(['LOGIN_EXPIRED', 'EXPORT_REQUESTED', '/api/export']);
   });
 
-  it('切换店铺：发起导出之后，识别到的店铺变了（检测结果缓存不超过 10 秒，这里新建适配器绕过缓存）', async () => {
+  it('切换店铺：发起导出之后，识别到的店铺变了（不缓存，下一次检测立即发现）', async () => {
     await control({ faults: { switchStore: 'P2' } });
-    await adapter().requestExport({ kind: 'ORDER' }, '2026-09-01', '2026-09-01', 'BACKGROUND');
-    expect(await adapter().detectStore()).toMatchObject({ platformStoreId: 'P2' });
+    const a = adapter();
+    expect(await a.detectStore()).toMatchObject({ platformStoreId: 'P1' });
+    await a.requestExport({ kind: 'ORDER' }, '2026-09-01', '2026-09-01', 'BACKGROUND');
+    expect(await a.detectStore()).toMatchObject({ platformStoreId: 'P2' });
   });
 
   it('实时推广花费', async () => {
