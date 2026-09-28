@@ -65,7 +65,8 @@ OPERATOR_PASSWORD='<至少 12 位>' pnpm --filter @pdd-profit/server exec tsx sc
 
 ## AI 体检与企业微信推送（007）
 
-- `LLM_PROVIDERS`：按顺序为默认 → 备用（DeepSeek、通义千问兼容模式）；上线前核对香港 VPS 能访问的端点和模型版本，并填写对应的 `DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`
+- `LLM_PROVIDERS`：按顺序为默认 → 备用（DeepSeek、通义千问兼容模式）；上线前核对香港 VPS 能访问的端点和模型版本，并填写对应的 `DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY`。**只在运营后台从未保存过模型配置时使用**：运营方在后台「模型配置」保存过任何模型后，以后台配置为准（008），换模型、换密钥不再需要改环境变量和重启
+- `PLATFORM_SECRET_KEY`：`openssl rand -base64 32`，加密运营后台保存的大模型密钥（008），与 `PUSH_SECRET_KEY`、`PHONE_ENC_KEY` 分开，生产环境必填；**上线后不能更换**（换了之后已保存的模型密钥无法解密，需要在后台重新填写）
 - `PUSH_SECRET_KEY`：`openssl rand -base64 32`，加密卖家的企业微信 Webhook；**上线后不能更换**（换了之后已保存的地址无法解密，需要卖家重新填写）
 - `APP_BASE_URL`：推送消息里「查看完整报告」「打开看板」的链接前缀，https
 - `OPS_WECOM_WEBHOOK`：运营群机器人地址；为空时运营告警只写日志

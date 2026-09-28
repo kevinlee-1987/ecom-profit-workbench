@@ -1,4 +1,6 @@
+import { createOperator } from '../../../src/auth/operator-auth.js';
 import { createSession } from '../../../src/auth/session.js';
+import { generateToken, hashToken } from '../../../src/auth/tokens.js';
 import { addDays, beijingToday } from '../../../src/dashboard/filter.js';
 import { login, randomPhone } from '../../integration/auth/helpers.js';
 import { makeDashEnv, seedCatalog, seedDaily, seedOrderTrace, seedPlans, seedProductBreakeven, seedSync, type DailySeed, type DashEnv, type OrderTraceSeed, type PlanSeed } from './builders.js';
@@ -14,6 +16,8 @@ export interface E2eSeed {
   a: { tenantId: string; ownerSid: string; viewerSid: string; stores: string[] };
   b: { tenantId: string; ownerSid: string; stores: string[] };
   c: { tenantId: string; ownerSid: string; stores: string[] };
+  /** 已完成动态码验证的运营方会话（008 运营后台） */
+  operator: { opSid: string };
 }
 
 const H = 3_600_000;
@@ -139,10 +143,16 @@ export async function seedE2e(now: Date = new Date()): Promise<E2eSeed> {
   await seedDaily(c, rows);
   await seedPlans(c, cPlans, asOf);
 
+  // 运营方：直接写入已完成动态码验证的会话（登录流程本身由 001 的集成测试覆盖）
+  const op = await createOperator(a.auth.deps, `e2e-op-${a.tenantId.slice(0, 6)}`, 'correct horse battery staple');
+  const opSid = generateToken();
+  await a.deps.db.operatorSession.create({ data: { tokenHash: hashToken(opSid), operatorId: op.id, totpVerifiedAt: now, expiresAt: new Date(t + 12 * H) } });
+
   const sid = async (env: DashEnv) => (await createSession(env.deps.db, { userId: env.who.userId, activeTenantId: env.tenantId })).token;
   return {
     a: { tenantId: a.tenantId, ownerSid: await sid(a), viewerSid, stores: a.stores },
     b: { tenantId: b.tenantId, ownerSid: await sid(b), stores: b.stores },
     c: { tenantId: c.tenantId, ownerSid: await sid(c), stores: c.stores },
+    operator: { opSid },
   };
 }

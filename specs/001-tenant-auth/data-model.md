@@ -126,6 +126,7 @@ action 包括：
 - 套餐：`plan.set`
 - 运营：`login_link.issue`、`operator.reparse`、`user.disable`、`user.enable`
 - 租户：`tenant.create`、`tenant.delete_request`、`tenant.delete_cancel`、`tenant.purged`
+- 平台配置（008，tenantId 为空）：`platform.llm.update`、`platform.plan.update`
 
 before 和 after 中**不能出现手机号明文**，只能用 phoneMasked。
 

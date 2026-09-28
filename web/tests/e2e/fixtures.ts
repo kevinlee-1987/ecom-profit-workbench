@@ -8,9 +8,10 @@ export interface Seed {
   a: { tenantId: string; ownerSid: string; viewerSid: string; stores: string[] };
   b: { tenantId: string; ownerSid: string; stores: string[] };
   c: { tenantId: string; ownerSid: string; stores: string[] };
+  operator: { opSid: string };
 }
 
-export type Role = 'ownerA' | 'viewerA' | 'ownerB' | 'ownerC';
+export type Role = 'ownerA' | 'viewerA' | 'ownerB' | 'ownerC' | 'operator';
 export const authState = (role: Role) => join(AUTH_DIR, `${role}.json`);
 
 export const test = base.extend<{ seed: Seed }>({

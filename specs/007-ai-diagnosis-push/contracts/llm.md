@@ -11,6 +11,7 @@ interface LlmProvider {
 
 - 实现：`OpenAiCompatibleProvider`（POST `{baseUrl}/chat/completions`，`response_format` 要求 JSON 输出）
 - 配置：`LLM_PROVIDERS='[{"name":"deepseek","baseUrl":"...","model":"...","apiKeyEnv":"DEEPSEEK_API_KEY"},{"name":"qwen",...}]'`，数组顺序即默认 → 备用
+- 来源（008）：运营后台保存过模型配置后以后台为准（`admin-config/llm-source.ts` 的 `PlatformLlmSource`），否则用上面的环境变量；体检**每次开始时加载一次**，本次体检内沿用。出站请求经 `guardedFetch`（只许公网 https 域名、连接时校验 IP），被拦截时错误分类为 `URL_BLOCKED` 并告警 `LLM_URL_BLOCKED`
 - 超时 25 秒；网络错误、超时、HTTP 429/5xx → 换下一个 provider；HTTP 4xx（除 429）→ 记为配置错误并告警，也换下一个
 - 测试替身：`FakeLlmProvider(script)`，按脚本依次返回给定文本或抛出给定错误
 

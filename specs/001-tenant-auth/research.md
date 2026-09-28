@@ -102,6 +102,7 @@
 
 - **Decision**:
   - `Plan`：由代码中的种子数据定义，包括内测、免费、付费 1、2、3 档，额度写在 JSON 中，没有值的额度表示不限
+    - 2026-09-28（008）：`Plan` 表成为额度的唯一来源，运营方可在后台修改；代码中的值（`DEFAULT_PLANS`）只作首次初始化的默认值，`ensurePlans` 不再覆盖已有行
   - `TenantPlan`：租户、套餐、生效时间、设置人
   - `UsageCounter`：租户、指标、周期，用 Postgres 的 `UPDATE ... SET count = count + 1 ... WHERE count < limit RETURNING` 原子地扣减
   - 每小时的上传频率限制放在 Redis（003 R11 的「每小时 60 次」）

@@ -6,6 +6,8 @@ import { setUserStatus } from '../../../src/auth/admin.service.js';
 import { issueLoginLink } from '../../../src/auth/one-time-link.js';
 import { createOperator } from '../../../src/auth/operator-auth.js';
 import { resolveSessionUser } from '../../../src/auth/session-resolver.js';
+import { createProvider } from '../../../src/admin-config/llm-providers.service.js';
+import { listPlans, updatePlan } from '../../../src/admin-config/plans.service.js';
 import { requestReparse } from '../../../src/ingest/services/reparse.service.js';
 import { acceptOwnershipTransfer, changeRole, invite, removeMember, requestOwnershipTransfer } from '../../../src/tenancy/membership.js';
 import { setPlan } from '../../../src/tenancy/plan-change.js';
@@ -22,7 +24,7 @@ function documentedActions(): string[] {
   const doc = readFileSync(new URL('../../../../specs/001-tenant-auth/data-model.md', import.meta.url), 'utf8');
   const section = doc.slice(doc.indexOf('action 包括：'));
   const block = section.slice(0, section.search(/\n\s*\n/));
-  return [...block.matchAll(/`([a-z_]+\.[a-z_]+)`/g)].map((m) => m[1] as string);
+  return [...block.matchAll(/`([a-z_]+(?:\.[a-z_]+)+)`/g)].map((m) => m[1] as string);
 }
 
 const DAY = 86_400_000;
@@ -103,6 +105,19 @@ describe('审计覆盖（001 T062、SC-005）', () => {
     );
     await one('user.disable', { actorId: opId, targetId: u3.user.id }, () => setUserStatus(db, opId, u3.user.id, false, { reason: '违规' }));
     await one('user.enable', { actorId: opId, targetId: u3.user.id }, () => setUserStatus(db, opId, u3.user.id, true, { reason: '申诉通过' }));
+
+    // 008 平台配置（tenantId 为空）。模型配置是全局的：写完即删除，恢复「使用环境变量」
+    const llmVersion = (await db.platformConfig.findUnique({ where: { key: 'llm' } }))?.version ?? 0;
+    await one('platform.llm.update', { actorId: opId, tenantId: null }, () =>
+      createProvider({ db, redis, secretKey: Buffer.alloc(32, 8).toString('base64'), envSummary: [] }, opId, { name: `审计-${randomUUID().slice(0, 6)}`, baseUrl: 'https://api.example.com/v1', model: 'm', apiKey: 'sk-audit-coverage-0000', expectedVersion: llmVersion, reason: '接入' }),
+    );
+    if (llmVersion === 0) {
+      await db.llmProvider.deleteMany({});
+      await db.platformConfig.deleteMany({ where: { key: 'llm' } });
+    }
+    const plans = await listPlans(db);
+    const paid1 = plans.items.find((p) => p.code === 'PAID_1');
+    await one('platform.plan.update', { actorId: opId, tenantId: null, targetId: 'PAID_1' }, () => updatePlan(db, opId, 'PAID_1', { name: paid1?.name, limits: paid1?.limits, expectedVersion: plans.version, reason: '核对额度' }));
 
     // 注销租户与撤销，然后转让所有权
     await one('tenant.delete_request', { tenantId: A }, async () => requestTenantDelete(db, await a()));
