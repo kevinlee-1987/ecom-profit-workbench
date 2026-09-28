@@ -4,7 +4,7 @@ import type { Redis } from '../shared/redis.js';
 import { acceptPendingInvitations, createTenantWithOwner, listUserTenants, type TenantSummary } from '../tenancy/tenants.js';
 import type { CaptchaVerifier } from './captcha/index.js';
 import type { AuthConfig } from './config.js';
-import { sendOtp, verifyOtp } from './otp.js';
+import { consumeOtp, sendOtp, verifyOtp } from './otp.js';
 import { encryptPhone, maskPhone, normalizePhone, phoneHash } from './phone-crypto.js';
 import { createSession, setActiveTenant } from './session.js';
 import type { SmsSender } from './sms/index.js';
@@ -37,7 +37,9 @@ export async function requestOtp(deps: AuthDeps, raw: { phone: string; ip: strin
 
 /**
  * 验证码登录（001 T020）：
- * - 新用户必须同意当前版本的服务协议和隐私政策（否则 400 TERMS_REQUIRED，此时不消耗验证码）；
+ * - 先校验验证码（不作废），再按账号状态返回 TERMS_REQUIRED / USER_DISABLED，最后作废验证码：
+ *   与账号状态有关的结果只给已证明持有这个手机号的人，未登录的人无法判断手机号是否已注册
+ * - 新用户必须同意当前版本的服务协议和隐私政策（否则 400 TERMS_REQUIRED，此时不消耗验证码，勾选后可用同一个验证码重试）；
  *   先接受这个手机号的待处理邀请，有邀请就只加入邀请的租户，没有才新建自己的租户（US1-6、FR-002）
  * - 老用户：进入上次使用的租户；每次登录也会接受后来收到的邀请
  */
@@ -48,13 +50,14 @@ export async function loginWithOtp(
 ): Promise<LoginResult> {
   const phone = normalizePhone(p.phone);
   const hash = phoneHash(phone, deps.cfg.phoneHmacKey);
+  await verifyOtp(deps.redis, hash, p.code, { consume: false });
   const existing = await deps.db.user.findUnique({ where: { phoneHash: hash } });
   const termsOk = p.acceptTerms?.termsVersion === deps.cfg.termsVersion && p.acceptTerms?.privacyVersion === deps.cfg.privacyVersion;
   if (!existing && !termsOk) {
     throw new HttpError(400, 'TERMS_REQUIRED', '请先阅读并同意服务协议和隐私政策', { termsVersion: deps.cfg.termsVersion, privacyVersion: deps.cfg.privacyVersion });
   }
   if (existing && existing.status !== 'ACTIVE') throw new HttpError(401, 'USER_DISABLED', '账号已停用');
-  await verifyOtp(deps.redis, hash, p.code);
+  await consumeOtp(deps.redis, hash, p.code);
   return completeLogin(deps, { phone, hash, existing, termsOk, ip: p.ip ?? null, userAgent: p.userAgent ?? null }, now);
 }
 

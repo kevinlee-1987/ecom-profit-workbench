@@ -24,6 +24,10 @@ export interface OperatorDeps {
 
 const fail = () => new HttpError(401, 'INVALID_CREDENTIALS', '用户名、密码或验证码不正确');
 
+/** 用户名不存在时也做一次 argon2 校验，响应时间不暴露用户名是否存在 */
+let dummyHash: Promise<string> | null = null;
+const dummy = () => (dummyHash ??= argonHash('pdd-profit-operator-dummy-password'));
+
 /** 创建运营方账号（命令行脚本使用）；返回 TOTP 密钥，只在这里出现一次 */
 export async function createOperator(deps: OperatorDeps, username: string, password: string): Promise<{ id: string; totpSecret: string }> {
   if (password.length < 12) throw new Error('运营方密码至少 12 位');
@@ -41,7 +45,8 @@ export async function operatorLogin(deps: OperatorDeps, username: string, passwo
   if (n === 1) await deps.redis.expire(key, 600);
   if (n > LOGIN_ATTEMPTS_PER_10_MIN) throw new HttpError(429, 'RATE_LIMITED', '尝试次数太多，请 10 分钟后再试');
   const op = await deps.db.operatorAccount.findUnique({ where: { username } });
-  if (!op || op.status !== 'ACTIVE' || !(await argonVerify(op.passwordHash, password))) throw fail();
+  const passwordOk = await argonVerify(op ? op.passwordHash : await dummy(), password);
+  if (!op || op.status !== 'ACTIVE' || !passwordOk) throw fail();
   const token = generateToken();
   await deps.db.operatorSession.create({
     data: { tokenHash: hashToken(token), operatorId: op.id, lastSeenAt: now, expiresAt: new Date(now.getTime() + OPERATOR_SESSION_TTL_MS), ip },

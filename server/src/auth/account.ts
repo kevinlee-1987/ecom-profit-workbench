@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { Db } from '../shared/db.js';
 import { HttpError, notFoundError } from '../shared/http-error.js';
 import { listUserTenants } from '../tenancy/tenants.js';
-import { sendOtp, verifyOtp } from './otp.js';
+import { consumeOtp, sendOtp, verifyOtp } from './otp.js';
 import { decryptPhone, encryptPhone, maskPhone, normalizePhone, phoneHash } from './phone-crypto.js';
 import { revokeAllDevicesForUser } from './device-token.js';
 import { revokeAllForUser } from './session.js';
@@ -42,10 +42,12 @@ export async function changePhone(deps: AuthDeps, userId: string, body: unknown)
   const newHash = phoneHash(newPhone, deps.cfg.phoneHmacKey);
   if (newHash === user.phoneHash) throw new HttpError(400, 'VALIDATION', '新手机号与当前手机号相同');
   await verifyOtp(deps.redis, user.phoneHash, p.data.oldCode);
+  // 新号码的验证码通过之后才告诉「已注册其他账号」，避免登录用户拿别人的号码试探
+  await verifyOtp(deps.redis, newHash, p.data.newCode, { consume: false });
   if (await deps.db.user.findUnique({ where: { phoneHash: newHash }, select: { id: true } })) {
     throw new HttpError(409, 'PHONE_TAKEN', '这个手机号已注册其他账号');
   }
-  await verifyOtp(deps.redis, newHash, p.data.newCode);
+  await consumeOtp(deps.redis, newHash, p.data.newCode);
   await deps.db.$transaction(async (tx) => {
     await tx.user.update({
       where: { id: userId },

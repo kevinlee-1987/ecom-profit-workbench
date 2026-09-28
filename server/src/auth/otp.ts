@@ -57,11 +57,23 @@ export async function sendOtp(deps: OtpDeps, p: { phone: string; phoneHash: stri
   await deps.sms.sendOtp(p.phone, code);
 }
 
+/** 保存的 codeHash 与输入的验证码是否一致（定长比较） */
+function sameCode(raw: string, phoneHash: string, code: string): boolean {
+  const stored = JSON.parse(raw) as { codeHash: string };
+  const a = Buffer.from(stored.codeHash, 'hex');
+  const b = Buffer.from(codeHash(phoneHash, code.trim()), 'hex');
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 /**
  * 校验验证码：成功后作废（只能用一次）；错误时返回剩余次数，第 5 次错误后作废。
  * 先原子地给错误次数计数器加 1 再比较：并发请求各自拿到不同的序号，超过 5 的直接拒绝，不会被并发绕过。
+ *
+ * `consume: false`：校验通过后先不作废（错误次数清零），调用方判断完账号状态再调用 consumeOtp。
+ * 登录类接口必须先校验验证码、再返回「需要同意协议 / 账号已停用 / 已被占用」等与账号状态有关的结果，
+ * 否则未登录的人不需要验证码就能判断某个手机号是否已注册（账号枚举）。
  */
-export async function verifyOtp(redis: Redis, phoneHash: string, code: string): Promise<void> {
+export async function verifyOtp(redis: Redis, phoneHash: string, code: string, opts: { consume?: boolean } = {}): Promise<void> {
   const key = keys.code(phoneHash);
   const aKey = keys.attempts(phoneHash);
   const raw = await redis.get(key);
@@ -73,13 +85,18 @@ export async function verifyOtp(redis: Redis, phoneHash: string, code: string): 
     return new HttpError(401, 'OTP_INVALID', '验证码错误次数太多，请重新获取', { remaining: 0 });
   };
   if (n > OTP_MAX_ATTEMPTS) throw await tooMany();
-  const stored = JSON.parse(raw) as { codeHash: string };
-  const a = Buffer.from(stored.codeHash, 'hex');
-  const b = Buffer.from(codeHash(phoneHash, code.trim()), 'hex');
-  if (a.length === b.length && timingSafeEqual(a, b)) {
-    await redis.del(key, aKey);
+  if (sameCode(raw, phoneHash, code)) {
+    if (opts.consume === false) await redis.del(aKey);
+    else await redis.del(key, aKey);
     return;
   }
   if (n >= OTP_MAX_ATTEMPTS) throw await tooMany();
   throw new HttpError(401, 'OTP_INVALID', '验证码不正确', { remaining: OTP_MAX_ATTEMPTS - n });
+}
+
+/** 作废已经用 verifyOtp(…, { consume: false }) 校验通过的验证码；GETDEL 原子取走，并发的两个请求只有一个能成功 */
+export async function consumeOtp(redis: Redis, phoneHash: string, code: string): Promise<void> {
+  const raw = await redis.getdel(keys.code(phoneHash));
+  await redis.del(keys.attempts(phoneHash));
+  if (!raw || !sameCode(raw, phoneHash, code)) throw new HttpError(401, 'OTP_INVALID', '验证码已失效，请重新获取', { remaining: 0 });
 }

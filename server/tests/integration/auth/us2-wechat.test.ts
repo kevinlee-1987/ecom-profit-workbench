@@ -62,6 +62,30 @@ describe('微信扫码登录（001 US2）', () => {
     expect(r.tenants.map((t) => t.id)).toEqual(existing.tenants.map((t) => t.id));
   });
 
+  it('账号枚举：绑定手机号时验证码不对，已注册 / 未注册 / 已绑其他微信的手机号结果相同；验证码正确才提示 PHONE_HAS_WECHAT', async () => {
+    const { env, deps, wx } = await wechatEnv();
+    const plain = randomPhone();
+    await login(env, plain);
+    const withWx = randomPhone();
+    const w = await login(env, withWx);
+    expect(await scan(deps, wx, `u-${randomUUID()}`, w.user.id)).toEqual({ kind: 'bound' });
+    const fresh = randomPhone();
+    const first = await scan(deps, wx, `u-${randomUUID()}`);
+    if (first.kind !== 'bind-phone') throw new Error('应要求绑定手机号');
+    const probe = async (phone: string) => {
+      const e = (await wechatBindPhone(deps, { bindToken: first.bindToken, phone, code: '000000', acceptTerms: null, ip: null, userAgent: null }).catch((x: unknown) => x)) as { status: number; code: string; message: string };
+      return { status: e.status, code: e.code, message: e.message };
+    };
+    for (const p of [plain, withWx]) await resetOtpLimits(env, p);
+    const r = await Promise.all([plain, withWx, fresh].map(probe));
+    expect(r[0]).toEqual({ status: 401, code: 'OTP_INVALID', message: '验证码已失效，请重新获取' });
+    expect(r[1]).toEqual(r[0]);
+    expect(r[2]).toEqual(r[0]);
+
+    const code = await sendCode(env, withWx);
+    await expect(wechatBindPhone(deps, { bindToken: first.bindToken, phone: withWx, code, ip: null, userAgent: null })).rejects.toMatchObject({ status: 409, code: 'PHONE_HAS_WECHAT' });
+  });
+
   it('US2-3 解绑后再扫码，当作没绑定过的微信；已登录用户可以在设置里绑定微信', async () => {
     const { env, deps, wx } = await wechatEnv();
     const me = await login(env, randomPhone());

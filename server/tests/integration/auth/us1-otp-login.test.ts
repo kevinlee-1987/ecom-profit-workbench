@@ -102,6 +102,49 @@ describe('租户隔离的基础用例（001 T015）', () => {
     await expect(resolveRequestUser({ db: env.deps.db }, { authorization: null, cookie: `sid=${b.token}` })).resolves.toMatchObject({ userId: b.user.id });
   });
 
+  it('账号枚举：验证码不对时，已注册、未注册、已停用的手机号得到完全相同的结果', async () => {
+    const env = await makeAuthEnv();
+    const active = randomPhone();
+    await login(env, active);
+    const disabled = randomPhone();
+    const d = await login(env, disabled);
+    await env.deps.db.user.update({ where: { id: d.user.id }, data: { status: 'DISABLED' } });
+    const fresh = randomPhone();
+    /** 用错误的验证码、不带协议登录，只取状态码、错误码、提示和附加信息 */
+    const probe = async (phone: string) => {
+      const sent = env.sms.sent.filter((s) => s.phone === phone).at(-1)?.code;
+      const e = (await loginWithOtp(env.deps, { phone, code: sent === '000000' ? '111111' : '000000' }).catch((x: unknown) => x)) as { status: number; code: string; message: string; extra?: unknown };
+      return { status: e.status, code: e.code, message: e.message, extra: e.extra };
+    };
+    // 没有待用的验证码
+    for (const p of [active, disabled]) await resetOtpLimits(env, p);
+    const none = await Promise.all([active, disabled, fresh].map(probe));
+    expect(none[0]).toEqual({ status: 401, code: 'OTP_INVALID', message: '验证码已失效，请重新获取', extra: { remaining: 0 } });
+    expect(none[1]).toEqual(none[0]);
+    expect(none[2]).toEqual(none[0]);
+    // 有待用的验证码：都是「验证码不正确」、剩余 4 次
+    for (const p of [active, disabled, fresh]) {
+      await resetOtpLimits(env, p);
+      await requestOtp(env.deps, { phone: p, ip: randomIp() });
+    }
+    const pending = await Promise.all([active, disabled, fresh].map(probe));
+    expect(pending[0]).toEqual({ status: 401, code: 'OTP_INVALID', message: '验证码不正确', extra: { remaining: 4 } });
+    expect(pending[1]).toEqual(pending[0]);
+    expect(pending[2]).toEqual(pending[0]);
+  });
+
+  it('同一个验证码并发登录两次，只有一次成功', async () => {
+    const env = await makeAuthEnv();
+    const phone = randomPhone();
+    await login(env, phone);
+    await resetOtpLimits(env, phone);
+    await requestOtp(env.deps, { phone, ip: randomIp() });
+    const code = env.sms.sent.at(-1)?.code ?? '';
+    const results = await Promise.allSettled([loginWithOtp(env.deps, { phone, code }), loginWithOtp(env.deps, { phone, code })]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({ reason: { code: 'OTP_INVALID' } });
+  });
+
   it('停用的用户：会话立即失效（401 USER_DISABLED），也不能再登录', async () => {
     const env = await makeAuthEnv();
     const phone = randomPhone();

@@ -267,7 +267,7 @@ description: "Task list for 006-profit-dashboard"
 - [ ] T063 按 `specs/006-profit-dashboard/quickstart.md` 的「人工验证」逐项执行，把结果记录到本文件末尾
   - 2026-09-28：人工验证第 1–8 条都已有 Playwright 用例（web/tests/e2e/dashboard/*.spec.ts，17 个用例通过）；本任务保留给真实数据下的人工走查
 - [X] T064 运行 `/code-review high`；因为涉及租户数据，再运行 `/security-review`，修复发现的问题
-  - 结果（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）10 条问题已修复（bf359cb、3e335b4）；安全审查（ded7bbb..3e335b4，按模块 5 路并行）发现 2 条——登录后 `next` 开放重定向、订单追溯不受可查看范围限制——已修复并补测试。低于门槛未修：未登录可判断手机号是否已注册（otp/verify 的 TERMS_REQUIRED 与 OTP_INVALID 区别）
+  - 结果（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）10 条问题已修复（bf359cb、3e335b4）；安全审查（ded7bbb..3e335b4，按模块 5 路并行）发现 2 条——登录后 `next` 开放重定向、订单追溯不受可查看范围限制——已修复并补测试。低于门槛未修：未登录可判断手机号是否已注册（otp/verify 的 TERMS_REQUIRED 与 OTP_INVALID 区别）——2026-09-28 已修：otp/verify、wechat/bind-phone、更换手机号都改为先校验验证码再返回与账号状态有关的结果，并补账号枚举测试
 - [X] T065 实现过程中如有口径、接口或文案变化，同步更新 `specs/006-profit-dashboard/` 下的 contracts 和 data-model、005 的 contracts/profit-api.md，以及本地和线上的 `docs/PRD.md`
 
 ---

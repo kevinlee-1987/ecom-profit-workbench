@@ -252,7 +252,7 @@ description: "Task list for 001-tenant-auth"
 - [X] T061 [P] 编写 `server/tests/integration/auth/write-endpoints-guarded.test.ts`（实际放在 `web/tests/api/write-endpoints-guarded.test.ts`：Route Handler 在 web 包中，server 不能引用）（research R8）：枚举 `web/app/api/**` 下所有带 POST、PUT、PATCH、DELETE 的 Route Handler，用 VIEWER 身份逐个调用，断言都返回 403，只有 permissions.md 中允许 VIEWER 的 action 例外；另外，没有经过 `withUser` 或 `withOperator` 包装的 Route Handler 直接判为测试失败
 - [X] T062 [P] 编写 `server/tests/integration/auth/audit-coverage.test.ts`（SC-005）：对 data-model §6 列出的每个 AuditLog action 执行一次对应操作，断言都恰好写入一条 AuditLog，并且 before 和 after 中没有手机号明文
 - [X] T063 运行 `/code-review high` 和 `/security-review`（本功能是身份和租户隔离的根基），修复发现的问题；如果行为有变化，同步更新 contracts 和 002–005 中相关的描述
-  - 结果（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）10 条问题已修复（bf359cb、3e335b4）；安全审查（ded7bbb..3e335b4，按模块 5 路并行）发现 2 条——登录后 `next` 开放重定向、订单追溯不受可查看范围限制——已修复并补测试。低于门槛未修：未登录可判断手机号是否已注册（otp/verify 的 TERMS_REQUIRED 与 OTP_INVALID 区别）
+  - 结果（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）10 条问题已修复（bf359cb、3e335b4）；安全审查（ded7bbb..3e335b4，按模块 5 路并行）发现 2 条——登录后 `next` 开放重定向、订单追溯不受可查看范围限制——已修复并补测试。低于门槛未修：未登录可判断手机号是否已注册（otp/verify 的 TERMS_REQUIRED 与 OTP_INVALID 区别）——2026-09-28 已修：otp/verify、wechat/bind-phone、更换手机号都改为先校验验证码再返回与账号状态有关的结果，并补账号枚举测试
 
 ---
 

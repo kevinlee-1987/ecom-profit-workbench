@@ -1,5 +1,5 @@
 import { HttpError } from '../shared/http-error.js';
-import { verifyOtp } from './otp.js';
+import { consumeOtp, verifyOtp } from './otp.js';
 import { normalizePhone, phoneHash } from './phone-crypto.js';
 import { completeLogin, type AcceptTerms, type AuthDeps, type LoginResult } from './signup.js';
 import { generateToken, hashToken } from './tokens.js';
@@ -99,6 +99,8 @@ export async function wechatBindPhone(
   if (!p.bindToken || !unionid) throw new HttpError(410, 'BIND_EXPIRED', '绑定已超时，请重新扫码');
   const phone = normalizePhone(p.phone);
   const hash = phoneHash(phone, deps.cfg.phoneHmacKey);
+  // 先校验验证码再看账号状态，防止用一个绑定令牌反复试探手机号是否已注册、是否绑了微信（同 loginWithOtp）
+  await verifyOtp(deps.redis, hash, p.code, { consume: false });
   const existing = await deps.db.user.findUnique({ where: { phoneHash: hash } });
   const termsOk = p.acceptTerms?.termsVersion === deps.cfg.termsVersion && p.acceptTerms?.privacyVersion === deps.cfg.privacyVersion;
   if (!existing && !termsOk) {
@@ -110,7 +112,7 @@ export async function wechatBindPhone(
   }
   const taken = await deps.db.user.findUnique({ where: { wechatUnionId: unionid } });
   if (taken && taken.id !== existing?.id) throw new HttpError(409, 'WECHAT_ALREADY_BOUND', '这个微信已绑定其他账号');
-  await verifyOtp(deps.redis, hash, p.code);
+  await consumeOtp(deps.redis, hash, p.code);
   const r = await completeLogin(deps, { phone, hash, existing, termsOk, ip: p.ip, userAgent: p.userAgent, wechatUnionId: unionid }, now);
   await deps.redis.del(bindKey(p.bindToken));
   return r;

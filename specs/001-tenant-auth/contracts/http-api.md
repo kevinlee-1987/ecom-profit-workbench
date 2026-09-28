@@ -9,10 +9,10 @@
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | POST | `/api/auth/otp/send` | `{phone, captchaTicket?}` → 204。发送太频繁返回 429 `OTP_COOLDOWN` 或 `OTP_HOURLY_LIMIT`；需要人机验证时返回 428 `CAPTCHA_REQUIRED`（FR-001） |
-| POST | `/api/auth/otp/verify` | `{phone, code, acceptTerms?: {termsVersion, privacyVersion}}` → 设置 `sid` Cookie，返回 `{user, tenants, activeTenantId, isNew}`。新用户没有 acceptTerms 时返回 400 `TERMS_REQUIRED`；验证码错误返回 401 `OTP_INVALID`，并带剩余次数 |
+| POST | `/api/auth/otp/verify` | `{phone, code, acceptTerms?: {termsVersion, privacyVersion}}` → 设置 `sid` Cookie，返回 `{user, tenants, activeTenantId, isNew}`。验证码错误返回 401 `OTP_INVALID`，并带剩余次数；**先校验验证码**，验证码正确后才按账号状态返回：新用户没有 acceptTerms 时 400 `TERMS_REQUIRED`（验证码不作废，勾选后可用同一个验证码重试），账号停用 401 `USER_DISABLED`。验证码不对时，已注册、未注册、已停用的手机号结果完全相同（防账号枚举） |
 | GET | `/api/auth/wechat/start` | 302 跳转到微信授权页（带 state）；`AUTH_WECHAT_ENABLED = false` 时返回 404 |
 | GET | `/api/auth/wechat/callback` | 已绑定手机号 → 登录并跳转首页；没有绑定 → 跳转到 `/login/bind-phone`（暂存 unionid，10 分钟内有效） |
-| POST | `/api/auth/wechat/bind-phone` | `{phone, code, acceptTerms?}` → 登录；这个手机号已经注册过时，把微信绑到已有账号（US2-1） |
+| POST | `/api/auth/wechat/bind-phone` | `{phone, code, acceptTerms?}` → 登录；这个手机号已经注册过时，把微信绑到已有账号（US2-1）。与 otp/verify 一样先校验验证码，之后才返回 `TERMS_REQUIRED`、`USER_DISABLED`、409 `PHONE_HAS_WECHAT` |
 | GET | `/login/link?t=` | 一次性登录链接（FR-004）：先显示协议页，用户勾选同意后调用 `POST /api/auth/link/consume {t, acceptTerms}` 建立会话；已使用或已过期时显示「链接已失效，请联系客服」；`AUTH_ONE_TIME_LINK_ENABLED = false` 时返回 404 |
 | POST | `/api/auth/logout` | 删除当前会话 |
 | POST | `/api/auth/logout-all` | 删除当前用户的全部会话 |
