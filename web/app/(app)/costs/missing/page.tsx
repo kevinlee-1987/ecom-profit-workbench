@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, onCurrentStore, postJson } from '../../../../lib/client.js';
 import { NoStore } from '../../../../components/NoStore.js';
+import { tableBox, tableCls } from '../../../../lib/ui.js';
 
 interface Missing {
   productId: string;
@@ -64,49 +65,51 @@ export default function MissingCostPage() {
       </div>
       <p className="text-sm text-gray-600">这些商品的订单没有找到成本，利润按成本缺失处理。按成交额从高到低排列，先补大头。</p>
       {msg && <p className="rounded bg-gray-100 px-3 py-2 text-sm">{msg}</p>}
-      <table className="min-w-full rounded-lg bg-white text-sm">
-        <thead className="text-left text-gray-500">
-          <tr>
-            <th className="px-3 py-2">商品</th>
-            <th className="px-3 py-2">商家编码</th>
-            <th className="px-3 py-2">SKU ID</th>
-            <th className="px-3 py-2">订单数</th>
-            <th className="px-3 py-2">成交额</th>
-            <th className="px-3 py-2">单件成本</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items?.map((m) => (
-            <tr key={m.skuId} className="border-t border-gray-100">
-              <td className="px-3 py-2">
-                {m.productName ?? m.productId} <span className="text-gray-400">{m.skuSpec ?? ''}</span>
-              </td>
-              <td className="px-3 py-2">{m.merchantCode ?? '—'}</td>
-              <td className="px-3 py-2">{m.skuId}</td>
-              <td className="px-3 py-2">{m.orderCount}</td>
-              <td className="px-3 py-2">{Number(m.income).toFixed(2)}</td>
-              <td className="px-3 py-2 whitespace-nowrap">
-                <input
-                  value={edit[m.skuId] ?? ''}
-                  onChange={(e) => setEdit({ ...edit, [m.skuId]: e.target.value })}
-                  className="w-20 rounded border border-gray-300 px-2 py-1"
-                  placeholder="元"
-                />
-                <button onClick={() => void save(m)} className="ml-2 text-gray-700 hover:underline">
-                  保存
-                </button>
-              </td>
-            </tr>
-          ))}
-          {items?.length === 0 && (
+      <div className={tableBox}>
+        <table className={tableCls}>
+          <thead className="text-left text-gray-500">
             <tr>
-              <td colSpan={6} className="px-3 py-6 text-center text-gray-500">
-                没有缺成本的商品。
-              </td>
+              <th className="px-3 py-2">商品</th>
+              <th className="px-3 py-2">商家编码</th>
+              <th className="px-3 py-2">SKU ID</th>
+              <th className="px-3 py-2">订单数</th>
+              <th className="px-3 py-2">成交额</th>
+              <th className="px-3 py-2">单件成本</th>
             </tr>
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items?.map((m) => (
+              <tr key={m.skuId} className="border-t border-gray-100">
+                <td className="px-3 py-2">
+                  {m.productName ?? m.productId} <span className="text-gray-400">{m.skuSpec ?? ''}</span>
+                </td>
+                <td className="px-3 py-2">{m.merchantCode ?? '—'}</td>
+                <td className="px-3 py-2">{m.skuId}</td>
+                <td className="px-3 py-2">{m.orderCount}</td>
+                <td className="px-3 py-2">{Number(m.income).toFixed(2)}</td>
+                <td className="px-3 py-2 whitespace-nowrap">
+                  <input
+                    value={edit[m.skuId] ?? ''}
+                    onChange={(e) => setEdit({ ...edit, [m.skuId]: e.target.value })}
+                    className="w-20 rounded border border-gray-300 px-2 py-1"
+                    placeholder="元"
+                  />
+                  <button onClick={() => void save(m)} className="ml-2 text-gray-700 hover:underline">
+                    保存
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {items?.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-3 py-6 text-center text-gray-500">
+                  没有缺成本的商品。
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

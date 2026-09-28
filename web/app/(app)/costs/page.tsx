@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, onCurrentStore, postJson } from '../../../lib/client.js';
 import { NoStore } from '../../../components/NoStore.js';
+import { tableBox, tableCls } from '../../../lib/ui.js';
 
 interface CostView {
   id: string;
@@ -125,64 +126,66 @@ export default function CostsPage() {
       </div>
       {msg && <p className="rounded bg-amber-50 px-3 py-2 text-sm text-amber-800">{msg}</p>}
 
-      <table className="min-w-full rounded-lg bg-white text-sm">
-        <thead className="text-left text-gray-500">
-          <tr>
-            <th className="px-3 py-2">键</th>
-            <th className="px-3 py-2">范围</th>
-            <th className="px-3 py-2">单件成本</th>
-            <th className="px-3 py-2">生效日期</th>
-            <th className="px-3 py-2" />
-          </tr>
-        </thead>
-        <tbody>
-          {data?.items.map((r) => (
-            <tr key={r.id} className="border-t border-gray-100">
-              <td className="px-3 py-2">
-                <span className="text-gray-400">{KEY_LABEL[r.keyType]}</span> {r.keyValue}
-              </td>
-              <td className="px-3 py-2">{r.shared ? <span title="多店共用">共用 · 影响 {r.affectsStores} 个店铺</span> : '本店'}</td>
-              <td className="px-3 py-2">{fmtMoney(r.unitCost)}</td>
-              <td className="px-3 py-2">{fmtDate(r.effectiveFrom)}</td>
-              <td className="space-x-3 px-3 py-2 text-right whitespace-nowrap">
-                <button className="text-gray-600 hover:underline" onClick={() => void openHistory(r)}>
-                  历史
-                </button>
-                <button className="text-gray-600 hover:underline" onClick={() => void open({ kind: 'reprice', base: r, ownStore: false })}>
-                  调价
-                </button>
-                {r.shared && (
-                  <button className="text-gray-600 hover:underline" onClick={() => void open({ kind: 'reprice', base: r, ownStore: true })}>
-                    为本店单独设置
-                  </button>
-                )}
-                <button className="text-gray-600 hover:underline" onClick={() => void open({ kind: 'correct', base: r })}>
-                  修正
-                </button>
-                <button className="text-red-600 hover:underline" onClick={() => void open({ kind: 'delete', base: r, impact: null })}>
-                  删除
-                </button>
-              </td>
-            </tr>
-          ))}
-          {data?.items.length === 0 && (
+      <div className={tableBox}>
+        <table className={tableCls}>
+          <thead className="text-left text-gray-500">
             <tr>
-              <td colSpan={5} className="px-3 py-10 text-center text-gray-600">
-                <p className="font-medium text-gray-800">还没有成本记录</p>
-                <p className="mt-1">没有成本的订单不计入利润。下载模板填好进货成本后批量导入，按商家编码、SKU、商品的顺序匹配。</p>
-                <div className="mt-3 flex justify-center gap-2">
-                  <a href={`/api/costs/template?storeId=${encodeURIComponent(storeId)}`} className="rounded border border-gray-300 bg-white px-3 py-1.5 hover:bg-gray-50">
-                    下载模板
-                  </a>
-                  <a href="/costs/import" className="rounded bg-gray-900 px-3 py-1.5 text-white">
-                    批量导入
-                  </a>
-                </div>
-              </td>
+              <th className="px-3 py-2">键</th>
+              <th className="px-3 py-2">范围</th>
+              <th className="px-3 py-2">单件成本</th>
+              <th className="px-3 py-2">生效日期</th>
+              <th className="px-3 py-2" />
             </tr>
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {data?.items.map((r) => (
+              <tr key={r.id} className="border-t border-gray-100">
+                <td className="px-3 py-2">
+                  <span className="text-gray-400">{KEY_LABEL[r.keyType]}</span> {r.keyValue}
+                </td>
+                <td className="px-3 py-2">{r.shared ? <span title="多店共用">共用 · 影响 {r.affectsStores} 个店铺</span> : '本店'}</td>
+                <td className="px-3 py-2">{fmtMoney(r.unitCost)}</td>
+                <td className="px-3 py-2">{fmtDate(r.effectiveFrom)}</td>
+                <td className="space-x-3 px-3 py-2 text-right whitespace-nowrap">
+                  <button className="text-gray-600 hover:underline" onClick={() => void openHistory(r)}>
+                    历史
+                  </button>
+                  <button className="text-gray-600 hover:underline" onClick={() => void open({ kind: 'reprice', base: r, ownStore: false })}>
+                    调价
+                  </button>
+                  {r.shared && (
+                    <button className="text-gray-600 hover:underline" onClick={() => void open({ kind: 'reprice', base: r, ownStore: true })}>
+                      为本店单独设置
+                    </button>
+                  )}
+                  <button className="text-gray-600 hover:underline" onClick={() => void open({ kind: 'correct', base: r })}>
+                    修正
+                  </button>
+                  <button className="text-red-600 hover:underline" onClick={() => void open({ kind: 'delete', base: r, impact: null })}>
+                    删除
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {data?.items.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-3 py-10 text-center text-gray-600">
+                  <p className="font-medium text-gray-800">还没有成本记录</p>
+                  <p className="mt-1">没有成本的订单不计入利润。下载模板填好进货成本后批量导入，按商家编码、SKU、商品的顺序匹配。</p>
+                  <div className="mt-3 flex justify-center gap-2">
+                    <a href={`/api/costs/template?storeId=${encodeURIComponent(storeId)}`} className="rounded border border-gray-300 bg-white px-3 py-1.5 hover:bg-gray-50">
+                      下载模板
+                    </a>
+                    <a href="/costs/import" className="rounded bg-gray-900 px-3 py-1.5 text-white">
+                      批量导入
+                    </a>
+                  </div>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
       {data && data.total > data.pageSize && (
         <div className="flex gap-3 text-sm">
           <button disabled={page <= 1} onClick={() => setPage(page - 1)} className="disabled:opacity-40">

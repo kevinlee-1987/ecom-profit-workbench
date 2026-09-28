@@ -26,8 +26,13 @@ pnpm --filter @pdd-profit/web e2e
 | 租户 A 所有者 `ownerA` | 3 家店；店铺 1 有示例亏钱计划（实际 ROI 3.00、保本 ROI 4.00、估算亏损 250.00）、今日实时快照、订单报表 25 小时未同步；店铺 3 已暂停同步 |
 | 租户 A 只读成员 `viewerA` | 同上 |
 | 租户 B `ownerB` | 免费版，1 家店 |
-| 租户 C `ownerC` | 20 家店，用于保本 ROI 首屏耗时（≤ 3 秒） |
+| 租户 C `ownerC` | 20 家店，用于保本 ROI 首屏耗时（见下方「性能」） |
 
 手机视口（390×844）只运行带 `@mobile` 标记的截图用例，截图在 `test-results/` 下。
+
+## 性能
+
+e2e 跑在 `next dev` 上，页面渲染比生产慢数倍，首屏用例只防明显退化（默认 6 秒，`E2E_FIRST_SCREEN_BUDGET_MS` 可调）。
+验证生产性能要用 `next build` + `next start`（生产环境会检查短信、验证码、推送密钥、大模型等配置，测量时可填占位值），再用 curl 带 `sid` 测首字节时间。
 
 `next dev` 会在 `web/` 生成 `AGENTS.md`、`CLAUDE.md`（已忽略），并把 `next-env.d.ts` 改为引用 `.next/dev/types`，提交前用 `git checkout web/next-env.d.ts` 还原。

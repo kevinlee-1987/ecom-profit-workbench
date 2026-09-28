@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../../../../lib/client.js';
+import { tableBox, tableCls } from '../../../../lib/ui.js';
 
 interface Device {
   id: string;
@@ -34,40 +35,46 @@ export default function DevicesPage() {
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">已连接的插件</h1>
       {msg && <p className="rounded bg-gray-100 px-3 py-2 text-sm">{msg}</p>}
-      <table className="min-w-full rounded-lg bg-white text-sm">
-        <thead className="text-left text-gray-500">
-          <tr>
-            <th className="px-3 py-2">设备</th>
-            <th className="px-3 py-2">连接时间</th>
-            <th className="px-3 py-2">最近使用</th>
-            <th className="px-3 py-2" />
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((d) => (
-            <tr key={d.id} className="border-t border-gray-100">
-              <td className="px-3 py-2">
-                {d.deviceLabel}
-                {!d.mine && <span className="ml-1 text-gray-400">（其他成员）</span>}
-              </td>
-              <td className="px-3 py-2">{d.createdAt.slice(0, 16).replace('T', ' ')}</td>
-              <td className="px-3 py-2">{d.lastSeenAt.slice(0, 16).replace('T', ' ')}</td>
-              <td className="px-3 py-2 text-right">
-                <button onClick={() => void revoke(d)} className="text-red-600 hover:underline">
-                  撤销
-                </button>
-              </td>
-            </tr>
-          ))}
-          {items.length === 0 && (
+      <div className={tableBox}>
+        <table className={tableCls}>
+          <thead className="text-left text-gray-500">
             <tr>
-              <td colSpan={4} className="px-3 py-6 text-center text-gray-500">
-                还没有连接插件。
-              </td>
+              <th className="px-3 py-2">设备</th>
+              <th className="px-3 py-2">连接时间</th>
+              <th className="px-3 py-2">最近使用</th>
+              <th className="px-3 py-2" />
             </tr>
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items.map((d) => (
+              <tr key={d.id} className="border-t border-gray-100">
+                <td className="px-3 py-2">
+                  {d.deviceLabel}
+                  {!d.mine && <span className="ml-1 text-gray-400">（其他成员）</span>}
+                </td>
+                <td className="px-3 py-2">{d.createdAt.slice(0, 16).replace('T', ' ')}</td>
+                <td className="px-3 py-2">{d.lastSeenAt.slice(0, 16).replace('T', ' ')}</td>
+                <td className="px-3 py-2 text-right">
+                  <button onClick={() => void revoke(d)} className="text-red-600 hover:underline">
+                    撤销
+                  </button>
+                </td>
+              </tr>
+            ))}
+            {items.length === 0 && (
+              <tr>
+                <td colSpan={4} className="px-3 py-10 text-center text-gray-600">
+                  <p className="font-medium text-gray-800">还没有连接插件</p>
+                  <p className="mt-1">插件在你登录的拼多多商家后台里自动下载报表并上传，看板的数据都来自它。</p>
+                  <a href="/extension/connect" className="mt-3 inline-block rounded bg-gray-900 px-3 py-1.5 text-white">
+                    安装并连接插件
+                  </a>
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

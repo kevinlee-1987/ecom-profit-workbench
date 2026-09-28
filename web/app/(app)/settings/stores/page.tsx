@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, postJson } from '../../../../lib/client.js';
+import { tableBox, tableCls } from '../../../../lib/ui.js';
 
 interface StoreView {
   storeId: string;
@@ -44,50 +45,52 @@ export default function StoresPage() {
       <h1 className="text-xl font-semibold">店铺</h1>
       <p className="text-sm text-gray-600">在浏览器插件里登录拼多多商家后台即可绑定店铺；同一家店同一时间只能属于一个账号。</p>
       {msg && <p className="rounded bg-gray-100 px-3 py-2 text-sm">{msg}</p>}
-      <table className="min-w-full rounded-lg bg-white text-sm">
-        <thead className="text-left text-gray-500">
-          <tr>
-            <th className="px-3 py-2">店铺</th>
-            <th className="px-3 py-2">平台店铺 ID</th>
-            <th className="px-3 py-2">状态</th>
-            <th className="px-3 py-2">绑定时间</th>
-            <th className="px-3 py-2" />
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((s) => (
-            <tr key={s.storeId} className="border-t border-gray-100">
-              <td className="px-3 py-2">{s.name}</td>
-              <td className="px-3 py-2">{s.platformStoreId}</td>
-              <td className="px-3 py-2">
-                {STATUS[s.status]}
-                {s.status === 'ACTIVE' && !s.syncEnabled && <span className="ml-1 text-amber-700">（超出套餐，已暂停同步）</span>}
-                {s.deleteAfter && <span className="ml-1 text-gray-500">将于 {s.deleteAfter.slice(0, 10)} 永久删除</span>}
-              </td>
-              <td className="px-3 py-2">{s.boundAt.slice(0, 10)}</td>
-              <td className="px-3 py-2 text-right">
-                {s.status !== 'PENDING_DELETE' && (
-                  <button className="text-red-600 hover:underline" onClick={() => (setUnbinding(s), setDeleteData(false))}>
-                    解绑
-                  </button>
-                )}
-                {s.status === 'PENDING_DELETE' && (
-                  <button className="text-gray-700 hover:underline" onClick={() => void run(() => postJson(`/api/stores/${s.storeId}/delete/cancel`, {}), '已撤销删除')}>
-                    撤销删除
-                  </button>
-                )}
-              </td>
-            </tr>
-          ))}
-          {items.length === 0 && (
+      <div className={tableBox}>
+        <table className={tableCls}>
+          <thead className="text-left text-gray-500">
             <tr>
-              <td colSpan={5} className="px-3 py-6 text-center text-gray-500">
-                还没有绑定店铺。安装浏览器插件并登录拼多多商家后台后会自动提示绑定。
-              </td>
+              <th className="px-3 py-2">店铺</th>
+              <th className="px-3 py-2">平台店铺 ID</th>
+              <th className="px-3 py-2">状态</th>
+              <th className="px-3 py-2">绑定时间</th>
+              <th className="px-3 py-2" />
             </tr>
-          )}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {items.map((s) => (
+              <tr key={s.storeId} className="border-t border-gray-100">
+                <td className="px-3 py-2">{s.name}</td>
+                <td className="px-3 py-2">{s.platformStoreId}</td>
+                <td className="px-3 py-2">
+                  {STATUS[s.status]}
+                  {s.status === 'ACTIVE' && !s.syncEnabled && <span className="ml-1 text-amber-700">（超出套餐，已暂停同步）</span>}
+                  {s.deleteAfter && <span className="ml-1 text-gray-500">将于 {s.deleteAfter.slice(0, 10)} 永久删除</span>}
+                </td>
+                <td className="px-3 py-2">{s.boundAt.slice(0, 10)}</td>
+                <td className="px-3 py-2 text-right">
+                  {s.status !== 'PENDING_DELETE' && (
+                    <button className="text-red-600 hover:underline" onClick={() => (setUnbinding(s), setDeleteData(false))}>
+                      解绑
+                    </button>
+                  )}
+                  {s.status === 'PENDING_DELETE' && (
+                    <button className="text-gray-700 hover:underline" onClick={() => void run(() => postJson(`/api/stores/${s.storeId}/delete/cancel`, {}), '已撤销删除')}>
+                      撤销删除
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {items.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-3 py-6 text-center text-gray-500">
+                  还没有绑定店铺。安装浏览器插件并登录拼多多商家后台后会自动提示绑定。
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
 
       {unbinding && (
         <div className="fixed inset-0 flex items-center justify-center bg-black/30 p-4">

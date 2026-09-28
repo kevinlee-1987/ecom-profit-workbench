@@ -44,7 +44,12 @@ export default function NotificationsPage() {
   return (
     <div className="max-w-2xl space-y-4">
       <h1 className="text-xl font-semibold">通知</h1>
-      {items.length === 0 && <p className="text-sm text-gray-500">暂无通知</p>}
+      {items.length === 0 && (
+        <div className="rounded-lg border border-dashed border-gray-300 bg-white px-6 py-10 text-center text-sm text-gray-600">
+          <p className="font-medium text-gray-800">暂无通知</p>
+          <p className="mt-1">店铺被转出、额度快用完、同步暂停等情况会在这里提醒你。</p>
+        </div>
+      )}
       <ul className="space-y-2">
         {items.map((n) => (
           <li key={n.id} className={`rounded border px-4 py-3 text-sm ${n.read ? 'border-gray-100 text-gray-500' : 'border-blue-200 bg-blue-50'}`}>

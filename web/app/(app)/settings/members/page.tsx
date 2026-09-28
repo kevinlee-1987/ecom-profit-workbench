@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, postJson } from '../../../../lib/client.js';
+import { tableBox, tableCls } from '../../../../lib/ui.js';
 
 interface Data {
   members: Array<{ userId: string; nickname: string; phoneMasked: string; role: 'OWNER' | 'ADMIN' | 'VIEWER'; joinedAt: string }>;
@@ -75,67 +76,69 @@ export default function MembersPage() {
         </section>
       )}
 
-      <table className="min-w-full rounded-lg bg-white text-sm">
-        <thead className="text-left text-gray-500">
-          <tr>
-            <th className="px-3 py-2">成员</th>
-            <th className="px-3 py-2">手机号</th>
-            <th className="px-3 py-2">角色</th>
-            <th className="px-3 py-2" />
-          </tr>
-        </thead>
-        <tbody>
-          {d.members.map((m) => (
-            <tr key={m.userId} className="border-t border-gray-100">
-              <td className="px-3 py-2">
-                {m.nickname}
-                {m.userId === d.me && <span className="ml-1 text-gray-400">（我）</span>}
-              </td>
-              <td className="px-3 py-2">{m.phoneMasked}</td>
-              <td className="px-3 py-2">
-                {d.myRole === 'OWNER' && m.role !== 'OWNER' ? (
-                  <select
-                    value={m.role}
-                    onChange={(e) => void run(() => postJson(`/api/tenants/current/members/${m.userId}`, { role: e.target.value }, 'PATCH'), '已修改角色')}
-                    className="rounded border border-gray-300 px-2 py-1"
-                  >
-                    <option value="ADMIN">管理员</option>
-                    <option value="VIEWER">只读成员</option>
-                  </select>
-                ) : (
-                  ROLE[m.role]
-                )}
-              </td>
-              <td className="space-x-3 px-3 py-2 text-right">
-                {d.myRole === 'OWNER' && m.role === 'ADMIN' && (
-                  <button className="text-gray-700 hover:underline" onClick={() => void run(() => postJson('/api/tenants/current/ownership-transfer', { toUserId: m.userId }), '已发起转让，等对方确认')}>
-                    转让所有权
-                  </button>
-                )}
-                {manager && m.role !== 'OWNER' && m.userId !== d.me && !(d.myRole === 'ADMIN' && m.role === 'ADMIN') && (
-                  <button className="text-red-600 hover:underline" onClick={() => void run(() => api(`/api/tenants/current/members/${m.userId}`, { method: 'DELETE' }), '已移除，对方立即失去访问权限')}>
-                    移除
-                  </button>
-                )}
-              </td>
+      <div className={tableBox}>
+        <table className={tableCls}>
+          <thead className="text-left text-gray-500">
+            <tr>
+              <th className="px-3 py-2">成员</th>
+              <th className="px-3 py-2">手机号</th>
+              <th className="px-3 py-2">角色</th>
+              <th className="px-3 py-2" />
             </tr>
-          ))}
-          {d.invitations.map((i) => (
-            <tr key={i.id} className="border-t border-gray-100 text-gray-500">
-              <td className="px-3 py-2">待加入</td>
-              <td className="px-3 py-2">{i.phoneMasked}</td>
-              <td className="px-3 py-2">{ROLE[i.role as keyof typeof ROLE]}（{i.expiresAt.slice(0, 10)} 前有效）</td>
-              <td className="px-3 py-2 text-right">
-                {manager && (
-                  <button className="hover:underline" onClick={() => void run(() => api(`/api/tenants/current/invitations/${i.id}`, { method: 'DELETE' }), '已撤销邀请')}>
-                    撤销
-                  </button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {d.members.map((m) => (
+              <tr key={m.userId} className="border-t border-gray-100">
+                <td className="px-3 py-2">
+                  {m.nickname}
+                  {m.userId === d.me && <span className="ml-1 text-gray-400">（我）</span>}
+                </td>
+                <td className="px-3 py-2">{m.phoneMasked}</td>
+                <td className="px-3 py-2">
+                  {d.myRole === 'OWNER' && m.role !== 'OWNER' ? (
+                    <select
+                      value={m.role}
+                      onChange={(e) => void run(() => postJson(`/api/tenants/current/members/${m.userId}`, { role: e.target.value }, 'PATCH'), '已修改角色')}
+                      className="rounded border border-gray-300 px-2 py-1"
+                    >
+                      <option value="ADMIN">管理员</option>
+                      <option value="VIEWER">只读成员</option>
+                    </select>
+                  ) : (
+                    ROLE[m.role]
+                  )}
+                </td>
+                <td className="space-x-3 px-3 py-2 text-right">
+                  {d.myRole === 'OWNER' && m.role === 'ADMIN' && (
+                    <button className="text-gray-700 hover:underline" onClick={() => void run(() => postJson('/api/tenants/current/ownership-transfer', { toUserId: m.userId }), '已发起转让，等对方确认')}>
+                      转让所有权
+                    </button>
+                  )}
+                  {manager && m.role !== 'OWNER' && m.userId !== d.me && !(d.myRole === 'ADMIN' && m.role === 'ADMIN') && (
+                    <button className="text-red-600 hover:underline" onClick={() => void run(() => api(`/api/tenants/current/members/${m.userId}`, { method: 'DELETE' }), '已移除，对方立即失去访问权限')}>
+                      移除
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {d.invitations.map((i) => (
+              <tr key={i.id} className="border-t border-gray-100 text-gray-500">
+                <td className="px-3 py-2">待加入</td>
+                <td className="px-3 py-2">{i.phoneMasked}</td>
+                <td className="px-3 py-2">{ROLE[i.role as keyof typeof ROLE]}（{i.expiresAt.slice(0, 10)} 前有效）</td>
+                <td className="px-3 py-2 text-right">
+                  {manager && (
+                    <button className="hover:underline" onClick={() => void run(() => api(`/api/tenants/current/invitations/${i.id}`, { method: 'DELETE' }), '已撤销邀请')}>
+                      撤销
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

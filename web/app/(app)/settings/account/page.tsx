@@ -34,12 +34,12 @@ export default function AccountPage() {
 
   if (!me) return <p className="text-sm text-gray-500">加载中…</p>;
   return (
-    <div className="max-w-xl space-y-8">
+    <div className="max-w-xl space-y-4">
       <h1 className="text-xl font-semibold">账号设置</h1>
       {msg && <p className="rounded bg-gray-50 px-3 py-2 text-sm">{msg}</p>}
       <Nickname current={me.user.nickname} run={run} />
       <PhoneChange current={me.user.phoneMasked} run={run} />
-      <section className="space-y-2">
+      <section className="space-y-2 rounded-lg border border-gray-200 bg-white p-4 shadow-xs">
         <h2 className="font-medium">微信</h2>
         {me.user.wechatBound ? (
           <div className="flex items-center gap-3 text-sm">
@@ -64,7 +64,7 @@ type Run = (fn: () => Promise<unknown>, ok: string) => Promise<void>;
 function Nickname({ current, run }: { current: string; run: Run }) {
   const [v, setV] = useState(current);
   return (
-    <section className="space-y-2">
+    <section className="space-y-2 rounded-lg border border-gray-200 bg-white p-4 shadow-xs">
       <h2 className="font-medium">昵称</h2>
       <div className="flex gap-2">
         <input className={input} maxLength={30} value={v} onChange={(e) => setV(e.target.value)} />
@@ -85,7 +85,7 @@ function PhoneChange({ current, run }: { current: string; run: Run }) {
     window.location.href = '/login';
   };
   return (
-    <section className="space-y-2">
+    <section className="space-y-2 rounded-lg border border-gray-200 bg-white p-4 shadow-xs">
       <h2 className="font-medium">更换手机号</h2>
       <p className="text-sm text-gray-600">当前手机号 {current}。更换后所有设备都需要重新登录。</p>
       <div className="flex gap-2">
@@ -122,7 +122,7 @@ function DeleteAccount() {
     }
   };
   return (
-    <section className="space-y-2">
+    <section className="space-y-2 rounded-lg border border-gray-200 bg-white p-4 shadow-xs">
       <h2 className="font-medium text-red-700">注销账号</h2>
       <button className="rounded border border-red-300 px-3 py-2 text-sm text-red-700" onClick={() => void del()}>
         注销账号
