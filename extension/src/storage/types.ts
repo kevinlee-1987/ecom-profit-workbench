@@ -38,6 +38,8 @@ export type JobPurpose = 'REGULAR' | 'PROMO_HOURLY' | 'MANUAL' | 'BACKFILL';
 export interface SyncJob {
   jobId: string;
   roundId: string;
+  /** 009：任务所属平台，按它取适配器（旧版本存下的任务没有这个字段，读取时补为拼多多） */
+  platform: Platform;
   storeId: string;
   /** 创建任务时记下的平台店铺 ID，用来核对是否串店（research R8） */
   platformStoreId: string;
@@ -88,13 +90,20 @@ export interface SchedulerState {
   remoteConfigFetchedAt: string | null;
   /** 连接插件的是只读成员（001 的 403 FORBIDDEN_ROLE）：暂停全部同步 */
   readOnlyMember: boolean;
-  /** 最近一次检查拼多多后台登录的结果 */
-  platformLogin: { state: 'OK' | 'EXPIRED'; loginUrl: string | null; checkedAt: string } | null;
+  /** 最近一次检查平台后台登录的结果：键为 `{platform}/{loginScope}`（009 research R8） */
+  platformLogins: Record<string, LoginCheck>;
   /** 下一段回填最早的开始时间（段与段之间随机间隔 20–60 秒）；没有回填时为 null */
   backfillNextAt: string | null;
-  /** 店铺锁被回填或推广同步占着时，等它结束后要补做的一轮（手动优先于日常） */
-  pendingRound: { storeId: string; purpose: 'MANUAL' | 'REGULAR' } | null;
+  /** 店铺锁被回填或推广同步占着时，等它结束后要补做的一轮（手动优先于日常）：键为 storeId */
+  pendingRounds: Record<string, { platform: Platform; purpose: 'MANUAL' | 'REGULAR' }>;
 }
+
+export interface LoginCheck {
+  state: 'OK' | 'EXPIRED';
+  loginUrl: string | null;
+  checkedAt: string;
+}
+export const loginKey = (platform: Platform, scope: string): string => `${platform}/${scope}`;
 
 export interface BackfillProgress {
   storeId: string;
@@ -127,7 +136,7 @@ export const EMPTY_SCHEDULER: SchedulerState = {
   remoteConfig: null,
   remoteConfigFetchedAt: null,
   readOnlyMember: false,
-  platformLogin: null,
+  platformLogins: {},
   backfillNextAt: null,
-  pendingRound: null,
+  pendingRounds: {},
 };

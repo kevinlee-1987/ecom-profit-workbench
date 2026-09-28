@@ -1,6 +1,6 @@
 import { rulesFor } from '@pdd-profit/platform-rules';
 import { getLocal, updateLocal } from '../storage/local';
-import { targetKey, type ReportKind } from './adapter';
+import { targetKey, type Platform, type ReportKind } from './adapter';
 import { pluginVersion } from './version';
 
 /**
@@ -10,9 +10,10 @@ import { pluginVersion } from './version';
  */
 export const kindKey = (storeId: string, kind: ReportKind, subKind?: string): string => `${storeId}|${targetKey({ kind, ...(subKind ? { subKind } : {}) })}`;
 
-export async function pauseKind(storeId: string, kind: ReportKind, subKind: string | undefined, code: string, now: Date = new Date()): Promise<void> {
+/** 暂停时记下这家店所在平台的规则版本（009：规则按平台） */
+export async function pauseKind(platform: Platform, storeId: string, kind: ReportKind, subKind: string | undefined, code: string, now: Date = new Date()): Promise<void> {
   const key = kindKey(storeId, kind, subKind);
-  await updateLocal('scheduler', (s) => ({ ...s, pausedKinds: { ...s.pausedKinds, [key]: { code, at: now.toISOString(), rulesVersion: rulesFor('PDD').RULES_VERSION, pluginVersion: pluginVersion() } } }));
+  await updateLocal('scheduler', (s) => ({ ...s, pausedKinds: { ...s.pausedKinds, [key]: { code, at: now.toISOString(), rulesVersion: rulesFor(platform).RULES_VERSION, pluginVersion: pluginVersion() } } }));
 }
 
 export async function clearKindPause(key: string): Promise<void> {
@@ -23,11 +24,11 @@ export async function clearKindPause(key: string): Promise<void> {
 }
 
 /** 这一类是否暂停中；暂停时的版本和现在不同则自动解除 */
-export async function isKindPaused(storeId: string, kind: ReportKind, subKind?: string): Promise<boolean> {
+export async function isKindPaused(platform: Platform, storeId: string, kind: ReportKind, subKind?: string): Promise<boolean> {
   const key = kindKey(storeId, kind, subKind);
   const p = (await getLocal('scheduler')).pausedKinds[key];
   if (!p) return false;
-  if (p.rulesVersion !== rulesFor('PDD').RULES_VERSION || p.pluginVersion !== pluginVersion()) {
+  if (p.rulesVersion !== rulesFor(platform).RULES_VERSION || p.pluginVersion !== pluginVersion()) {
     await clearKindPause(key);
     return false;
   }

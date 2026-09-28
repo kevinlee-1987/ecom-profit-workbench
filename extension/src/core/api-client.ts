@@ -73,6 +73,8 @@ export interface ServerStore {
 }
 
 export interface UploadFields {
+  /** 009：与绑定的平台不一致时服务端返回 409 PLATFORM_MISMATCH */
+  platform: string;
   storeId: string;
   kind: string;
   subKind?: string;
@@ -91,6 +93,7 @@ export interface BatchView {
 }
 
 export interface CollectError {
+  platform: string;
   storeId?: string;
   kind: string;
   step: string;

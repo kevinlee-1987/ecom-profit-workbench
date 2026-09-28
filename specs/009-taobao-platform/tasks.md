@@ -158,18 +158,20 @@ description: "Task list for 009-taobao-platform"
 
 **Independent Test**：quickstart §1 第 3、4、5 条。
 
-- [ ] T016 [P] [US2] 新建模拟淘宝后台 `extension/tests/mock-taobao/server.ts`（端口 3298，接口和列名都是虚构的）：
+- [X] T016 [P] [US2] 新建模拟淘宝后台 `extension/tests/mock-taobao/server.ts`（端口 3298，接口和列名都是虚构的）：
   - 卖家中心和阿里妈妈两个独立的登录 Cookie
   - Cookie 中带店铺类型（淘宝店 / 天猫店）
   - 四类报表的导出、查询、下载，报表里含打码的买家姓名和电话
   - 故障开关：`sellerLoginExpired`、`alimamaLoginExpired`、`riskControl`、`switchStore`、`rateLimit`
-- [ ] T017 [P] [US2] 新建淘宝测试适配器 `extension/src/adapters/mock-taobao/index.ts`：
+  - 接口和字段虚构；导出接口路径用 export（allowlist 测试把 create 视为写入类）；查询参数用 task=
+- [X] T017 [P] [US2] 新建淘宝测试适配器 `extension/src/adapters/mock-taobao/index.ts`：
   - 对接 T016；推广类的 `loginScope = 'alimama'`，其余为 `'seller'`
   - `detectStore` 返回 shopType
   - 四类报表都不带子类（M0 前淘宝平台没有子类，服务端按平台注册表校验）；`fetchRealtimePromo` 返回 `null`（不支持）
   - 只在 development / e2e 构建中注册，生产包中没有它的代码
   - `wxt.config.ts` 的 e2e 构建加上模拟淘宝后台的域名
-- [ ] T018 [P] [US2] 编写插件单元测试 `extension/tests/unit/multi-platform.test.ts`（同时注册拼多多和淘宝两个测试适配器）：
+  - 登录范围 seller（主）/ alimama；loginScopes 给出各范围的显示名和登录入口
+- [X] T018 [P] [US2] 编写插件单元测试 `extension/tests/unit/multi-platform.test.ts`（同时注册拼多多和淘宝两个测试适配器）：
   - 两个平台各自识别店铺、各自发起一轮；同一平台的店铺锁互不影响
   - 淘宝卖家中心登录过期：只跳过淘宝，拼多多照常
   - 阿里妈妈登录过期：只跳过淘宝推广
@@ -177,7 +179,8 @@ description: "Task list for 009-taobao-platform"
   - `disabledKinds` 为 `TAOBAO/PROMO` 时只停淘宝推广，为 `PROMO` 时两个平台都停
   - `RISK_CONTROL`：这一类暂停，提醒去后台手动验证，并上报
   - 旧版本存下的 `platformLogin` 单值、没有 platform 的任务，读取时按拼多多补齐
-- [ ] T019 [US2] 插件引擎改为多平台（research R7、R8），依赖 T015、T018：
+  - 7 个用例全部通过
+- [X] T019 [US2] 插件引擎改为多平台（research R7、R8），依赖 T015、T018：
   - `extension/src/core/adapter.ts`：适配器按平台注册，提供 `getAdapter(platform)`、`adapters()`；`TargetInfo.loginScope`；`checkLogin(scope)`
   - `extension/src/storage/types.ts`：`SyncJob.platform`；`platformLogin` 按平台和登录范围记录
   - `extension/src/core/sync-runner.ts`：`precheck(platform)`，每个平台各自发起一轮；`step()` 按 `job.platform` 取适配器；按任务的登录范围检查登录
@@ -187,34 +190,39 @@ description: "Task list for 009-taobao-platform"
   - `extension/src/core/status.ts`：提醒按平台和登录范围给出入口
   - `extension/src/entrypoints/background.ts`：注册所有适配器；回填按绑定的平台取适配器
   - `extension/src/core/pauses.ts`：按平台取规则版本
+  - 适配器按平台注册；平台没有绑定的店时不检查登录、不提醒；登录状态存 platformLogins['平台/范围']，旧版 platformLogin、pendingRound、没有 platform 的任务和绑定读取时升级；回填每个平台各发起一段
 
   002 的现有单元测试和 e2e 全部照过。
-- [ ] T020 [US2] 新增错误码 `RISK_CONTROL`：
+- [X] T020 [US2] 新增错误码 `RISK_CONTROL`：
   - 插件：`extension/src/core/adapter.ts`、`sync-runner.ts`（暂停这一类，附后台入口）、`status.ts`（卖家能读懂的原因）
   - 服务端：`server/src/ingest/services/collect-errors.service.ts` 的错误码清单
-- [ ] T021 [US2] 错误上报和远程配置按平台（contracts/api-changes.md §2）：
+  - RISK_CONTROL 与改版一样暂停这一类（PAUSED_FORMAT），提醒附「去后台验证」入口；同步轮次的错误码也接受
+- [X] T021 [US2] 错误上报和远程配置按平台（contracts/api-changes.md §2）：
   - 服务端错误上报：
     - `server/src/ingest/services/collect-errors.service.ts` 接受可选的 `platform`，缺省按拼多多，合并计数与告警都带平台
     - `server/src/ingest/services/extension-config.service.ts` 的 `disabledKinds` 支持 `平台/类别[:子类]`
   - 插件：
     - `extension/src/core/errors-report.ts` 上报 platform
     - `extension/src/core/remote-config.ts` 的 `isKindDisabled(cfg, platform, kind, subKind)`
+  - 错误上报带了店铺时平台必须与店铺所在平台一致
 
   同时补充 `server/tests/integration/ingest/extension-endpoints.test.ts` 的测试用例（错误上报与远程配置）。
-- [ ] T022 [US2] 上传带平台：
+- [X] T022 [US2] 上传带平台：
   - `server/src/ingest/services/upload.service.ts` 接受可选的 `platform` 字段，与绑定不一致时返回 409 `PLATFORM_MISMATCH`（FR-019）
   - `extension/src/core/api-client.ts` 与 `sync-runner.ts` 在上传时带上平台
   - 同时补充 `server/tests/integration/ingest/us1-order.test.ts` 的用例
-- [ ] T023 [US2] 弹出面板按平台分组（FR-009）：
+- [X] T023 [US2] 弹出面板按平台分组（FR-009）：
   - `extension/src/entrypoints/popup/App.tsx` 每个平台一张卡片：识别到的店铺、绑定按钮、各类报表状态、这个平台的登录提醒（按登录范围给入口）
   - 插件名称和文案改为不带平台名（暂用「电商利润助手」）：`wxt.config.ts`、`popup/index.html`、`status.ts`、`store/listing.md`
-- [ ] T024 [US2] 编写插件 e2e `extension/tests/e2e/multi-platform.spec.ts`（启动模拟拼多多后台和模拟淘宝后台，连真实服务端）：
+  - 面板只显示绑定过、识别到或登录着的平台（卖家不用的平台不打扰）；都没有时显示各平台的登录入口；提醒合在一起，多平台时标上平台；商店描述在淘宝适配器上线前仍只写拼多多
+- [X] T024 [US2] 编写插件 e2e `extension/tests/e2e/multi-platform.spec.ts`（启动模拟拼多多后台和模拟淘宝后台，连真实服务端）：
   - 两个平台各绑定一家店（淘宝那家为天猫店）
   - 立即同步：两个平台都成功，服务端的批次都落在各自店铺名下
   - 淘宝卖家中心登录过期：只有淘宝提醒，拼多多照常
   - 阿里妈妈登录过期：只有推广跳过
   - `RISK_CONTROL`：面板提示去后台验证，点「重试」后恢复
   - 淘宝店绑定后开始回填，面板显示回填进度（FR-016）
+  - 4 个用例通过；002 的 e2e 全部照过（us3、us4 读取登录状态改为 platformLogins）
 
 **Checkpoint**：同一个浏览器里两个平台同时工作，互不影响。
 

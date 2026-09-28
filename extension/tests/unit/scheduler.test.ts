@@ -90,13 +90,13 @@ describe('调度', () => {
     const t0 = new Date();
     await onAlarm(ALARMS.regular, t0);
     expect(await listJobs()).toHaveLength(0);
-    expect((await getLocal('scheduler')).platformLogin?.state).toBe('EXPIRED');
+    expect((await getLocal('scheduler')).platformLogins['PDD/default']?.state).toBe('EXPIRED');
     // tick 在登录过期期间每分钟检查一次
     expect(await fakeBrowser.alarms.get(ALARMS.tick)).toBeDefined();
     await control({ session: { storeId: 'P1', storeName: '模拟店铺 A' } });
     const t1 = new Date(t0.getTime() + MIN);
     await onAlarm(ALARMS.tick, t1);
-    expect((await getLocal('scheduler')).platformLogin?.state).toBe('OK');
+    expect((await getLocal('scheduler')).platformLogins['PDD/default']?.state).toBe('OK');
     const next = (await fakeBrowser.alarms.get(ALARMS.regular))?.scheduledTime ?? 0;
     expect(next - t1.getTime()).toBeLessThanOrEqual(5 * MIN);
   });

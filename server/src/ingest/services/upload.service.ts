@@ -7,7 +7,7 @@ import type { TenantScope } from '../../shared/tenant/scope.js';
 import type { IngestDeps } from '../deps.js';
 import { INGEST_JOB_OPTIONS, jobIds } from '../jobs/queue.js';
 import * as batches from '../repo/batch.repo.js';
-import { platform } from '../../platforms/index.js';
+import { isPlatform, platform } from '../../platforms/index.js';
 
 /**
  * 插件上传报表（003 contracts/http-api.md 的 POST /api/ingest/uploads，research R2）。
@@ -17,7 +17,7 @@ import { platform } from '../../platforms/index.js';
 export class UploadError extends Error {
   constructor(
     readonly status: 400 | 403 | 404 | 409 | 413 | 429,
-    readonly code: 'VALIDATION' | 'NOT_FOUND' | 'STORE_BINDING_MISMATCH' | 'SYNC_PAUSED' | 'FILE_TOO_LARGE' | 'QUOTA_EXCEEDED',
+    readonly code: 'VALIDATION' | 'NOT_FOUND' | 'STORE_BINDING_MISMATCH' | 'PLATFORM_MISMATCH' | 'SYNC_PAUSED' | 'FILE_TOO_LARGE' | 'QUOTA_EXCEEDED',
     message: string,
     readonly extra: Record<string, unknown> = {},
   ) {
@@ -30,6 +30,8 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '必须是 YYYY-MM-DD');
 
 export const uploadFields = z
   .object({
+    /** 009：插件带上平台，与绑定不一致时 409 PLATFORM_MISMATCH；不带时按绑定的平台（兼容旧版插件） */
+    platform: z.string().refine(isPlatform, '不认识的平台').optional(),
     storeId: z.string().min(1),
     kind: z.enum(['ORDER', 'BILL', 'PROMO', 'PRODUCT']),
     subKind: z.string().regex(/^[A-Z_]{1,32}$/).optional(),
@@ -78,6 +80,10 @@ export async function handleUpload(
   if (!binding) {
     file.stream.resume();
     throw new UploadError(404, 'NOT_FOUND', '店铺不存在');
+  }
+  if (f.platform && f.platform !== binding.platform) {
+    file.stream.resume();
+    throw new UploadError(409, 'PLATFORM_MISMATCH', '上传的报表来自其他平台，与绑定的店铺不一致');
   }
   if (binding.platformStoreId !== f.platformStoreId) {
     file.stream.resume();

@@ -10,11 +10,13 @@ import { ADAPTER_HOSTS } from './src/adapters/hosts';
  *
  * 模式：
  * - development（`wxt`）：服务端 http://localhost:3000
- * - e2e（`wxt build --mode e2e`）：服务端 http://localhost:3100，模拟拼多多后台 http://localhost:3299（tests/mock-pdd）
+ * - e2e（`wxt build --mode e2e`）：服务端 http://localhost:3100，模拟拼多多后台 http://localhost:3299（tests/mock-pdd）、
+ *   模拟淘宝后台 http://localhost:3298（tests/mock-taobao，009）
  * - production：必须用环境变量 VITE_API_ORIGIN 给出 https 地址
  * 开发和 e2e 构建带固定的公钥 `key`，插件 ID 固定（服务端 EXTENSION_ID_ALLOWLIST 要登记这个 ID）；生产构建不带，由商店分配。
  */
 const MOCK_PDD_ORIGIN = 'http://localhost:3299';
+const MOCK_TAOBAO_ORIGIN = 'http://localhost:3298';
 
 function apiOrigin(mode: string): string {
   const fromEnv = process.env['VITE_API_ORIGIN'];
@@ -52,13 +54,13 @@ export default defineConfig({
     if (mode === 'production' && !api.startsWith('https://')) throw new Error('VITE_API_ORIGIN 必须是 https 地址');
     const test = mode === 'e2e' || mode === 'development';
     return {
-      name: '拼多多利润助手',
+      name: '电商利润助手',
       description: '只读同步你自己店铺的报表，在本地去掉买家姓名、电话和地址后上传，用来计算每个商品和推广计划是否赚钱。',
       minimum_chrome_version: '116',
       permissions: ['storage', 'alarms', 'scripting'],
-      host_permissions: [...ADAPTER_HOSTS, ...(test ? [`${MOCK_PDD_ORIGIN}/*`] : []), `${api}/*`],
+      host_permissions: [...ADAPTER_HOSTS, ...(test ? [`${MOCK_PDD_ORIGIN}/*`, `${MOCK_TAOBAO_ORIGIN}/*`] : []), `${api}/*`],
       externally_connectable: { matches: [`${api}/*`] },
-      action: { default_title: '拼多多利润助手' },
+      action: { default_title: '电商利润助手' },
       ...(test ? { key: devKey() } : {}),
     };
   },

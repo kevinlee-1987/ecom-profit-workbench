@@ -26,7 +26,7 @@ describe('历史回填', () => {
   it('按单次最大天数切段，从近到远；类别按 订单 → 资金明细 → 推广 → 商品；段与段之间 20–60 秒', async () => {
     const srv = fakeServer();
     const clock = fakeClock();
-    const adapter = getAdapter();
+    const adapter = getAdapter('PDD');
     if (!adapter) throw new Error('no adapter');
     await startBackfill(binding, adapter, clock.now());
     const ranges: string[] = [];
@@ -60,7 +60,7 @@ describe('历史回填', () => {
   it('段与段之间要等随机间隔：刚发起一段后立刻再调用不会发起', async () => {
     fakeServer();
     const clock = fakeClock();
-    const adapter = getAdapter();
+    const adapter = getAdapter('PDD');
     if (!adapter) throw new Error('no adapter');
     await startBackfill(binding, adapter, clock.now());
     expect(await continueBackfill(clock.now(), () => 0.5)).toBe(true);
@@ -73,7 +73,7 @@ describe('历史回填', () => {
   it('断点续传：已完成的日期段不再上传（浏览器重启后从 doneRanges 继续）', async () => {
     const srv = fakeServer();
     const clock = fakeClock();
-    const adapter = getAdapter();
+    const adapter = getAdapter('PDD');
     if (!adapter) throw new Error('no adapter');
     await startBackfill(binding, adapter, clock.now());
     await updateLocal('backfill', (list) => list.map((b) => (b.kind === 'ORDER' ? { ...b, doneRanges: [['2026-07-29', '2026-09-28']] } : b)));
@@ -85,13 +85,13 @@ describe('历史回填', () => {
   it('这家店有日常同步在进行（持有店铺锁或有进行中的任务）时不发起回填', async () => {
     fakeServer();
     const clock = fakeClock();
-    const adapter = getAdapter();
+    const adapter = getAdapter('PDD');
     if (!adapter) throw new Error('no adapter');
     await startBackfill(binding, adapter, clock.now());
     await acquireStoreLock('s1', 'regular-round', 'REGULAR', clock.now());
     expect(await continueBackfill(clock.now())).toBe(false);
     await releaseStoreLock('s1', 'regular-round');
-    await createJob({ roundId: 'x', storeId: 's1', platformStoreId: 'P1', kind: 'ORDER', purpose: 'REGULAR', rangeFrom: '2026-09-28', rangeTo: '2026-09-28', transport: 'BACKGROUND' }, clock.now());
+    await createJob({ roundId: 'x', platform: 'PDD', storeId: 's1', platformStoreId: 'P1', kind: 'ORDER', purpose: 'REGULAR', rangeFrom: '2026-09-28', rangeTo: '2026-09-28', transport: 'BACKGROUND' }, clock.now());
     expect(await continueBackfill(clock.now())).toBe(false);
   });
 

@@ -1,5 +1,6 @@
 import { browser } from 'wxt/browser';
 import { getLocal, updateLocal } from '../storage/local';
+import type { SchedulerState } from '../storage/types';
 import { purgeExpiredTemp } from '../storage/temp-files';
 import { continueBackfill } from './backfill';
 import { refreshBindings } from './binding';
@@ -7,9 +8,9 @@ import { cleanupFinished, isOpen, listJobs } from './jobs';
 import { log } from './log';
 import { syncRealtimePromo } from './realtime';
 import { currentConfig, refreshRemoteConfig } from './remote-config';
-import { applyBadge, buildStatus } from './status';
-import { getAdapter } from './adapter';
-import { precheck, pump, realClock, startRound, type Clock } from './sync-runner';
+import { applyBadge, buildStatus, mergeBadges } from './status';
+import { adapters, getAdapter, isPlatform } from './adapter';
+import { pump, realClock, recordLogin, startRounds, type Clock } from './sync-runner';
 
 /**
  * 调度（002 T027、research R7）：
@@ -52,10 +53,12 @@ export async function ensureAlarms(now: Date = new Date()): Promise<void> {
   await ensureTick();
 }
 
-/** 有未结束的任务、回填没做完、或拼多多登录过期（要尽快发现恢复）时，保持每分钟一次的 tick，否则删掉 */
+const expiredLogins = (s: SchedulerState): string[] => Object.entries(s.platformLogins).flatMap(([k, v]) => (v.state === 'EXPIRED' ? [k] : []));
+
+/** 有未结束的任务、回填没做完、或平台后台登录过期（要尽快发现恢复）时，保持每分钟一次的 tick，否则删掉 */
 export async function ensureTick(): Promise<void> {
   const s = await getLocal('scheduler');
-  const needed = (await listJobs(isOpen)).length > 0 || s.backfillNextAt !== null || s.platformLogin?.state === 'EXPIRED';
+  const needed = (await listJobs(isOpen)).length > 0 || s.backfillNextAt !== null || expiredLogins(s).length > 0;
   const has = await browser.alarms.get(ALARMS.tick);
   if (needed && !has) await browser.alarms.create(ALARMS.tick, { periodInMinutes: 1 });
   if (!needed && has) await browser.alarms.clear(ALARMS.tick);
@@ -69,45 +72,69 @@ export async function runAndRefresh(clock: Clock = realClock): Promise<void> {
   await ensureTick();
 }
 
+/** 角标汇总所有平台：任一平台有提醒显示「!」 */
 export async function refreshBadge(): Promise<void> {
-  const a = getAdapter();
   const s = await getLocal('scheduler');
-  const store = a && (await getLocal('auth')) ? await a.detectStore().catch(() => null) : null;
-  const binding = store ? (await getLocal('bindings')).find((b) => b.platformStoreId === store.platformStoreId) : undefined;
+  const loggedIn = (await getLocal('auth')) !== null;
+  const bindings = await getLocal('bindings');
+  const views = [];
+  for (const a of adapters()) {
+    const store = loggedIn ? await a.detectStore().catch(() => null) : null;
+    const binding = store ? bindings.find((b) => b.platform === a.platform && b.platformStoreId === store.platformStoreId) : undefined;
+    views.push(await buildStatus(a, binding?.storeId ?? null, s));
+  }
   // 角标只是提示，失败不影响同步
-  await applyBadge(await buildStatus(binding?.storeId ?? null, a?.targets() ?? [], s)).catch(() => undefined);
+  await applyBadge(mergeBadges(views)).catch(() => undefined);
+}
+
+/**
+ * 登录过期期间每分钟看一次是否已恢复（按平台和登录范围）；这个平台已经没有绑定的店了，就不再提醒它的登录
+ */
+async function recheckExpiredLogins(now: Date): Promise<void> {
+  const s = await getLocal('scheduler');
+  const bindings = await getLocal('bindings');
+  for (const key of expiredLogins(s)) {
+    const [platform = '', scope = ''] = key.split('/');
+    const a = isPlatform(platform) ? getAdapter(platform) : null;
+    if (!a || !bindings.some((b) => b.platform === platform)) {
+      await updateLocal('scheduler', (v) => {
+        const { [key]: _gone, ...rest } = v.platformLogins;
+        return { ...v, platformLogins: rest };
+      });
+      continue;
+    }
+    await recordLogin(a, scope, await a.checkLogin(scope).catch(() => ({ state: 'EXPIRED' as const, loginUrl: a.loginUrl })), now);
+  }
 }
 
 export async function onAlarm(name: string, now: Date = new Date(), clock: Clock = realClock): Promise<void> {
-  const before = (await getLocal('scheduler')).platformLogin;
+  const before = expiredLogins(await getLocal('scheduler'));
   switch (name) {
     case ALARMS.regular: {
       // 先安排下一次，保证这次出错也不会停掉日常同步
       await scheduleRegular(now, await nextRegularDelayMs());
       await refreshBindings().catch(() => undefined);
-      const r = await startRound({ purpose: 'REGULAR', now });
-      log('info', { event: 'alarm.regular', state: r.kind, code: r.kind === 'SKIPPED' ? r.reason : null });
+      // 每个平台各自发起一轮（009）
+      for (const { platform, result: r } of await startRounds({ purpose: 'REGULAR', now })) log('info', { event: 'alarm.regular', platform, state: r.kind, code: r.kind === 'SKIPPED' ? r.reason : null });
       break;
     }
     case ALARMS.promo: {
-      const r = await startRound({ purpose: 'PROMO_HOURLY', now });
-      log('info', { event: 'alarm.promo', state: r.kind, code: r.kind === 'SKIPPED' ? r.reason : null });
+      for (const { platform, result: r } of await startRounds({ purpose: 'PROMO_HOURLY', now })) log('info', { event: 'alarm.promo', platform, state: r.kind, code: r.kind === 'SKIPPED' ? r.reason : null });
       break;
     }
     case ALARMS.realtime:
       await syncRealtimePromo(now);
       break;
     case ALARMS.tick:
-      // 登录过期期间每分钟看一次是否已恢复
-      if ((await getLocal('scheduler')).platformLogin?.state === 'EXPIRED') await precheck(now);
+      await recheckExpiredLogins(now);
       await cleanupFinished(now);
       await purgeExpiredTemp(now.getTime()).catch(() => 0);
       break;
     default:
       return;
   }
-  // 拼多多登录从过期恢复：5 分钟内补一次日常同步（US4-3）
-  const after = (await getLocal('scheduler')).platformLogin;
-  if (before?.state === 'EXPIRED' && after?.state === 'OK') await scheduleRegular(now, CATCH_UP_MS);
+  // 某个平台的登录从过期恢复：5 分钟内补一次日常同步（US4-3）
+  const after = (await getLocal('scheduler')).platformLogins;
+  if (before.some((k) => after[k]?.state === 'OK')) await scheduleRegular(now, CATCH_UP_MS);
   await runAndRefresh(clock);
 }

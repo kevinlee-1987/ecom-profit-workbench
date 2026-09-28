@@ -28,7 +28,7 @@ describe('manifest', () => {
   it('e2e 构建：另加模拟后台；带固定 key（插件 ID 固定，服务端白名单要登记）', () => {
     const m = build('e2e');
     expect(m['permissions']).toEqual(['storage', 'alarms', 'scripting']);
-    expect(m['host_permissions']).toEqual(['http://localhost:3299/*', 'http://localhost:3100/*']);
+    expect(m['host_permissions']).toEqual(['http://localhost:3299/*', 'http://localhost:3298/*', 'http://localhost:3100/*']);
     expect(m['externally_connectable']).toEqual({ matches: ['http://localhost:3100/*'] });
     expect(typeof m['key']).toBe('string');
   }, 60_000);

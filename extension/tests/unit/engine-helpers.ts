@@ -1,5 +1,6 @@
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { createMockAdapter } from '../../src/adapters/mock';
+import { createMockTaobaoAdapter } from '../../src/adapters/mock-taobao';
 import { registerAdapter } from '../../src/core/adapter';
 import { setApiFetch } from '../../src/core/api-client';
 import type { Clock } from '../../src/core/sync-runner';
@@ -7,17 +8,31 @@ import { BackgroundTransport } from '../../src/core/transport';
 import { setLocal } from '../../src/storage/local';
 import { DEFAULT_REMOTE_CONFIG, type RemoteConfig } from '../../src/storage/types';
 import type { Faults } from '../mock-pdd/server';
+import type { TaobaoFaults, TaobaoSession } from '../mock-taobao/server';
 
 export const MOCK = 'http://localhost:3299';
+export const MOCK_TB = 'http://localhost:3298';
 
 export const control = (b: { faults?: Faults; session?: { storeId: string; storeName: string } | null; reset?: boolean }) =>
   fetch(`${MOCK}/__control`, { method: 'POST', body: JSON.stringify(b) });
 
+export const controlTaobao = (b: { faults?: TaobaoFaults; session?: TaobaoSession | null; alimama?: boolean; reset?: boolean }) =>
+  fetch(`${MOCK_TB}/__control`, { method: 'POST', body: JSON.stringify(b) });
+
 /** 插件后台请求带 chrome-extension:// 的 Origin；页面请求不带（模拟后台据此区分，见 requireAntiParam） */
-export function useMockAdapter(): void {
+function testTransports() {
   const ext = new BackgroundTransport((u, init) => fetch(u, { ...init, headers: { ...(init.headers as Record<string, string>), origin: 'chrome-extension://test' } }));
   const page = new BackgroundTransport((u, init) => fetch(u, init));
-  registerAdapter(createMockAdapter({ transport: (mode) => (mode === 'PAGE' ? page : ext) }));
+  return { transport: (mode: 'BACKGROUND' | 'PAGE') => (mode === 'PAGE' ? page : ext) };
+}
+
+export function useMockAdapter(): void {
+  registerAdapter(createMockAdapter(testTransports()));
+}
+
+/** 009：再注册淘宝测试适配器（对接 tests/mock-taobao，端口 3298） */
+export function useMockTaobaoAdapter(): void {
+  registerAdapter(createMockTaobaoAdapter(testTransports()));
 }
 
 export interface Upload {

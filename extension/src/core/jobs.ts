@@ -1,6 +1,6 @@
 import { getLocal, updateLocal } from '../storage/local';
 import type { JobPurpose, JobState, SyncJob } from '../storage/types';
-import type { ReportKind, TransportMode } from './adapter';
+import type { Platform, ReportKind, TransportMode } from './adapter';
 
 /**
  * SyncJob 状态机（002 T009、data-model §A、research R7）：
@@ -61,6 +61,7 @@ export function backoffMs(attempts: number): number {
 
 export interface NewJob {
   roundId: string;
+  platform: Platform;
   storeId: string;
   platformStoreId: string;
   kind: ReportKind;

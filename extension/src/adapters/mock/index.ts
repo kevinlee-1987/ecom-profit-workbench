@@ -96,6 +96,7 @@ export function createMockAdapter(deps: MockAdapterDeps = defaultDeps): Platform
 
   return {
     platform: 'PDD',
+    label: '拼多多',
     adapterVersion: 'mock-1',
     loginUrl: `${MOCK_ORIGIN}/login`,
     detectStore: session,

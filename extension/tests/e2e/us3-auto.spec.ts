@@ -33,7 +33,8 @@ test.describe('US3 自动同步', () => {
     const tasks = (await mockPddState()).tasks.length;
     await mockPdd({ faults: { loginExpired: true } });
     await ext.fireAlarm('sync-regular');
-    await expect.poll(async () => (await ext.storage<{ platformLogin: { state: string } | null }>('scheduler')).platformLogin?.state, { timeout: 30_000 }).toBe('EXPIRED');
+    // 009：登录状态按「平台/登录范围」记录
+    await expect.poll(async () => (await ext.storage<{ platformLogins: Record<string, { state: string }> }>('scheduler')).platformLogins['PDD/default']?.state, { timeout: 30_000 }).toBe('EXPIRED');
     expect((await mockPddState()).tasks.length).toBe(tasks);
     const popup = await ext.popup();
     await expect(popup.getByTestId('need-platform-login')).toBeVisible();

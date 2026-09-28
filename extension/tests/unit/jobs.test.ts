@@ -3,7 +3,7 @@ import { backoffMs, canTransition, cleanupFinished, createJob, getJob, isRunnabl
 import { getLocal, setLocal } from '../../src/storage/local';
 import type { JobState } from '../../src/storage/types';
 
-const base: NewJob = { roundId: 'r1', storeId: 's1', platformStoreId: 'P1', kind: 'ORDER', purpose: 'MANUAL', rangeFrom: '2026-09-01', rangeTo: '2026-09-07', transport: 'BACKGROUND' };
+const base: NewJob = { roundId: 'r1', platform: 'PDD', storeId: 's1', platformStoreId: 'P1', kind: 'ORDER', purpose: 'MANUAL', rangeFrom: '2026-09-01', rangeTo: '2026-09-07', transport: 'BACKGROUND' };
 const HAPPY: JobState[] = ['QUEUED', 'EXPORT_REQUESTED', 'WAITING_EXPORT', 'DOWNLOADING', 'STRIPPING', 'UPLOADING', 'WAITING_SERVER', 'DONE'];
 
 /** 002 T009：SyncJob 状态机 */
@@ -106,6 +106,6 @@ describe('存储', () => {
   it('旧版本存下的调度状态缺字段时用默认值补齐', async () => {
     await setLocal('scheduler', { nextRegularAt: '2026-09-28T00:00:00.000Z' } as never);
     const s = await getLocal('scheduler');
-    expect(s).toMatchObject({ nextRegularAt: '2026-09-28T00:00:00.000Z', pausedKinds: {}, pausedStores: {}, pendingRound: null });
+    expect(s).toMatchObject({ nextRegularAt: '2026-09-28T00:00:00.000Z', pausedKinds: {}, pausedStores: {}, pendingRounds: {} });
   });
 });

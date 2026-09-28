@@ -1,4 +1,4 @@
-import { safeMarker, type SyncStep } from './adapter';
+import { safeMarker, type Platform, type SyncStep } from './adapter';
 import { api, type SyncRound } from './api-client';
 import { log } from './log';
 import { pluginVersion } from './version';
@@ -27,10 +27,13 @@ export const COLLECT_CODES = [
   'QUOTA_EXCEEDED',
   'FORMAT_MISMATCH',
   'SERVER_ERROR',
+  'RISK_CONTROL',
 ] as const;
 export type CollectCode = (typeof COLLECT_CODES)[number];
 
 export interface ErrorReport {
+  /** 009：服务端按平台分开合并计数 */
+  platform: Platform;
   storeId?: string;
   kind: ReportKindOrRealtime;
   step: SyncStep;
@@ -41,6 +44,7 @@ export interface ErrorReport {
 export async function report(e: ErrorReport, adapterVersion: string): Promise<void> {
   try {
     await api.collectError({
+      platform: e.platform,
       ...(e.storeId ? { storeId: e.storeId } : {}),
       kind: e.kind,
       step: e.step,

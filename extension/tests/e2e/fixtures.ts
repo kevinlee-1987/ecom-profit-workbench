@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, test as base, expect, type BrowserContext, type Page, type Worker } from '@playwright/test';
 import type { Faults } from '../mock-pdd/server';
-import { API, EXTENSION_DIR, EXTENSION_ID, MOCK_PDD, SEED_FILE, type ExtensionSeed } from './env';
+import type { TaobaoFaults } from '../mock-taobao/server';
+import { API, EXTENSION_DIR, EXTENSION_ID, MOCK_PDD, MOCK_TAOBAO, SEED_FILE, type ExtensionSeed } from './env';
 
 /**
  * 每个用例一个全新的浏览器环境（独立的用户目录）：加载 e2e 版插件；拿到它的 Service Worker 和弹出面板。
@@ -17,6 +18,8 @@ export interface Ext {
   loginWeb(sid: string): Promise<void>;
   /** 在模拟拼多多后台登录某家店 */
   loginPdd(store: string, name?: string): Promise<void>;
+  /** 在模拟淘宝后台登录某家店（009）：mall=tmall 为天猫店；alimama=false 时只登录卖家中心 */
+  loginTaobao(store: string, opts?: { name?: string; mall?: 'tmall' | 'c2c'; alimama?: boolean }): Promise<void>;
   /** 走一遍 /extension/connect，把设备令牌交给插件 */
   connect(): Promise<void>;
   storage<T>(key: string): Promise<T>;
@@ -35,6 +38,11 @@ export const seed = (): ExtensionSeed => JSON.parse(readFileSync(SEED_FILE, 'utf
 
 export async function mockPdd(b: { faults?: Faults; reset?: boolean; session?: null }): Promise<void> {
   const r = await fetch(`${MOCK_PDD}/__control`, { method: 'POST', body: JSON.stringify(b) });
+  expect(r.status).toBe(204);
+}
+
+export async function mockTaobao(b: { faults?: TaobaoFaults; reset?: boolean }): Promise<void> {
+  const r = await fetch(`${MOCK_TAOBAO}/__control`, { method: 'POST', body: JSON.stringify(b) });
   expect(r.status).toBe(204);
 }
 
@@ -101,6 +109,12 @@ export async function launch(): Promise<Ext> {
       await p.goto(`${MOCK_PDD}/login?store=${encodeURIComponent(store)}${name ? `&name=${encodeURIComponent(name)}` : ''}`);
       await p.close();
     },
+    async loginTaobao(store, opts = {}) {
+      const p = await context.newPage();
+      const q = new URLSearchParams({ store, name: opts.name ?? `淘宝店 ${store}`, mall: opts.mall ?? 'c2c', ...(opts.alimama === false ? { alimama: '0' } : {}) });
+      await p.goto(`${MOCK_TAOBAO}/login?${q.toString()}`);
+      await p.close();
+    },
     async connect() {
       const p = await context.newPage();
       await p.goto(`${API}/extension/connect?ext=${EXTENSION_ID}`);
@@ -146,6 +160,7 @@ export const test = base.extend<{ ext: Ext }>({
   // eslint-disable-next-line no-empty-pattern -- Playwright fixture 的写法
   ext: async ({}, use) => {
     await mockPdd({ reset: true });
+    await mockTaobao({ reset: true });
     const ext = await launch();
     await use(ext);
     await ext.close();

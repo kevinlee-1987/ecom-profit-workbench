@@ -1,6 +1,6 @@
 import { getLocal, updateLocal } from '../storage/local';
 import type { BackfillProgress, StoreBinding } from '../storage/types';
-import { targetKey, type PlatformAdapter } from './adapter';
+import { adapters, targetKey, type PlatformAdapter } from './adapter';
 import { createJob, getJob, gaveUp, jobIdOf, listJobs, ACTIVE_STATES, type StoredJob } from './jobs';
 import { acquireStoreLock, releaseStoreLock } from './locks';
 import { log } from './log';
@@ -44,7 +44,7 @@ async function nextSegment(storeId: string, adapter: PlatformAdapter): Promise<{
   for (const b of [...list].sort((x, y) => order(x) - order(y))) {
     const info = adapter.targets().find((t) => targetKey(t.target) === targetKey(b));
     if (!info) continue;
-    if (isKindDisabled(cfg, b.kind, b.subKind) || (await isKindPaused(storeId, b.kind, b.subKind))) continue;
+    if (isKindDisabled(cfg, adapter.platform, b.kind, b.subKind) || (await isKindPaused(adapter.platform, storeId, b.kind, b.subKind))) continue;
     for (const range of splitRange(b.targetFrom, b.targetTo, info.maxRangeDays)) {
       if (covered(b, range)) continue;
       const job = await getJob(jobIdOf({ storeId, kind: b.kind, ...(b.subKind ? { subKind: b.subKind } : {}), rangeFrom: range[0], rangeTo: range[1], purpose: 'BACKFILL' }));
@@ -55,29 +55,48 @@ async function nextSegment(storeId: string, adapter: PlatformAdapter): Promise<{
   return null;
 }
 
-/** 到了时间且这家店空闲时，发起下一段回填；返回是否发起了 */
+/**
+ * 到了时间且店铺空闲时，发起下一段回填；返回是否发起了。
+ * 每个平台当前登录的那家店各发起一段（009：不同平台的店用各自的店铺锁，可以同时回填）。
+ */
 export async function continueBackfill(now: Date = new Date(), rand: () => number = Math.random): Promise<boolean> {
   const sched = await getLocal('scheduler');
   if (!sched.backfillNextAt || new Date(sched.backfillNextAt).getTime() > now.getTime()) return false;
-  const pre = await precheck(now);
-  if (!pre.ok) return false;
-  const { adapter, binding } = pre;
-  // 这家店还有进行中的任务（日常同步或上一段回填）：等它结束
-  if ((await listJobs((j) => j.storeId === binding.storeId && ACTIVE_STATES.includes(j.state))).length > 0) return false;
-  const seg = await nextSegment(binding.storeId, adapter);
-  if (!seg) {
+  let started = false;
+  const finished = new Set<string>();
+  for (const a of adapters()) {
+    const r = await backfillOne(a.platform, now);
+    if (r === 'STARTED') started = true;
+    else if (r !== null) finished.add(r.finished);
+  }
+  if (started) {
+    const gap = GAP_MIN_MS + Math.floor(rand() * (GAP_MAX_MS - GAP_MIN_MS));
+    await updateLocal('scheduler', (s) => ({ ...s, backfillNextAt: new Date(now.getTime() + gap).toISOString() }));
+  } else if (finished.size > 0) {
     // 全部完成（或剩下的都放弃了重试）：停止回填，tick 可以停下
     const all = await getLocal('backfill');
-    const pending = all.some((b) => !covered(b, [b.targetFrom, b.targetTo]) && b.storeId !== binding.storeId);
+    const pending = all.some((b) => !covered(b, [b.targetFrom, b.targetTo]) && !finished.has(b.storeId));
     if (!pending) await updateLocal('scheduler', (s) => ({ ...s, backfillNextAt: null }));
-    return false;
   }
+  return started;
+}
+
+/** 这个平台当前登录的店：发起一段返回 STARTED；没有要回填的段返回 {finished: storeId}；其他情况（不能同步、店铺忙）返回 null */
+async function backfillOne(platform: PlatformAdapter['platform'], now: Date): Promise<'STARTED' | { finished: string } | null> {
+  const pre = await precheck(platform, now);
+  if (!pre.ok) return null;
+  const { adapter, binding } = pre;
+  // 这家店还有进行中的任务（日常同步或上一段回填）：等它结束
+  if ((await listJobs((j) => j.storeId === binding.storeId && ACTIVE_STATES.includes(j.state))).length > 0) return null;
+  const seg = await nextSegment(binding.storeId, adapter);
+  if (!seg) return { finished: binding.storeId };
   const roundId = `${binding.storeId}:bf:${now.getTime().toString(36)}`;
-  if (await acquireStoreLock(binding.storeId, roundId, 'BACKFILL', now)) return false;
+  if (await acquireStoreLock(binding.storeId, roundId, 'BACKFILL', now)) return null;
   const info = adapter.targets().find((t) => targetKey(t.target) === targetKey(seg.progress));
   const { created } = await createJob(
     {
       roundId,
+      platform: adapter.platform,
       storeId: binding.storeId,
       platformStoreId: binding.platformStoreId,
       kind: seg.progress.kind,
@@ -91,11 +110,9 @@ export async function continueBackfill(now: Date = new Date(), rand: () => numbe
   );
   if (!created) {
     await releaseStoreLock(binding.storeId, roundId);
-    return false;
+    return null;
   }
-  const gap = GAP_MIN_MS + Math.floor(rand() * (GAP_MAX_MS - GAP_MIN_MS));
-  await updateLocal('scheduler', (s) => ({ ...s, backfillNextAt: new Date(now.getTime() + gap).toISOString() }));
-  return true;
+  return 'STARTED';
 }
 
 /** 回填的任务完成（含拆分出的子任务）：记入 doneRanges */

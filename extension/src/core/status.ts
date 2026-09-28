@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 import { getLocal } from '../storage/local';
 import type { BackfillProgress, SchedulerState } from '../storage/types';
-import { targetKey, type TargetInfo } from './adapter';
+import { scopeInfo, scopeOf, targetKey, type PlatformAdapter } from './adapter';
 import { ACTIVE_STATES, gaveUp, listJobs, type StoredJob } from './jobs';
 import { kindKey } from './pauses';
 import { isUploadBlocked } from './remote-config';
@@ -20,15 +20,19 @@ export const KIND_LABEL: Record<string, string> = {
   'PROMO:SEARCH': '搜索推广',
   'PROMO:SCENE': '场景推广',
   PRODUCT: '商品数据',
+  // 没有子类的平台（009：淘宝在 M0 前不分子类）
+  BILL: '资金账单',
+  PROMO: '推广报表',
 };
 
 /** 卖家能读懂的原因（不含任何技术细节） */
 export const REASON: Record<string, string> = {
-  LOGIN_EXPIRED: '拼多多后台登录已过期',
+  LOGIN_EXPIRED: '平台后台登录已过期',
   RATE_LIMITED: '平台提示操作太频繁，稍后自动重试',
   EXPORT_TIMEOUT: '平台生成报表超时，稍后自动重试',
   EXPORT_FAILED: '平台生成报表失败，稍后自动重试',
-  ENTRY_CHANGED: '拼多多后台可能改版了，已暂停这一类，等插件更新',
+  ENTRY_CHANGED: '平台后台可能改版了，已暂停这一类，等插件更新',
+  RISK_CONTROL: '平台要求安全验证，请到后台手动完成验证后点「重试」',
   TRANSPORT_REJECTED: '平台拒绝了后台请求',
   NETWORK: '网络不稳定，稍后自动重试',
   SELF_CHECK_FAILED: '报表格式变化，已暂停该类同步',
@@ -66,6 +70,8 @@ export interface StatusAlert {
   /** 可以重试的类别（targetKey） */
   retryKey?: string;
   loginUrl?: string;
+  /** 链接的文字，默认「去登录」 */
+  linkText?: string;
 }
 
 export interface StatusView {
@@ -101,10 +107,20 @@ function backfillOf(list: BackfillProgress[], storeId: string): StatusView['back
   return { doneDays: Math.min(done, total), totalDays: total };
 }
 
-export async function buildStatus(storeId: string | null, targets: readonly TargetInfo[], sched?: SchedulerState): Promise<StatusView> {
+/** 构建状态需要的平台信息（适配器本身就满足） */
+export type StatusSource = Pick<PlatformAdapter, 'platform' | 'label' | 'loginUrl' | 'loginScopes' | 'primaryLoginScope' | 'targets'>;
+
+/** 一个平台的同步状态：登录提醒按这个平台的各个登录范围给出入口（009 research R8） */
+export async function buildStatus(src: StatusSource, storeId: string | null, sched?: SchedulerState): Promise<StatusView> {
   const s = sched ?? (await getLocal('scheduler'));
+  const targets = src.targets();
   const alerts: StatusAlert[] = [];
-  if (s.platformLogin?.state === 'EXPIRED') alerts.push({ kind: 'LOGIN_EXPIRED', message: '拼多多后台登录已过期，登录后会自动继续同步', ...(s.platformLogin.loginUrl ? { loginUrl: s.platformLogin.loginUrl } : {}) });
+  for (const [key, login] of Object.entries(s.platformLogins)) {
+    const [platform, scope = ''] = key.split('/');
+    if (platform !== src.platform || login.state !== 'EXPIRED') continue;
+    const info = scopeInfo(src, scope);
+    alerts.push({ kind: 'LOGIN_EXPIRED', message: `${info.label}登录已过期，登录后会自动继续同步`, loginUrl: login.loginUrl ?? info.loginUrl });
+  }
   if (isUploadBlocked(s.remoteConfig ?? DEFAULT_REMOTE_CONFIG)) alerts.push({ kind: 'UPGRADE_REQUIRED', message: '插件版本过低，已停止上传，请升级插件' });
   if (s.readOnlyMember) alerts.push({ kind: 'READ_ONLY', message: '当前账号是只读成员，请让管理员连接插件' });
 
@@ -128,7 +144,9 @@ export async function buildStatus(storeId: string | null, targets: readonly Targ
       paused: pause ? { reason: reasonOf(pause.code.split(':')[0]) } : null,
       consecutiveFailures: consecutiveFailures(mine),
     };
-    if (k.paused) alerts.push({ kind: 'KIND_PAUSED', message: `${k.label}：${k.paused.reason}`, retryKey: key });
+    // 平台要求安全验证：附上这一类所用后台的入口，卖家验证后点「重试」
+    const risk = pause?.code === 'RISK_CONTROL' ? { loginUrl: scopeInfo(src, scopeOf(src, t)).loginUrl, linkText: '去后台验证' } : {};
+    if (k.paused) alerts.push({ kind: 'KIND_PAUSED', message: `${k.label}：${k.paused.reason}`, retryKey: key, ...risk });
     else if (k.consecutiveFailures >= FAILURE_ALERT_THRESHOLD || (latest && gaveUp(latest))) alerts.push({ kind: 'REPEATED_FAILURE', message: `${k.label}连续同步失败：${k.last?.reason ?? ''}`, retryKey: key });
     return k;
   });
@@ -138,8 +156,14 @@ export async function buildStatus(storeId: string | null, targets: readonly Targ
   return { kinds, syncing, roundRunning, alerts, badge, backfill: backfillOf(await getLocal('backfill'), storeId) };
 }
 
+/** 多个平台的状态合成一个角标：任一平台有提醒为「!」，否则任一平台在同步为「…」 */
+export function mergeBadges(views: readonly StatusView[]): Pick<StatusView, 'badge'> {
+  const badges = views.map((v) => v.badge);
+  return { badge: badges.includes('!') ? '!' : badges.includes('…') ? '…' : '' };
+}
+
 /** 更新插件图标上的角标（不申请 notifications 权限，research R12） */
-export async function applyBadge(view: StatusView): Promise<void> {
+export async function applyBadge(view: Pick<StatusView, 'badge'>): Promise<void> {
   await browser.action.setBadgeText({ text: view.badge });
   if (view.badge === '!') await browser.action.setBadgeBackgroundColor({ color: '#b91c1c' });
   else if (view.badge === '…') await browser.action.setBadgeBackgroundColor({ color: '#6b7280' });

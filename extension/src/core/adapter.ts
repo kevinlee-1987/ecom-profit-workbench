@@ -31,6 +31,11 @@ export interface TargetInfo {
   allowPageFallback: boolean;
   /** 单次导出的最大天数【M0】 */
   maxRangeDays: number;
+  /**
+   * 009 research R8：这一类用到的登录范围（同一平台可能有几个独立登录的后台，例如淘宝卖家中心和阿里妈妈）。
+   * 不填为适配器的主登录范围；某个范围登录过期时只跳过用到它的类别。
+   */
+  loginScope?: string;
 }
 
 export interface RealtimePromo {
@@ -42,13 +47,20 @@ export type PollResult = { state: 'PENDING' } | { state: 'READY'; downloadRef: s
 
 export interface PlatformAdapter {
   platform: Platform;
+  /** 平台显示名（面板和提醒里用） */
+  label: string;
   /** 采集逻辑有变化时升级；错误上报中会带上 */
   adapterVersion: string;
   /** 登录页（登录过期提醒里的跳转地址） */
   loginUrl: string;
+  /** 主登录范围（识别店铺用的那个后台）；只有一个后台的平台不用填，按 `default` */
+  primaryLoginScope?: string;
+  /** 主登录范围以外的登录范围：显示名（例如「阿里妈妈」）和登录入口；主登录范围不填时为「{label}后台」和 loginUrl */
+  loginScopes?: Readonly<Record<string, LoginScopeInfo>>;
   /** 当前浏览器登录着哪家店；未登录时返回 null。结果缓存不超过 1 分钟（约束 3） */
   detectStore(): Promise<DetectedStore | null>;
-  checkLogin(): Promise<{ state: 'OK' } | { state: 'EXPIRED'; loginUrl: string }>;
+  /** 检查某个登录范围的登录状态；不传为主登录范围 */
+  checkLogin(scope?: string): Promise<{ state: 'OK' } | { state: 'EXPIRED'; loginUrl: string }>;
   targets(): TargetInfo[];
   /** 这一类报表的脱敏规则（去哪些列、地址列、定位表头的列）；拼多多的规则来自 packages/platform-rules 的 rules/pdd【M0 确认列名】。未配置时不上传 */
   stripRule(t: ReportTarget): StripRule | undefined;
@@ -60,7 +72,8 @@ export interface PlatformAdapter {
   fetchRealtimePromo(): Promise<RealtimePromo | null>;
 }
 
-export const ADAPTER_ERROR_CODES = ['LOGIN_EXPIRED', 'RATE_LIMITED', 'EXPORT_TIMEOUT', 'ENTRY_CHANGED', 'TRANSPORT_REJECTED', 'NETWORK'] as const;
+/** RISK_CONTROL（009 research R9）：平台要求验证码、滑块或安全验证。插件不自动处理，暂停这一类，等卖家在后台手动验证后点「重试」 */
+export const ADAPTER_ERROR_CODES = ['LOGIN_EXPIRED', 'RATE_LIMITED', 'EXPORT_TIMEOUT', 'ENTRY_CHANGED', 'TRANSPORT_REJECTED', 'NETWORK', 'RISK_CONTROL'] as const;
 export type AdapterErrorCode = (typeof ADAPTER_ERROR_CODES)[number];
 
 /** 出错时所在的步骤（错误上报的 step，与服务端 collect-errors 的取值一致：任务进行中的状态名） */
@@ -86,11 +99,31 @@ export class AdapterError extends Error {
 
 export const targetKey = (t: { kind: ReportKind; subKind?: string | undefined }): string => (t.subKind ? `${t.kind}:${t.subKind}` : t.kind);
 
-let current: PlatformAdapter | null = null;
-/** 每个浏览器环境只采集一个平台（MVP 只有拼多多） */
-export function registerAdapter(a: PlatformAdapter | null): void {
-  current = a;
+export const DEFAULT_LOGIN_SCOPE = 'default';
+export const primaryScope = (a: Pick<PlatformAdapter, 'primaryLoginScope'>): string => a.primaryLoginScope ?? DEFAULT_LOGIN_SCOPE;
+/** 这一类用到的登录范围 */
+export const scopeOf = (a: Pick<PlatformAdapter, 'primaryLoginScope'>, info: TargetInfo | undefined): string => info?.loginScope ?? primaryScope(a);
+export interface LoginScopeInfo {
+  label: string;
+  loginUrl: string;
 }
-export function getAdapter(): PlatformAdapter | null {
-  return current;
+export const scopeInfo = (a: Pick<PlatformAdapter, 'label' | 'loginUrl' | 'loginScopes'>, scope: string): LoginScopeInfo => a.loginScopes?.[scope] ?? { label: `${a.label}后台`, loginUrl: a.loginUrl };
+
+/**
+ * 适配器按平台注册（009 research R7）：同一个浏览器里可以同时采集几个平台，各自识别店铺、各自同步。
+ * 同一平台重复注册时后注册的替换先注册的。
+ */
+const registry = new Map<Platform, PlatformAdapter>();
+export function registerAdapter(a: PlatformAdapter): void {
+  registry.set(a.platform, a);
+}
+export function unregisterAdapters(): void {
+  registry.clear();
+}
+export function getAdapter(platform: Platform): PlatformAdapter | null {
+  return registry.get(platform) ?? null;
+}
+/** 已注册的全部适配器（按注册顺序） */
+export function adapters(): PlatformAdapter[] {
+  return [...registry.values()];
 }

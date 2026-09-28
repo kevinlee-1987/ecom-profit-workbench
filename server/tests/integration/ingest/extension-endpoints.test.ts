@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { recordCollectError, recordSyncRound, syncSuccessRate } from '../../../src/ingest/services/collect-errors.service.js';
 import { getExtensionConfig } from '../../../src/ingest/services/extension-config.service.js';
@@ -8,12 +9,12 @@ import { closeShared, makeEnv, type TestEnv } from './helpers.js';
 
 afterAll(closeShared);
 
-let alerts: Array<{ code: string; storeId?: string; tenantId?: string }> = [];
+let alerts: Array<{ code: string; storeId?: string; tenantId?: string; details?: string }> = [];
 let restore: () => void = () => undefined;
 beforeEach(() => {
   alerts = [];
   restore = setLogSink((l) => {
-    const o = JSON.parse(l) as { msg: string; code: string; storeId?: string; tenantId?: string };
+    const o = JSON.parse(l) as { msg: string; code: string; storeId?: string; tenantId?: string; details?: string };
     if (o.msg === 'alert') alerts.push(o);
   });
 });
@@ -40,6 +41,12 @@ describe('插件配套接口（003 Phase 10）', () => {
     ).toMatchObject({ minVersion: '0.3.0', disabledKinds: ['PROMO:SCENE', 'BILL'], intervals: { promoMinutes: 90, realtimeMinutes: 15 } });
     expect(() => getExtensionConfig({ EXTENSION_DISABLED_KINDS: 'SOMETHING' })).toThrow();
     expect(() => getExtensionConfig({ EXTENSION_INTERVALS_JSON: '{"promoMinutes":1}' })).toThrow();
+  });
+
+  it('009：远程停用可以只停某个平台（PLATFORM/KIND[:SUB]）；不认识的平台报错', () => {
+    expect(getExtensionConfig({ EXTENSION_DISABLED_KINDS: 'TAOBAO/PROMO, PDD/BILL:FUND_DETAIL, PRODUCT' }).disabledKinds).toEqual(['TAOBAO/PROMO', 'PDD/BILL:FUND_DETAIL', 'PRODUCT']);
+    expect(() => getExtensionConfig({ EXTENSION_DISABLED_KINDS: 'DOUYIN/PROMO' })).toThrow();
+    expect(() => getExtensionConfig({ EXTENSION_DISABLED_KINDS: 'TAOBAO/' })).toThrow();
   });
 
   it('实时推广快照：写入；capturedAt 更早的不覆盖，更新的覆盖；不发事件', async () => {
@@ -77,6 +84,37 @@ describe('插件配套接口（003 Phase 10）', () => {
     expect(rows.map((r) => r.count)).toEqual([3, 1]);
     expect(alerts.filter((a) => a.code === 'COLLECT_FAILED' && a.tenantId === env.tenantId)).toHaveLength(1);
     await expect(recordCollectError(env.deps, scope, { ...base, code: 'MADE_UP' }, now)).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('009：采集错误带平台（缺省按拼多多）；按平台分开合并计数，告警带平台；新增 RISK_CONTROL', async () => {
+    const env = await makeEnv();
+    const scope = tenantScope(env.tenantId);
+    const tb = { storeId: `sTB${randomUUID().replaceAll('-', '').slice(0, 10)}`, platformStoreId: 'T1' };
+    env.stores.add({ ...tb, tenantId: env.tenantId, platform: 'TAOBAO', shopType: 'TMALL', status: 'ACTIVE', syncEnabled: true });
+    const base = { kind: 'PROMO', step: 'EXPORT_REQUESTED', code: 'RISK_CONTROL', pluginVersion: '0.3.0', adapterVersion: 'tb-1', pageMarker: '/alimama/api/report/export' };
+    const now = new Date('2026-09-23T02:10:00Z');
+    expect(await recordCollectError(env.deps, scope, { ...base, platform: 'TAOBAO', storeId: tb.storeId }, now)).toEqual({ accepted: true });
+    expect(await recordCollectError(env.deps, scope, { ...base, platform: 'TAOBAO' }, now)).toEqual({ accepted: true });
+    expect(await recordCollectError(env.deps, scope, base, now)).toEqual({ accepted: true });
+    const rows = await env.deps.db.extensionErrorReport.findMany({ where: { tenantId: env.tenantId }, orderBy: { platform: 'asc' } });
+    expect(rows.map((r) => [r.platform, r.code, r.count])).toEqual([
+      ['PDD', 'RISK_CONTROL', 1],
+      ['TAOBAO', 'RISK_CONTROL', 2],
+    ]);
+    expect(JSON.parse(alerts.find((a) => a.tenantId === env.tenantId && a.code === 'COLLECT_FAILED')?.details ?? '{}')).toMatchObject({ platform: 'TAOBAO', errorCode: 'RISK_CONTROL' });
+    // 不认识的平台、与店铺所在平台不一致：400
+    await expect(recordCollectError(env.deps, scope, { ...base, platform: 'DOUYIN' }, now)).rejects.toMatchObject({ status: 400 });
+    await expect(recordCollectError(env.deps, scope, { ...base, platform: 'PDD', storeId: tb.storeId }, now)).rejects.toMatchObject({ status: 400 });
+    // 同步轮次的错误码也接受 RISK_CONTROL
+    await recordSyncRound(env.deps, scope, {
+      storeId: tb.storeId,
+      roundId: 'tb-r1',
+      purpose: 'MANUAL',
+      pluginVersion: '0.3.0',
+      startedAt: '2026-09-23T10:00:00+08:00',
+      finishedAt: '2026-09-23T10:05:00+08:00',
+      items: [{ kind: 'PROMO', outcome: 'PAUSED_FORMAT', code: 'RISK_CONTROL' }],
+    });
   });
 
   it('同步轮次：同一 roundId 重复上报只保留一条；成功率 = DONE ÷ (全部 − SKIPPED_LOGIN)；其他租户的店铺 404', async () => {

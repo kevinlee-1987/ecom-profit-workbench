@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isPlatform } from '../../platforms/index.js';
 
 /**
  * 插件远程配置（002 contracts/server-api.md、003 T066）。
@@ -22,7 +23,12 @@ const intervals = z
   .partial()
   .strict();
 
-const KIND = /^(ORDER|BILL|PROMO|PRODUCT)(:[A-Z_]+)?$/;
+/** `KIND[:SUB]` 对所有平台生效；`PLATFORM/KIND[:SUB]` 只对这个平台生效（009，平台来自注册表） */
+const KIND = /^(?:([A-Z]+)\/)?(ORDER|BILL|PROMO|PRODUCT)(:[A-Z_]+)?$/;
+const validKind = (k: string): boolean => {
+  const m = KIND.exec(k);
+  return m !== null && (m[1] === undefined || isPlatform(m[1]));
+};
 
 export function getExtensionConfig(env: NodeJS.ProcessEnv = process.env): ExtensionConfig {
   const minVersion = env['EXTENSION_MIN_VERSION']?.trim() || '0.0.0';
@@ -31,7 +37,7 @@ export function getExtensionConfig(env: NodeJS.ProcessEnv = process.env): Extens
     .split(',')
     .map((s) => s.trim())
     .filter((s) => s !== '');
-  const bad = disabledKinds.filter((k) => !KIND.test(k));
+  const bad = disabledKinds.filter((k) => !validKind(k));
   if (bad.length > 0) throw new Error(`EXTENSION_DISABLED_KINDS 中有无法识别的类别：${bad.join('、')}`);
   const raw = env['EXTENSION_INTERVALS_JSON'];
   const merged = { ...DEFAULT_INTERVALS, ...(raw ? intervals.parse(JSON.parse(raw)) : {}) };

@@ -39,7 +39,7 @@ describe('api-client', () => {
     await login();
     let form: FormData | null = null;
     setApiFetch(async (_u, init) => ((form = init.body as FormData), json(202, { batchId: 'b1', status: 'RECEIVED' })));
-    const fields = { storeId: 's1', kind: 'ORDER', rangeFrom: '2026-09-01', rangeTo: '2026-09-02', downloadedAt: '2026-09-28T00:00:00Z', platformStoreId: 'P1', pluginVersion: '0.1.0' };
+    const fields = { platform: 'PDD', storeId: 's1', kind: 'ORDER', rangeFrom: '2026-09-01', rangeTo: '2026-09-02', downloadedAt: '2026-09-28T00:00:00Z', platformStoreId: 'P1', pluginVersion: '0.1.0' };
     await expect(api.upload(fields, { bytes: new TextEncoder().encode('a').buffer, name: 'order.csv', type: 'text/csv' })).resolves.toEqual({ batchId: 'b1', status: 'RECEIVED' });
     expect([...(form as unknown as FormData).keys()]).toEqual([...Object.keys(fields), 'file']);
   });
@@ -62,9 +62,9 @@ describe('remote-config', () => {
 
     expect(isUploadBlocked(cfg, '0.1.9')).toBe(true);
     expect(isUploadBlocked(cfg, '0.2.0')).toBe(false);
-    expect(isKindDisabled(cfg, 'PROMO', 'SCENE')).toBe(true);
-    expect(isKindDisabled(cfg, 'PROMO', 'SEARCH')).toBe(false);
-    expect(isKindDisabled(cfg, 'PRODUCT')).toBe(true);
+    expect(isKindDisabled(cfg, 'PDD', 'PROMO', 'SCENE')).toBe(true);
+    expect(isKindDisabled(cfg, 'PDD', 'PROMO', 'SEARCH')).toBe(false);
+    expect(isKindDisabled(cfg, 'PDD', 'PRODUCT')).toBe(true);
     expect([compareVersion('0.10.0', '0.9.9') > 0, compareVersion('1.0', '1.0.0') === 0]).toEqual([true, true]);
   });
 });
@@ -76,11 +76,11 @@ describe('errors-report', () => {
     fakeBrowser.runtime.getManifest = () => ({ manifest_version: 3, name: 't', version: '0.1.0' });
     const bodies: unknown[] = [];
     setApiFetch(async (_u, init) => (bodies.push(JSON.parse(String(init.body))), new Response(null, { status: 204 })));
-    await report({ storeId: 's1', kind: 'ORDER', step: 'DOWNLOADING', code: 'ENTRY_CHANGED', pageMarker: '/api/export/:id' }, 'mock-1');
-    await report({ kind: 'BILL', step: 'STRIPPING', code: 'SELF_CHECK_FAILED', pageMarker: '张三 13912345678' }, 'mock-1');
+    await report({ platform: 'PDD', storeId: 's1', kind: 'ORDER', step: 'DOWNLOADING', code: 'ENTRY_CHANGED', pageMarker: '/api/export/:id' }, 'mock-1');
+    await report({ platform: 'TAOBAO', kind: 'BILL', step: 'STRIPPING', code: 'SELF_CHECK_FAILED', pageMarker: '张三 13912345678' }, 'mock-1');
     expect(bodies).toEqual([
-      { storeId: 's1', kind: 'ORDER', step: 'DOWNLOADING', code: 'ENTRY_CHANGED', pluginVersion: '0.1.0', adapterVersion: 'mock-1', pageMarker: '/api/export/:id' },
-      { kind: 'BILL', step: 'STRIPPING', code: 'SELF_CHECK_FAILED', pluginVersion: '0.1.0', adapterVersion: 'mock-1', pageMarker: 'invalid' },
+      { platform: 'PDD', storeId: 's1', kind: 'ORDER', step: 'DOWNLOADING', code: 'ENTRY_CHANGED', pluginVersion: '0.1.0', adapterVersion: 'mock-1', pageMarker: '/api/export/:id' },
+      { platform: 'TAOBAO', kind: 'BILL', step: 'STRIPPING', code: 'SELF_CHECK_FAILED', pluginVersion: '0.1.0', adapterVersion: 'mock-1', pageMarker: 'invalid' },
     ]);
     expect(new AdapterError('NETWORK', 'DOWNLOADING', 'a b').pageMarker).toBe('invalid');
     expect(safeMarker('x'.repeat(201))).toBe('invalid');
@@ -91,6 +91,6 @@ describe('errors-report', () => {
     setApiFetch(async () => {
       throw new TypeError('offline');
     });
-    await expect(report({ kind: 'ORDER', step: 'QUEUED', code: 'NETWORK', pageMarker: '/x' }, 'mock-1')).resolves.toBeUndefined();
+    await expect(report({ platform: 'PDD', kind: 'ORDER', step: 'QUEUED', code: 'NETWORK', pageMarker: '/x' }, 'mock-1')).resolves.toBeUndefined();
   });
 });

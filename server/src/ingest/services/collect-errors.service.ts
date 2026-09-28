@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { alert } from '../../shared/alert.js';
 import type { Db } from '../../shared/db.js';
 import type { TenantScope } from '../../shared/tenant/scope.js';
+import { isPlatform } from '../../platforms/index.js';
 import type { IngestDeps } from '../deps.js';
 import { UploadError } from './upload.service.js';
 
@@ -23,6 +24,8 @@ export const COLLECT_CODES = [
   'QUOTA_EXCEEDED',
   'FORMAT_MISMATCH',
   'SERVER_ERROR',
+  // 009 research R9：平台要求验证码或安全验证，插件暂停这一类，等卖家手动验证
+  'RISK_CONTROL',
 ] as const;
 const OUTCOMES = ['DONE', 'FAILED', 'SKIPPED_LOGIN', 'PAUSED_FORMAT', 'REJECTED', 'ABORTED_STORE_CHANGED'] as const;
 const KIND = z.enum(['ORDER', 'BILL', 'PROMO', 'PRODUCT', 'PROMO_REALTIME']);
@@ -32,6 +35,8 @@ const PAGE_MARKER = /^[A-Za-z0-9/_\-.:#]{1,200}$/;
 
 const collectErrorBody = z
   .object({
+    /** 009：缺省按拼多多（旧版插件不带） */
+    platform: z.string().refine(isPlatform, '不认识的平台').optional(),
     storeId: z.string().min(1).max(64).optional(),
     kind: KIND,
     step: z.enum(STEPS),
@@ -69,13 +74,18 @@ function validation(e: z.ZodError): UploadError {
   return new UploadError(400, 'VALIDATION', e.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('；'));
 }
 
-async function assertStore(deps: Pick<IngestDeps, 'stores'>, scope: TenantScope, storeId: string | undefined): Promise<void> {
-  if (storeId && !(await deps.stores.getBinding(scope, storeId))) throw new UploadError(404, 'NOT_FOUND', '店铺不存在');
+/** 店铺必须属于这个租户；返回店铺所在平台（没带店铺时为 null） */
+async function assertStore(deps: Pick<IngestDeps, 'stores'>, scope: TenantScope, storeId: string | undefined): Promise<string | null> {
+  if (!storeId) return null;
+  const b = await deps.stores.getBinding(scope, storeId);
+  if (!b) throw new UploadError(404, 'NOT_FOUND', '店铺不存在');
+  return b.platform;
 }
 
 /**
  * 采集错误上报（003 T068）：pageMarker 不合法（过长、包含路径以外的字符）时直接丢弃，防止误传报表内容；
- * 按 (tenantId, kind, step, code, pluginVersion) 在同一小时内合并计数，并发出 COLLECT_FAILED 告警（告警本身 30 分钟合并）。
+ * 按 (tenantId, platform, kind, step, code, pluginVersion) 在同一小时内合并计数，并发出 COLLECT_FAILED 告警（告警本身 30 分钟合并）。
+ * 009：带上平台（缺省按拼多多）；带了店铺时平台必须与店铺所在平台一致。
  * @returns accepted 为 false 表示被丢弃
  */
 export async function recordCollectError(
@@ -88,12 +98,14 @@ export async function recordCollectError(
   if (!parsed.success) throw validation(parsed.error);
   const b = parsed.data;
   if (!PAGE_MARKER.test(b.pageMarker)) return { accepted: false };
-  await assertStore(deps, scope, b.storeId);
+  const storePlatform = await assertStore(deps, scope, b.storeId);
+  const platform = b.platform ?? storePlatform ?? 'PDD';
+  if (storePlatform && storePlatform !== platform) throw new UploadError(400, 'VALIDATION', 'platform 与店铺所在平台不一致');
 
   const windowStart = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
   await deps.db.$executeRaw`
     INSERT INTO "ExtensionErrorReport" ("id", "tenantId", "platform", "storeId", "kind", "step", "code", "pluginVersion", "adapterVersion", "pageMarker", "windowStart", "occurredAt", "count")
-    VALUES (gen_random_uuid()::text, ${scope.tenantId}, ${'PDD'}, ${b.storeId ?? null}, ${b.kind}, ${b.step}, ${b.code}, ${b.pluginVersion},
+    VALUES (gen_random_uuid()::text, ${scope.tenantId}, ${platform}, ${b.storeId ?? null}, ${b.kind}, ${b.step}, ${b.code}, ${b.pluginVersion},
             ${b.adapterVersion}, ${b.pageMarker}, ${windowStart}, ${now}, 1)
     ON CONFLICT ("tenantId", "platform", "kind", "step", "code", "pluginVersion", "windowStart") DO UPDATE SET
       "count" = "ExtensionErrorReport"."count" + 1, "occurredAt" = EXCLUDED."occurredAt",
@@ -104,7 +116,7 @@ export async function recordCollectError(
     tenantId: scope.tenantId,
     ...(b.storeId ? { storeId: b.storeId } : {}),
     kind: b.kind,
-    details: { step: b.step, errorCode: b.code, pluginVersion: b.pluginVersion, pageMarker: b.pageMarker },
+    details: { platform, step: b.step, errorCode: b.code, pluginVersion: b.pluginVersion, pageMarker: b.pageMarker },
   });
   return { accepted: true };
 }

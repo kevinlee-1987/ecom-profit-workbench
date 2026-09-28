@@ -1,6 +1,6 @@
 import { browser } from 'wxt/browser';
-import type { AuthState, BackfillProgress, SchedulerState, StoreBinding, StoreLockEntry, SyncJob } from './types';
-import { EMPTY_SCHEDULER } from './types';
+import type { AuthState, BackfillProgress, LoginCheck, SchedulerState, StoreBinding, StoreLockEntry, SyncJob } from './types';
+import { EMPTY_SCHEDULER, loginKey } from './types';
 
 /**
  * chrome.storage 的类型化封装（002 T007）。
@@ -24,14 +24,39 @@ const SESSION_DEFAULTS: SessionShape = { locks: {} };
 
 const isPlainObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
+type OldScheduler = SchedulerState & { platformLogin?: LoginCheck | null; pendingRound?: { storeId: string; purpose: 'MANUAL' | 'REGULAR' } | null };
+
+/**
+ * 旧版本（只采集拼多多）存下的数据升级到多平台（009）：
+ * - 调度状态的 `platformLogin` 单值 → `platformLogins['PDD/default']`；`pendingRound` 单值 → `pendingRounds`
+ * - 没有 platform 的任务、绑定 → 拼多多
+ */
+function upgrade<K extends keyof LocalShape>(key: K, v: LocalShape[K]): LocalShape[K] {
+  if (key === 'scheduler') {
+    const s = v as OldScheduler;
+    if (!('platformLogin' in s) && !('pendingRound' in s)) return v;
+    const { platformLogin, pendingRound, ...rest } = s;
+    const platformLogins = platformLogin && Object.keys(rest.platformLogins).length === 0 ? { [loginKey('PDD', 'default')]: platformLogin } : rest.platformLogins;
+    const pendingRounds = pendingRound && Object.keys(rest.pendingRounds).length === 0 ? { [pendingRound.storeId]: { platform: 'PDD' as const, purpose: pendingRound.purpose } } : rest.pendingRounds;
+    return { ...rest, platformLogins, pendingRounds } as LocalShape[K];
+  }
+  if (key === 'jobs') {
+    const jobs = v as Record<string, Partial<SyncJob>>;
+    if (Object.values(jobs).every((j) => j.platform)) return v;
+    return Object.fromEntries(Object.entries(jobs).map(([id, j]) => [id, { ...j, platform: j.platform ?? 'PDD' }])) as LocalShape[K];
+  }
+  if (key === 'bindings') return (v as Array<Partial<StoreBinding>>).map((b) => ({ ...b, platform: b.platform ?? 'PDD' })) as LocalShape[K];
+  return v;
+}
+
 export async function getLocal<K extends keyof LocalShape>(key: K): Promise<LocalShape[K]> {
   const r = await browser.storage.local.get(key);
   const stored = r[key] as LocalShape[K] | undefined;
   const def = structuredClone(LOCAL_DEFAULTS[key]);
   if (stored === undefined || stored === null) return def;
   // 新版本给状态加了字段时，旧版本存下的对象缺这些字段：用默认值补齐（调度状态等）
-  if (key !== 'jobs' && isPlainObject(def) && isPlainObject(stored)) return { ...def, ...stored } as LocalShape[K];
-  return stored;
+  if (key !== 'jobs' && isPlainObject(def) && isPlainObject(stored)) return upgrade(key, { ...def, ...stored } as LocalShape[K]);
+  return upgrade(key, stored);
 }
 
 export async function setLocal<K extends keyof LocalShape>(key: K, value: LocalShape[K]): Promise<void> {

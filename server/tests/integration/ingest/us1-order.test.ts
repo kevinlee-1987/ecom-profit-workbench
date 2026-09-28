@@ -100,6 +100,16 @@ describe('订单报表入库（003 US1）', () => {
     expect((await orders(env))[0]).toMatchObject({ refundType: null, refundStatusUnrecognized: true });
   });
 
+  it('009：上传带平台时必须与绑定的平台一致（409 PLATFORM_MISMATCH）；不带时按绑定的平台（兼容旧版插件）', async () => {
+    const env = await orderEnv();
+    const body = orderCsv('2026-09-20 08:00:00', [orderLine({ no: 'O1' })]);
+    await expect(handleUpload(env.deps, tenantScope(env.tenantId), fields(env, { platform: 'TAOBAO' }), file(body))).rejects.toMatchObject({ status: 409, code: 'PLATFORM_MISMATCH' });
+    await expect(handleUpload(env.deps, tenantScope(env.tenantId), fields(env, { platform: 'DOUYIN' }), file(body))).rejects.toMatchObject({ status: 400, code: 'VALIDATION' });
+    expect((await handleUpload(env.deps, tenantScope(env.tenantId), fields(env, { platform: 'PDD' }), file(body))).status).toBe('RECEIVED');
+    const noPlatform = orderCsv('2026-09-20 09:00:00', [orderLine({ no: 'O2' })]);
+    expect((await handleUpload(env.deps, tenantScope(env.tenantId), fields(env), file(noPlatform))).status).toBe('RECEIVED');
+  });
+
   it('跨租户：订单写入器的 raw SQL 带租户条件，其他租户同店铺号的订单不会被覆盖', async () => {
     const env = await orderEnv();
     await env.deps.db.order.create({

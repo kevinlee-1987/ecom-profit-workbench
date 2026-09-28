@@ -28,7 +28,7 @@ test.describe('US4 同步状态与提醒', () => {
 
     await mockPdd({ faults: {} });
     await ext.fireAlarm('tick');
-    await expect.poll(async () => (await ext.storage<{ platformLogin: { state: string } | null }>('scheduler')).platformLogin?.state, { timeout: 30_000 }).toBe('OK');
+    await expect.poll(async () => (await ext.storage<{ platformLogins: Record<string, { state: string }> }>('scheduler')).platformLogins['PDD/default']?.state, { timeout: 30_000 }).toBe('OK');
     const next = await ext.sw.evaluate(async () => (await (globalThis as unknown as { chrome: { alarms: { get(n: string): Promise<{ scheduledTime: number } | undefined> } } }).chrome.alarms.get('sync-regular'))?.scheduledTime ?? 0);
     expect(next - Date.now()).toBeLessThanOrEqual(5 * 60_000);
     await expect(popup.getByTestId('alerts')).toHaveCount(0);

@@ -24,7 +24,7 @@ describe('一轮同步', () => {
   it('四类报表都上传成功：文件里没有买家信息、有「省份」列；带上店铺、日期范围、插件版本；结束后上报本轮结果并释放店铺锁', async () => {
     const srv = fakeServer();
     const clock = fakeClock();
-    const r = await startRound({ purpose: 'MANUAL', now: clock.now() });
+    const r = await startRound({ platform: 'PDD', purpose: 'MANUAL', now: clock.now() });
     expect(r).toMatchObject({ kind: 'STARTED', jobs: 4 });
     await pump(clock);
     expect(await states()).toEqual([
@@ -51,8 +51,8 @@ describe('一轮同步', () => {
 
   it('同一店铺同时只有一轮：进行中再发起一轮会合并（US3-3）', async () => {
     fakeServer();
-    const a = await startRound({ purpose: 'REGULAR' });
-    const b = await startRound({ purpose: 'MANUAL' });
+    const a = await startRound({ platform: 'PDD', purpose: 'REGULAR' });
+    const b = await startRound({ platform: 'PDD', purpose: 'MANUAL' });
     expect(a.kind).toBe('STARTED');
     expect(b).toEqual({ kind: 'MERGED', roundId: a.kind === 'STARTED' ? a.roundId : '' });
   });
@@ -60,16 +60,16 @@ describe('一轮同步', () => {
   it('不能同步的情况：拼多多未登录、当前店铺没绑定、只读成员、版本过低', async () => {
     fakeServer();
     await control({ session: null });
-    expect(await startRound({ purpose: 'MANUAL' })).toEqual({ kind: 'SKIPPED', reason: 'PLATFORM_LOGIN_EXPIRED' });
-    expect((await getLocal('scheduler')).platformLogin).toMatchObject({ state: 'EXPIRED' });
+    expect(await startRound({ platform: 'PDD', purpose: 'MANUAL' })).toEqual({ kind: 'SKIPPED', reason: 'PLATFORM_LOGIN_EXPIRED' });
+    expect((await getLocal('scheduler')).platformLogins['PDD/default']).toMatchObject({ state: 'EXPIRED' });
     await control({ session: { storeId: 'P9', storeName: '没绑定的店' } });
-    expect(await startRound({ purpose: 'MANUAL' })).toEqual({ kind: 'SKIPPED', reason: 'NOT_BOUND' });
+    expect(await startRound({ platform: 'PDD', purpose: 'MANUAL' })).toEqual({ kind: 'SKIPPED', reason: 'NOT_BOUND' });
   });
 
   it('发起导出后切换了店铺：任务中止（ABORTED_STORE_CHANGED），服务端没有收到任何文件', async () => {
     const srv = fakeServer();
     const clock = fakeClock();
-    await startRound({ purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
+    await startRound({ platform: 'PDD', purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
     await control({ faults: { switchStore: 'P2' } });
     await pump(clock);
     expect(await states()).toEqual([['ORDER', 'ABORTED_STORE_CHANGED', 'STORE_MISMATCH']]);
@@ -81,7 +81,7 @@ describe('一轮同步', () => {
     const srv = fakeServer();
     const clock = fakeClock();
     await control({ faults: { rateLimit: 1 } });
-    await startRound({ purpose: 'MANUAL', now: clock.now() });
+    await startRound({ platform: 'PDD', purpose: 'MANUAL', now: clock.now() });
     await pump(clock, 5 * 60_000);
     expect((await states()).map((s) => s[1])).toEqual(['DONE', 'DONE', 'DONE', 'DONE']);
     expect((await getJob((await listJobs())[0]?.jobId ?? ''))?.attempts).toBe(1);
@@ -92,7 +92,7 @@ describe('一轮同步', () => {
     const srv = fakeServer();
     const clock = fakeClock();
     await control({ faults: { exportTimeout: true } });
-    await startRound({ purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
+    await startRound({ platform: 'PDD', purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
     await pump(clock);
     const j = (await listJobs())[0];
     expect(j).toMatchObject({ state: 'FAILED', errorCode: 'EXPORT_TIMEOUT', resumeFrom: 'QUEUED' });
@@ -103,7 +103,7 @@ describe('一轮同步', () => {
     const srv = fakeServer();
     const clock = fakeClock();
     await control({ faults: { requireAntiParam: true } });
-    await startRound({ purpose: 'MANUAL', only: ['PRODUCT'], now: clock.now() });
+    await startRound({ platform: 'PDD', purpose: 'MANUAL', only: ['PRODUCT'], now: clock.now() });
     await pump(clock);
     expect(await listJobs()).toEqual([expect.objectContaining({ state: 'DONE', transport: 'PAGE' })]);
     expect(mock.state.tasks.size).toBe(1);
@@ -115,19 +115,19 @@ describe('一轮同步', () => {
     const srv = fakeServer();
     const clock = fakeClock();
     await control({ faults: { entryChanged: true } });
-    await startRound({ purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
+    await startRound({ platform: 'PDD', purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
     await pump(clock);
     expect(await states()).toEqual([['ORDER', 'PAUSED_FORMAT', 'ENTRY_CHANGED']]);
     expect(srv.errors).toEqual([expect.objectContaining({ kind: 'ORDER', code: 'ENTRY_CHANGED' })]);
     await control({ faults: {} });
-    const next = await startRound({ purpose: 'MANUAL', now: clock.now() });
+    const next = await startRound({ platform: 'PDD', purpose: 'MANUAL', now: clock.now() });
     expect(next).toMatchObject({ kind: 'STARTED', jobs: 3 });
   });
 
   it('服务端检出个人信息（REJECTED_PII）：任务 REJECTED，暂停这一类，上报 PII_DETECTED（US2-5）', async () => {
     const srv = fakeServer({ batchStatus: (u) => (u.fields['kind'] === 'BILL' ? 'REJECTED_PII' : 'SUCCEEDED') });
     const clock = fakeClock();
-    await startRound({ purpose: 'MANUAL', now: clock.now() });
+    await startRound({ platform: 'PDD', purpose: 'MANUAL', now: clock.now() });
     await pump(clock);
     expect(await states()).toContainEqual(['BILL:FUND_DETAIL', 'REJECTED', 'PII_DETECTED']);
     expect(srv.errors).toEqual([expect.objectContaining({ kind: 'BILL', step: 'WAITING_SERVER', code: 'PII_DETECTED' })]);
@@ -137,18 +137,18 @@ describe('一轮同步', () => {
   it('服务端报店铺与绑定不一致（409）：REJECTED，暂停整店同步', async () => {
     fakeServer({ uploadError: () => ({ status: 409, body: { error: { code: 'STORE_BINDING_MISMATCH', message: '不一致' } } }) });
     const clock = fakeClock();
-    await startRound({ purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
+    await startRound({ platform: 'PDD', purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
     await pump(clock);
     expect(await states()).toEqual([['ORDER', 'REJECTED', 'STORE_BINDING_MISMATCH']]);
     expect((await getLocal('scheduler')).pausedStores).toHaveProperty('s1');
-    expect(await startRound({ purpose: 'MANUAL' })).toEqual({ kind: 'SKIPPED', reason: 'STORE_PAUSED' });
+    expect(await startRound({ platform: 'PDD', purpose: 'MANUAL' })).toEqual({ kind: 'SKIPPED', reason: 'STORE_PAUSED' });
   });
 
   it('配额不足（429）：按服务端给的 retryAfterSec 之后重试', async () => {
     let first = true;
     fakeServer({ uploadError: () => (first ? ((first = false), { status: 429, body: { error: { code: 'QUOTA_EXCEEDED', message: '超额', retryAfterSec: 600 } } }) : null) });
     const clock = fakeClock();
-    await startRound({ purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
+    await startRound({ platform: 'PDD', purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
     await pump(clock);
     const j = (await listJobs())[0];
     expect(j).toMatchObject({ state: 'FAILED', errorCode: 'QUOTA_EXCEEDED', resumeFrom: 'UPLOADING' });
@@ -162,7 +162,7 @@ describe('一轮同步', () => {
     const srv = fakeServer();
     const clock = fakeClock();
     await control({ faults: { largeFileMb: 50 } });
-    await startRound({ purpose: 'MANUAL', only: ['PROMO:SEARCH'], now: clock.now() });
+    await startRound({ platform: 'PDD', purpose: 'MANUAL', only: ['PROMO:SEARCH'], now: clock.now() });
     await pump(clock);
     const jobs = await listJobs();
     expect(jobs.filter((j) => j.state === 'SPLIT').map((j) => [j.rangeFrom, j.rangeTo])).toEqual([
@@ -180,7 +180,7 @@ describe('一轮同步', () => {
   it('Service Worker 在脱敏时被回收：从保存的状态继续，重新下载后完成；暂存区只有脱敏后的文件', async () => {
     const srv = fakeServer();
     const clock = fakeClock();
-    await startRound({ purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
+    await startRound({ platform: 'PDD', purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
     const id = (await listJobs())[0]?.jobId ?? '';
     await step(id, clock.now()); // QUEUED → WAITING_EXPORT
     clock.advance(20_000);
@@ -196,7 +196,7 @@ describe('一轮同步', () => {
   it('上传前停在 UPLOADING：暂存文件已脱敏，里面没有买家信息', async () => {
     fakeServer({ uploadError: () => ({ status: 503, body: { error: { code: 'X', message: '维护中' } } }) });
     const clock = fakeClock();
-    await startRound({ purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
+    await startRound({ platform: 'PDD', purpose: 'MANUAL', only: ['ORDER'], now: clock.now() });
     await pump(clock);
     const j = (await listJobs())[0];
     expect(j).toMatchObject({ state: 'FAILED', errorCode: 'SERVER_ERROR', resumeFrom: 'UPLOADING' });
