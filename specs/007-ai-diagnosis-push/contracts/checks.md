@@ -50,6 +50,7 @@
 ## 6. 通用规则
 
 - 多店体检：每个清单项按店分别判定（`storeId` 有值），另外对 `profit.trend`、`roi.lossPlans` 给出一条合计 Finding（`storeId = null`）
+- 例外：`profit.sellerFee`、`data.rebuilding` 是店铺设置 / 状态类提示，不按店分别出结论，所有店铺合并为一条，列出涉及的店铺；涉及多家店时 `storeId = null`，只涉及一家店时为该店（2026-09-28，避免多店报告重复同一条提示）
 - 每个 Finding 的 Facts 最多 30 个；每类最多列 5 个对象（商品 / 计划），其余只计数
 - 没有任何数据的店铺：只产生一条 `INSUFFICIENT_DATA` Finding（spec 边界情况）
 - 新增或修改清单项时，必须同时更新本表、`thresholds.ts`、模板句式和单元测试

@@ -11,6 +11,7 @@ import { lossPlans, lossPlansForStore, lossWithoutPromo, nearBreakeven } from '.
 /**
  * 体检清单（007 T008、contracts/checks.md）：结论全部由规则计算，不由大模型判断（FR-002）。
  * - 每个清单项按店分别判定；多店时另给 profit.trend、roi.lossPlans 的合计结论（storeId = null）
+ * - profit.sellerFee、data.rebuilding 是店铺设置 / 状态类提示，所有店铺合并为一条（涉及多家店时 storeId = null）
  * - 没有任何数据的店铺只产生一条 INSUFFICIENT_DATA
  * - Fact 按 Finding 顺序统一编号 F1、F2…，模板中的局部引用 {#i} 同时换成 {Fn}
  */
@@ -20,7 +21,6 @@ function storeChecks(s: StoreCheckInput, input: CheckInput, t: Thresholds): Draf
     profitTrend({ storeId: s.storeId, label: `${s.storeName} `, current: s.current, compare: input.hasCompare ? s.compare : null, ref: s }, t),
     lossProducts(s, t),
     costCoverage(s, t),
-    sellerFee(s),
     lossPlansForStore(s, t),
     lossWithoutPromo(s, t),
     nearBreakeven(s, t),
@@ -30,7 +30,6 @@ function storeChecks(s: StoreCheckInput, input: CheckInput, t: Thresholds): Draf
     refundTrend(s, t),
     syncStale(s),
     variance(s, t),
-    rebuilding(s),
   ];
 }
 
@@ -46,7 +45,9 @@ function totals(input: CheckInput, t: Thresholds): DraftFinding[] {
 }
 
 export function runChecks(input: CheckInput, t: Thresholds = THRESHOLDS): Finding[] {
-  const drafts = [...totals(input, t), ...input.stores.flatMap((s) => storeChecks(s, input, t))];
+  const withData = input.stores.filter((s) => s.hasAnyData);
+  const merged = withData.length > 0 ? [sellerFee(withData), rebuilding(withData)] : [];
+  const drafts = [...totals(input, t), ...input.stores.flatMap((s) => storeChecks(s, input, t)), ...merged];
   let next = 1;
   return drafts.map((d) => {
     if (d.facts.length > t.maxFacts) throw new Error(`${d.checkId} 的 Fact 超过 ${t.maxFacts} 个`);

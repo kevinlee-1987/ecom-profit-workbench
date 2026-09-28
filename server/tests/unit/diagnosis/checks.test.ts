@@ -97,6 +97,18 @@ describe('体检清单（007 T007，contracts/checks.md）', () => {
     expect(sev({ rebuilding: true }, 'data.rebuilding')).toBe('LOW');
   });
 
+  it('多店：面单包材未设置、正在重算各合并为一条，列出涉及的店铺；只涉及一家店时带 storeId', () => {
+    const fs = runChecks(input([store({ sellerFeeMissing: true, rebuilding: true }), store({ storeId: 's2', storeName: '二店', sellerFeeMissing: true }), store({ storeId: 's3', storeName: '三店' })]));
+    const fee = fs.filter((f) => f.checkId === 'profit.sellerFee');
+    expect(fee).toHaveLength(1);
+    expect(fee[0]).toMatchObject({ storeId: null, severity: 'MEDIUM', subjects: [{ name: '旗舰店' }, { name: '二店' }] });
+    expect(fee[0]?.facts[0]).toMatchObject({ kind: 'count', raw: '2' });
+    expect(fee[0]?.template).toContain('（旗舰店、二店）');
+    const rb = fs.filter((f) => f.checkId === 'data.rebuilding');
+    expect(rb).toHaveLength(1);
+    expect(rb[0]).toMatchObject({ storeId: 's1', severity: 'LOW' });
+  });
+
   it('多店：按店分别判定，另有合计的 profit.trend、roi.lossPlans；没有数据的店铺只有一条 INSUFFICIENT_DATA', () => {
     const lossPlan = { planId: 'PL9', name: '亏钱计划', spend: '100', actualRoi: '2', breakevenRoi: '4', verdict: 'LOSS', estimatedLoss: '100', suggestedMinRoi: '4.00' };
     const fs = runChecks(input([store({ plans: [lossPlan] }), store({ storeId: 's2', storeName: '二店', plans: [{ ...lossPlan, planId: 'PL8' }] }), store({ storeId: 's3', storeName: '空店', hasAnyData: false })]));

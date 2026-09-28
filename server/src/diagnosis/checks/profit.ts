@@ -72,10 +72,11 @@ export function costCoverage(s: StoreCheckInput, t: Thresholds): DraftFinding {
   return finding({ checkId: 'profit.costCoverage', category: 'PROFIT', storeId: s.storeId, severity, subjects: [storeRef(s)], facts: f, template: `${s.storeName} 成本覆盖率 ${r}，${n} 个商品缺成本，利润不完整` });
 }
 
-/** profit.sellerFee：面单包材未设置 → MEDIUM */
-export function sellerFee(s: StoreCheckInput): DraftFinding {
-  if (!s.sellerFeeMissing) return ok('profit.sellerFee', 'PROFIT', s.storeId);
+/** profit.sellerFee：任一店铺面单包材未设置 → MEDIUM；多店合并为一条（storeId 只在只涉及一家店时有值） */
+export function sellerFee(stores: readonly StoreCheckInput[]): DraftFinding {
+  const hit = stores.filter((s) => s.sellerFeeMissing);
+  if (hit.length === 0) return ok('profit.sellerFee', 'PROFIT', stores.length === 1 ? (stores[0]?.storeId ?? null) : null);
   const f = new FactList();
-  const n = f.add('count', 1, '未设置面单包材的店铺数');
-  return finding({ checkId: 'profit.sellerFee', category: 'PROFIT', storeId: s.storeId, severity: 'MEDIUM', subjects: [storeRef(s)], facts: f, template: `${n} 家店（${s.storeName}）未设置面单、包材，利润偏高` });
+  const n = f.add('count', hit.length, '未设置面单包材的店铺数');
+  return finding({ checkId: 'profit.sellerFee', category: 'PROFIT', storeId: hit.length === 1 ? (hit[0]?.storeId ?? null) : null, severity: 'MEDIUM', subjects: hit.map(storeRef), facts: f, template: `${n} 家店（${hit.map((s) => s.storeName).join('、')}）未设置面单、包材，利润偏高` });
 }

@@ -38,10 +38,11 @@ export function variance(s: StoreCheckInput, t: Thresholds): DraftFinding {
   return finding({ checkId: 'data.variance', category: 'DATA_QUALITY', storeId: s.storeId, severity, subjects: [storeRef(s)], facts: f, template: `${s.storeName}：${parts.join('；')}，费率设置可能需要调整` });
 }
 
-/** data.rebuilding：店铺正在重算 → LOW */
-export function rebuilding(s: StoreCheckInput): DraftFinding {
-  if (!s.rebuilding) return ok('data.rebuilding', 'DATA_QUALITY', s.storeId);
+/** data.rebuilding：有店铺正在重算 → LOW；多店合并为一条（storeId 只在只涉及一家店时有值） */
+export function rebuilding(stores: readonly StoreCheckInput[]): DraftFinding {
+  const hit = stores.filter((s) => s.rebuilding);
+  if (hit.length === 0) return ok('data.rebuilding', 'DATA_QUALITY', stores.length === 1 ? (stores[0]?.storeId ?? null) : null);
   const f = new FactList();
-  const n = f.add('count', 1, '正在重算的店铺数');
-  return finding({ checkId: 'data.rebuilding', category: 'DATA_QUALITY', storeId: s.storeId, severity: 'LOW', subjects: [storeRef(s)], facts: f, template: `${n} 家店（${s.storeName}）正在重算，结果可能变化` });
+  const n = f.add('count', hit.length, '正在重算的店铺数');
+  return finding({ checkId: 'data.rebuilding', category: 'DATA_QUALITY', storeId: hit.length === 1 ? (hit[0]?.storeId ?? null) : null, severity: 'LOW', subjects: hit.map(storeRef), facts: f, template: `${n} 家店（${hit.map((s) => s.storeName).join('、')}）正在重算，结果可能变化` });
 }
