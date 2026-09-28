@@ -5,6 +5,8 @@ export interface StoreBinding {
   storeId: string;
   tenantId: string;
   platform: string;
+  /** 009：店铺类型（淘宝平台：TAOBAO / TMALL）；只有一种店铺的平台为空 */
+  shopType?: string | null;
   platformStoreId: string;
   status: 'ACTIVE' | 'UNBOUND' | 'PENDING_DELETE' | 'TRANSFERRED_OUT';
   syncEnabled: boolean;

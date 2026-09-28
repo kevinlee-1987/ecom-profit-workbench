@@ -1,4 +1,5 @@
 import type { IngestKind, IngestStatus } from '../../generated/prisma/enums.js';
+import { platform } from '../../platforms/index.js';
 
 /**
  * 给卖家看的中文说明（003 contracts/http-api.md 的对照表，SC-007）。插件面板和看板的同步状态都用它。
@@ -9,23 +10,20 @@ const KIND_NAMES: Record<IngestKind, string> = {
   PROMO: '推广报表',
   PRODUCT: '商品数据',
 };
-const SUB_KIND_NAMES: Record<string, string> = {
-  FUND_DETAIL: '资金明细',
-  RECONCILIATION: '对账单',
-  FULL_SITE: '全站推广报表',
-  SEARCH: '搜索推广报表',
-  SCENE: '场景推广报表',
-};
 
 export type FailureCode = 'PII_DETECTED' | 'STORE_MISMATCH' | 'MISSING_COLUMNS' | 'ROW_ERROR_RATE' | 'UNREADABLE' | 'INTERNAL';
 
-export function reportName(kind: IngestKind, subKind?: string | null): string {
-  return (subKind && SUB_KIND_NAMES[subKind]) || KIND_NAMES[kind];
+/** 报表名称：子类的显示名来自平台注册表（推广报表加「报表」二字，与原来的叫法一致） */
+export function reportName(kind: IngestKind, subKind?: string | null, p: string = 'PDD'): string {
+  const label = subKind ? platform(p).subKindLabel(subKind) : undefined;
+  if (!label) return KIND_NAMES[kind];
+  return kind === 'PROMO' ? `${label}报表` : label;
 }
 
 const n = (x: number) => x.toLocaleString('en-US');
 
 export function sellerMessage(b: {
+  platform?: string;
   kind: IngestKind;
   subKind?: string | null;
   status: IngestStatus;
@@ -33,7 +31,7 @@ export function sellerMessage(b: {
   errorCount: number;
   failure?: unknown;
 }): string {
-  const name = reportName(b.kind, b.subKind);
+  const name = reportName(b.kind, b.subKind, b.platform);
   const code = (b.failure as { code?: FailureCode } | null | undefined)?.code;
   switch (b.status) {
     case 'SUCCEEDED':

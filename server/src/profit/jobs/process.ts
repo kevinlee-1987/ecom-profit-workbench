@@ -5,7 +5,7 @@ import type { ProfitDeps } from '../deps.js';
 import { getActiveRunId } from '../repo/order-profit.repo.js';
 import { aggregateDays } from './aggregate-daily.js';
 import { computeBreakeven, yesterdayShanghai } from './breakeven.js';
-import { guardJob } from './guard.js';
+import { guardStore } from './guard.js';
 import { enqueue, PROFIT_JOBS, type ProfitJobName } from './queue.js';
 import { cleanupRuns, fullRebuild } from './rebuild.js';
 import { recomputeDays, type RecomputeSummary } from './recompute.js';
@@ -40,7 +40,7 @@ async function finish(deps: ProfitDeps, scope: TenantScope, storeId: string, run
  */
 export async function runProfitJob(deps: ProfitDeps, name: ProfitJobName, data: unknown, jobId: string): Promise<{ ordersTouched: number }> {
   const payload = PROFIT_JOBS[name].parse(data);
-  const scope = await guardJob(deps.stores, payload);
+  const { scope, store } = await guardStore(deps.stores, payload);
   const storeId = payload.storeId;
   const lock = await lockStore(deps.redis, storeId, name === 'full-rebuild' ? REBUILD_LOCK_TTL_MS : undefined);
   if (!lock) throw new ProfitRetryLaterError(lockRetryDelayMs());
@@ -49,7 +49,7 @@ export async function runProfitJob(deps: ProfitDeps, name: ProfitJobName, data: 
   let outcome = 'ok';
   try {
     const runId = await getActiveRunId(deps.db, scope, storeId);
-    const opt = { jobId };
+    const opt = { jobId, store };
     switch (name) {
       case 'recalc-orders': {
         const p = PROFIT_JOBS['recalc-orders'].parse(data);
@@ -74,7 +74,7 @@ export async function runProfitJob(deps: ProfitDeps, name: ProfitJobName, data: 
       }
       case 'reconcile': {
         const p = PROFIT_JOBS.reconcile.parse(data);
-        const m = await reconcileRange(deps.db, scope, storeId, p.dateFrom, p.dateTo);
+        const m = await reconcileRange(deps.db, scope, storeId, store, p.dateFrom, p.dateTo);
         const r = await recomputeDays(deps.db, deps.redis, scope, storeId, runId, m.orderDates, { ...opt, reason: 'reconcile' });
         ordersTouched = r.touched;
         await finish(deps, scope, storeId, runId, r, m.unmatchedDates);
@@ -94,6 +94,7 @@ export async function runProfitJob(deps: ProfitDeps, name: ProfitJobName, data: 
         const p = PROFIT_JOBS['full-rebuild'].parse(data);
         await fullRebuild(deps.db, deps.redis, scope, storeId, {
           jobId,
+          store,
           reason: p.reason,
           ...(p.dateFrom ? { dateFrom: p.dateFrom } : {}),
           ...(p.dateTo ? { dateTo: p.dateTo } : {}),

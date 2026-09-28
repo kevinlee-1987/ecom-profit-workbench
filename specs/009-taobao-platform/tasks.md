@@ -51,19 +51,20 @@ description: "Task list for 009-taobao-platform"
 
 **Purpose**：数据结构、服务端平台注册表、报表规格按平台注册、费率覆盖按平台，这些是后面所有故事的前提。
 
-- [ ] T003 在 `server/prisma/schema.prisma` 中按 data-model §A 修改，执行 `prisma migrate dev --name platform_generalize`（一律用 migrate，不用 db push），手写迁移中的部分唯一索引 `Store_active_unique` 保持不变：
+- [X] T003 在 `server/prisma/schema.prisma` 中按 data-model §A 修改，执行 `prisma migrate dev --name platform_generalize`（一律用 migrate，不用 db push），手写迁移中的部分唯一索引 `Store_active_unique` 保持不变：
   - `Store.shopType String?`
   - `Order.lineNo String @default("")`，唯一键改为 `(storeId, orderNo, lineNo)`，已有行补 `''`
   - `FeeRule.shopType String?`，索引改为 `[tenantId, platform, shopType, feeKind]`
   - `IngestBatch.platform` 去掉默认值，新增 `shopType String?`
   - `ExtensionErrorReport.platform String`，唯一键加入 platform，已有行补 `'PDD'`
-- [ ] T004 [P] 编写 `server/tests/unit/platforms/registry.test.ts`，覆盖以下各点：
+  - 非交互环境下 migrate dev 无法执行，改用 prisma migrate diff（schema 对 schema）生成迁移 20260928120000_platform_generalize，再 migrate deploy；Store_active_unique 未受影响
+- [X] T004 [P] 编写 `server/tests/unit/platforms/registry.test.ts`，覆盖以下各点：
   - `platform('PDD')` 的子类、计划类型、店铺类型（空）与现有写死的值完全一致
   - `platform('TAOBAO')` 的店铺类型为 TAOBAO「淘宝」、TMALL「天猫」
   - 未注册的平台抛可读错误
   - `profit('PDD')` 与现有 `profitPlatform('PDD')` 返回相同的默认值和映射
   - `displayLabel(platform, shopType)` 对拼多多店返回「拼多多」，对淘宝平台的店返回「淘宝」或「天猫」
-- [ ] T005 实现 `server/src/platforms/{types,index,pdd,taobao}.ts`（research R2、data-model §B），依赖 T004：
+- [X] T005 实现 `server/src/platforms/{types,index,pdd,taobao}.ts`（research R2、data-model §B），依赖 T004：
   - `PlatformDescriptor`、`platform(p)`、`platforms()`、`displayLabel()`
   - 仅供测试的 `registerTestPlatform()`
   - `pdd.ts` 用 `adapters/pdd/*` 组装
@@ -76,31 +77,37 @@ description: "Task list for 009-taobao-platform"
       - 可退还的平台费为空
     - `feeLabel()`：用通用名称（与拼多多相同的费用项名称）
     - `registerReports`：不注册任何报表规格
-- [ ] T006 用注册表替换写死的拼多多差异，依赖 T005：
+- [X] T006 用注册表替换写死的拼多多差异，依赖 T005：
   - `server/src/ingest/services/upload.service.ts` 的 `SUB_KINDS`：按绑定的平台校验子类；门店不一致的提示改为不带平台名
   - `server/src/ingest/core/rows.ts` 的 `PlanType`、`server/src/profit/core/schemas.ts` 的计划类型：改为字符串，校验交给注册表
   - `server/src/ingest/services/promo-realtime.service.ts` 的计划类型枚举：按绑定平台的 `planTypes` 校验
   - `server/src/ingest/services/seller-message.ts` 的计划类型标签：来自注册表
+  - 上传子类改为按绑定平台校验（在绑定校验之后），格式 /^[A-Z_]{1,32}$/
 
   拼多多的现有测试全部照过。
-- [ ] T007 [P] 编写 `server/tests/integration/ingest/registry-platform.test.ts`：
+- [X] T007 [P] 编写 `server/tests/integration/ingest/registry-platform.test.ts`：
   - 用 `registerTestPlatform` 注册一个测试平台，它的 ORDER 规格与拼多多的 ORDER 规格同时存在；两个平台的批次各自用各自的规格解析
   - 同一平台按店铺类型注册覆盖规格时，天猫店的批次用覆盖规格，淘宝店用平台规格
-- [ ] T008 修改以下文件，依赖 T003、T007：
+  - 另覆盖：淘宝店在 M0 前没有子类，带子类上传返回 400
+- [X] T008 修改以下文件，依赖 T003、T007：
   - `server/src/ingest/registry.ts`：键为 `平台[:店铺类型]:类别:子类`，查找时先带店铺类型、再不带
   - `server/src/ingest/jobs/process.ts`、`server/src/ingest/jobs/reparse.ts`：传入 `batch.platform`、`batch.shopType`
   - `upload.service.ts`：创建批次时从绑定复制 `shopType`
   - 入库过程中的告警（格式不符、未知列、个人信息拒收、解析失败）带上平台和店铺类型（FR-020）；在 T007 的测试中断言
-- [ ] T009 [P] 编写 `server/tests/integration/profit/fee-override-platform.test.ts`，先确认在现有代码下失败：
+  - order.sql.ts、collect-errors 的 ON CONFLICT 同步改为新唯一键
+- [X] T009 [P] 编写 `server/tests/integration/profit/fee-override-platform.test.ts`，先确认在现有代码下失败：
   - 给拼多多设一条全租户费率覆盖，测试平台的店铺利润不受影响（research R6 的平台过滤修复）
   - 给某个店铺类型设覆盖，只影响这个类型的店
   - 匹配优先级：店铺 > 店铺类型 > 平台 > 默认值
-- [ ] T010 修改 `server/src/profit/platforms.ts`（改为通过注册表的 `profit(shopType)`），以及下面几处，依赖 T005、T009：
+  - 店铺 ID 用随机值，避免和以前的测试数据撞唯一键
+- [X] T010 修改 `server/src/profit/platforms.ts`（改为通过注册表的 `profit(shopType)`），以及下面几处，依赖 T005、T009：
   - `server/src/profit/repo/inputs.repo.ts`：从店铺绑定取平台和店铺类型，不再用 `orders[0]` 和 `'PDD'` 兜底；租户覆盖查询加 `platform` 条件，按 `shopType` 匹配
   - `server/src/profit/jobs/unmatched-bills.ts`：同上
   - `server/src/profit/services/config.service.ts`：卖家在网页上设置的覆盖可以选店铺类型
   - `server/src/tenancy/store-lookup.ts`、`server/src/shared/tenancy/store-lookup.ts`：绑定信息带 `shopType`
-- [ ] T011 运行 `pnpm --filter @pdd-profit/server test:golden` 与全部集成测试，确认拼多多的利润结果逐单不变。
+  - profit/jobs/guard.ts 新增 guardStore 返回店铺画像（平台 + 店铺类型），recompute/rebuild/unmatched-bills 都从店铺画像取；网页设置覆盖时 shopType 只能和 allStores 一起用
+- [X] T011 运行 `pnpm --filter @pdd-profit/server test:golden` 与全部集成测试，确认拼多多的利润结果逐单不变。
+  - server 全部 569 通过（6 跳过）；platform-rules 18、extension 69、web 35 通过；tsc/lint 全部通过
 
 **Checkpoint**：服务端已按平台区分，拼多多行为不变。
 

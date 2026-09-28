@@ -92,10 +92,10 @@ export async function recordCollectError(
 
   const windowStart = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
   await deps.db.$executeRaw`
-    INSERT INTO "ExtensionErrorReport" ("id", "tenantId", "storeId", "kind", "step", "code", "pluginVersion", "adapterVersion", "pageMarker", "windowStart", "occurredAt", "count")
-    VALUES (gen_random_uuid()::text, ${scope.tenantId}, ${b.storeId ?? null}, ${b.kind}, ${b.step}, ${b.code}, ${b.pluginVersion},
+    INSERT INTO "ExtensionErrorReport" ("id", "tenantId", "platform", "storeId", "kind", "step", "code", "pluginVersion", "adapterVersion", "pageMarker", "windowStart", "occurredAt", "count")
+    VALUES (gen_random_uuid()::text, ${scope.tenantId}, ${'PDD'}, ${b.storeId ?? null}, ${b.kind}, ${b.step}, ${b.code}, ${b.pluginVersion},
             ${b.adapterVersion}, ${b.pageMarker}, ${windowStart}, ${now}, 1)
-    ON CONFLICT ("tenantId", "kind", "step", "code", "pluginVersion", "windowStart") DO UPDATE SET
+    ON CONFLICT ("tenantId", "platform", "kind", "step", "code", "pluginVersion", "windowStart") DO UPDATE SET
       "count" = "ExtensionErrorReport"."count" + 1, "occurredAt" = EXCLUDED."occurredAt",
       "pageMarker" = EXCLUDED."pageMarker", "adapterVersion" = EXCLUDED."adapterVersion"
     WHERE "ExtensionErrorReport"."tenantId" = ${scope.tenantId}`;

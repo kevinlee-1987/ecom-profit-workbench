@@ -27,7 +27,7 @@ const money = z.string().transform((s, ctx) => {
 });
 
 export const TEST_SPEC: ReportSpec<TestRow> = {
-  platform: 'TEST',
+  platform: 'PDD',
   kind: 'ORDER',
   ruleVersion: 'test.order@1',
   requiredColumns: [

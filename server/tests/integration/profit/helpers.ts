@@ -73,6 +73,8 @@ export interface OrderSeed {
   refundType?: 'BEFORE_SHIP' | 'REFUND_ONLY' | 'RETURN_REFUND' | 'PARTIAL' | null;
   refundAmount?: string | null;
   storeId?: string;
+  /** 009：默认拼多多 */
+  platform?: string;
 }
 
 /** 下单时间取当天上午 10 点（北京时间） */
@@ -83,7 +85,7 @@ export async function seedOrders(env: ProfitEnv, list: OrderSeed[]): Promise<voi
     data: list.map((o) => ({
       tenantId: env.tenantId,
       storeId: o.storeId ?? env.stores[0],
-      platform: 'PDD',
+      platform: o.platform ?? 'PDD',
       orderNo: o.orderNo,
       orderedAt: at(o.date),
       paidAt: at(o.date),
@@ -147,6 +149,7 @@ export async function seedPromo(env: ProfitEnv, dates: string[], rows: Array<{ p
     data: {
       tenantId: env.tenantId,
       storeId,
+      platform: 'PDD',
       kind: 'PROMO',
       subKind: 'SEARCH',
       status: 'SUCCEEDED',

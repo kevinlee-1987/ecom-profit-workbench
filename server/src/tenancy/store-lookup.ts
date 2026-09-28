@@ -15,12 +15,12 @@ export class DbStoreBindingLookup implements StoreBindingLookup {
     const s = await this.db.store.findFirst({
       where: { tenantId: scope.tenantId, id: storeId, status: { not: 'PENDING_DELETE' }, purgedAt: null },
     });
-    return s ? { storeId: s.id, tenantId: s.tenantId, platform: s.platform, platformStoreId: s.platformStoreId, status: s.status, syncEnabled: s.syncEnabled } : null;
+    return s ? { storeId: s.id, tenantId: s.tenantId, platform: s.platform, shopType: s.shopType, platformStoreId: s.platformStoreId, status: s.status, syncEnabled: s.syncEnabled } : null;
   }
 
   async listStores(scope: TenantScope): Promise<StoreBinding[]> {
     const list = await this.db.store.findMany({ where: { tenantId: scope.tenantId, status: { in: ['ACTIVE', 'UNBOUND'] }, purgedAt: null } });
-    return list.map((s) => ({ storeId: s.id, tenantId: s.tenantId, platform: s.platform, platformStoreId: s.platformStoreId, status: s.status, syncEnabled: s.syncEnabled }));
+    return list.map((s) => ({ storeId: s.id, tenantId: s.tenantId, platform: s.platform, shopType: s.shopType, platformStoreId: s.platformStoreId, status: s.status, syncEnabled: s.syncEnabled }));
   }
 
   async ownerOfStore(storeId: string): Promise<string | null> {

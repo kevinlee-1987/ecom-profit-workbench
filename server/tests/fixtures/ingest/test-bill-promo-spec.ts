@@ -28,7 +28,7 @@ const exportedAt = (preamble: string[][]) => {
 };
 
 export const TEST_BILL_SPEC: ReportSpec<BillRow> = {
-  platform: 'TEST',
+  platform: 'PDD',
   kind: 'BILL',
   subKind: 'FUND_DETAIL',
   ruleVersion: 'test.bill@1',
@@ -59,7 +59,7 @@ export const TEST_BILL_SPEC: ReportSpec<BillRow> = {
 
 export function testPromoSpec(planType: PlanType): ReportSpec<PromoRow> {
   return {
-    platform: 'TEST',
+    platform: 'PDD',
     kind: 'PROMO',
     subKind: planType,
     ruleVersion: 'test.promo@1',

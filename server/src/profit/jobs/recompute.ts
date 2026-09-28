@@ -7,6 +7,7 @@ import { allocatePromo } from '../core/allocate-promo.js';
 import { computeOrder } from '../core/compute-order.js';
 import { ProfitInputError } from '../core/errors.js';
 import type { OrderProfitResult } from '../core/types.js';
+import type { StoreProfile } from './guard.js';
 import { loadDayInputs, pdKey, type DayInputs, type DayOrder } from '../repo/inputs.repo.js';
 import { saveResults, type SaveItem, type SaveSummary } from '../repo/order-profit.repo.js';
 
@@ -14,6 +15,8 @@ const shanghaiDate = (d: Date) => new Date(d.getTime() + 8 * 3_600_000).toISOStr
 
 export interface RecomputeOptions {
   jobId: string;
+  /** 店铺的平台和店铺类型（009） */
+  store: StoreProfile;
   reason: string;
   compareRunId?: string;
 }
@@ -32,7 +35,7 @@ export interface RecomputeSummary extends SaveSummary {
  * 3. 带上推广份额再算一遍（未同步的日期 promoPending = true），保存有变化的结果
  */
 export async function recomputeDays(db: Db, redis: Redis, scope: TenantScope, storeId: string, runId: string, dates: readonly string[], opt: RecomputeOptions): Promise<RecomputeSummary> {
-  const inputs = await loadDayInputs(db, scope, storeId, dates);
+  const inputs = await loadDayInputs(db, scope, storeId, opt.store, dates);
   const invalid = [...inputs.invalid];
 
   // 第 1 遍：不带推广费

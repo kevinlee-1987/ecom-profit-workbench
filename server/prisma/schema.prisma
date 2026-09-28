@@ -53,7 +53,9 @@ model IngestBatch {
   id                      String            @id @default(uuid())
   tenantId                String
   storeId                 String
-  platform                String            @default("PDD")
+  platform                String
+  /// 009：从绑定复制的店铺类型（淘宝平台：TAOBAO / TMALL；拼多多为空）
+  shopType                String?
   kind                    IngestKind
   subKind                 String?
   status                  IngestStatus
@@ -133,6 +135,8 @@ model Order {
   storeId                  String
   platform                 String
   orderNo                  String
+  /// 009：子订单号（一笔订单多个商品时的行号）；拼多多一单一个商品，为空字符串
+  lineNo                   String      @default("")
   orderedAt                DateTime
   paidAt                   DateTime?
   shippedAt                DateTime?
@@ -163,7 +167,7 @@ model Order {
   createdAt                DateTime    @default(now())
   updatedAt                DateTime    @default(now())
 
-  @@unique([storeId, orderNo])
+  @@unique([storeId, orderNo, lineNo])
   @@index([tenantId, storeId, bizDate])
   @@index([tenantId, merchantCode, orderedAt])
   @@index([storeId, skuId, orderedAt])
@@ -271,6 +275,8 @@ model PromoRealtimeSnapshot {
 model ExtensionErrorReport {
   id             String   @id @default(uuid())
   tenantId       String
+  /// 009：插件上报的平台；旧版插件不带时按拼多多
+  platform       String   @default("PDD")
   storeId        String?
   kind           String
   step           String
@@ -282,7 +288,7 @@ model ExtensionErrorReport {
   occurredAt     DateTime @default(now())
   count          Int      @default(1)
 
-  @@unique([tenantId, kind, step, code, pluginVersion, windowStart])
+  @@unique([tenantId, platform, kind, step, code, pluginVersion, windowStart])
   @@index([windowStart])
 }
 
@@ -532,6 +538,8 @@ model OrderProfit {
   runId                 String
   orderId               String
   orderNo               String
+  /// 009：冗余自订单
+  lineNo                String       @default("")
   productId             String
   skuId                 String
   merchantCode          String?
@@ -599,6 +607,8 @@ model FeeRule {
   id            String   @id @default(uuid())
   tenantId      String
   platform      String
+  /// 009：为空表示这个平台的所有店铺类型；有值时只对该类型生效
+  shopType      String?
   storeId       String?
   categoryId    String?
   /// TECH_SERVICE / COMMISSION / SHIPPING_INSURANCE
@@ -610,7 +620,7 @@ model FeeRule {
   createdBy     String
   createdAt     DateTime @default(now())
 
-  @@index([tenantId, platform, feeKind])
+  @@index([tenantId, platform, shopType, feeKind])
 }
 
 /// 商品当日没有订单时的推广花费（005 data-model C7），计入店铺层面推广费
@@ -922,6 +932,8 @@ model Store {
   tenantId             String
   platform             String
   platformStoreId      String
+  /// 009：淘宝平台必填（TAOBAO 淘宝店 / TMALL 天猫店）；拼多多为空。由插件识别，绑定后不改
+  shopType             String?
   name                 String      @db.VarChar(100)
   status               StoreStatus
   syncEnabled          Boolean     @default(true)

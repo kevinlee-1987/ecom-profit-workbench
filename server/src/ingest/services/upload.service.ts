@@ -7,6 +7,7 @@ import type { TenantScope } from '../../shared/tenant/scope.js';
 import type { IngestDeps } from '../deps.js';
 import { INGEST_JOB_OPTIONS, jobIds } from '../jobs/queue.js';
 import * as batches from '../repo/batch.repo.js';
+import { platform } from '../../platforms/index.js';
 
 /**
  * 插件上传报表（003 contracts/http-api.md 的 POST /api/ingest/uploads，research R2）。
@@ -26,18 +27,12 @@ export class UploadError extends Error {
 }
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '必须是 YYYY-MM-DD');
-const SUB_KINDS: Record<IngestKind, readonly string[]> = {
-  ORDER: [],
-  BILL: ['FUND_DETAIL', 'RECONCILIATION'],
-  PROMO: ['FULL_SITE', 'SEARCH', 'SCENE'],
-  PRODUCT: [],
-};
 
 export const uploadFields = z
   .object({
     storeId: z.string().min(1),
     kind: z.enum(['ORDER', 'BILL', 'PROMO', 'PRODUCT']),
-    subKind: z.string().min(1).optional(),
+    subKind: z.string().regex(/^[A-Z_]{1,32}$/).optional(),
     rangeFrom: date,
     rangeTo: date,
     downloadedAt: z.iso.datetime({ offset: true }),
@@ -45,11 +40,6 @@ export const uploadFields = z
     pluginVersion: z.string().min(1).max(40),
   })
   .superRefine((f, ctx) => {
-    const allowed = SUB_KINDS[f.kind];
-    if (allowed.length > 0 && !allowed.includes(f.subKind ?? '')) {
-      ctx.addIssue({ code: 'custom', path: ['subKind'], message: `${f.kind} 的 subKind 必须是 ${allowed.join('、')} 之一` });
-    }
-    if (allowed.length === 0 && f.subKind) ctx.addIssue({ code: 'custom', path: ['subKind'], message: `${f.kind} 没有 subKind` });
     if (f.rangeFrom > f.rangeTo) ctx.addIssue({ code: 'custom', path: ['rangeFrom'], message: 'rangeFrom 不能晚于 rangeTo' });
   });
 export type UploadFields = z.infer<typeof uploadFields>;
@@ -57,6 +47,14 @@ export type UploadFields = z.infer<typeof uploadFields>;
 const ALLOWED_EXT = /\.(csv|xlsx)$/i;
 
 export type UploadResult = { httpStatus: 202; batchId: string; status: 'RECEIVED' } | { httpStatus: 200; batchId: string; status: 'DUPLICATE' };
+
+/** 这个平台这一类报表允许的子类；不合法时返回提示 */
+export function checkSubKind(p: string, kind: IngestKind, subKind: string | undefined): string | null {
+  const allowed = platform(p).subKinds[kind];
+  if (allowed.length > 0 && !allowed.includes(subKind ?? '')) return `subKind ${kind} 的 subKind 必须是 ${allowed.join('、')} 之一`;
+  if (allowed.length === 0 && subKind) return `subKind ${kind} 没有 subKind`;
+  return null;
+}
 
 export async function handleUpload(
   deps: IngestDeps,
@@ -83,7 +81,13 @@ export async function handleUpload(
   }
   if (binding.platformStoreId !== f.platformStoreId) {
     file.stream.resume();
-    throw new UploadError(409, 'STORE_BINDING_MISMATCH', '当前登录的拼多多店铺与绑定的店铺不一致');
+    throw new UploadError(409, 'STORE_BINDING_MISMATCH', '当前登录的店铺与绑定的店铺不一致');
+  }
+  // 子类按店铺所在平台校验（009 research R2：平台差异来自平台注册表）
+  const subKindProblem = checkSubKind(binding.platform, f.kind, f.subKind);
+  if (subKindProblem) {
+    file.stream.resume();
+    throw new UploadError(400, 'VALIDATION', subKindProblem);
   }
   if (binding.status !== 'ACTIVE' || !binding.syncEnabled) {
     file.stream.resume();
@@ -94,6 +98,7 @@ export async function handleUpload(
   const base = {
     storeId: f.storeId,
     platform: binding.platform,
+    shopType: binding.shopType ?? null,
     kind: f.kind,
     subKind: f.subKind ?? null,
     fileName: file.name.slice(0, 200),

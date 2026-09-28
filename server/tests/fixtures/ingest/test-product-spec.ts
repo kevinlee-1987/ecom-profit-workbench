@@ -7,7 +7,7 @@ import type { ReportSpec } from '../../../src/ingest/core/types.js';
 const count = z.string().regex(/^\d+$/, '计数必须是非负整数').transform(Number).pipe(z.number().int().min(0));
 
 export const TEST_PRODUCT_SPEC: ReportSpec<ProductDailyRow> = {
-  platform: 'TEST',
+  platform: 'PDD',
   kind: 'PRODUCT',
   ruleVersion: 'test.product@1',
   requiredColumns: [

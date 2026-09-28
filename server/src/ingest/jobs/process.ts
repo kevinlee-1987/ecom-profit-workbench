@@ -95,7 +95,9 @@ async function run(deps: IngestDeps, scope: TenantScope, batch: IngestBatch): Pr
   }
 
   // 2. 定位表头（只读取、不保存）；个人信息检查需要用表头识别编号列
-  const spec = deps.registry.spec(batch.kind, batch.subKind);
+  const spec = deps.registry.spec(batch.platform, batch.kind, batch.subKind, batch.shopType);
+  // 告警里带上平台和店铺类型，报表改版时能看出是哪个平台（009 FR-020）
+  const where = { platform: batch.platform, ...(batch.shopType ? { shopType: batch.shopType } : {}) };
   const header: HeaderResult = spec ? detectHeader(firstRows, spec) : { found: false };
 
   // 3. 个人信息检查：命中即拒收，立即删除临时文件，不保存
@@ -115,7 +117,7 @@ async function run(deps: IngestDeps, scope: TenantScope, batch: IngestBatch): Pr
       tenantId: scope.tenantId,
       storeId: batch.storeId,
       kind: batch.kind,
-      details: { columns: pii.columns, rules: pii.rules },
+      details: { columns: pii.columns, rules: pii.rules, ...where },
     });
     return finish('SCANNING', 'REJECTED_PII', 'PII_DETECTED', { columns: pii.columns, rules: pii.rules });
   }
@@ -169,8 +171,9 @@ export async function parseAndWrite(
   o: { spec: ReportSpec<unknown> | null; header: HeaderResult; exportedAt: Date; updateSyncStatus: boolean },
 ): Promise<{ status: IngestStatus; changedDates: string[] }> {
   const { spec, header } = o;
+  const where = { platform: batch.platform, ...(batch.shopType ? { shopType: batch.shopType } : {}) };
   const alertOf = (code: string, details: FailureDetails, level?: 'info') =>
-    alert(deps.redis, { code, tenantId: scope.tenantId, storeId: batch.storeId, kind: batch.kind, details, ...(level ? { level } : {}) });
+    alert(deps.redis, { code, tenantId: scope.tenantId, storeId: batch.storeId, kind: batch.kind, details: { ...details, ...where }, ...(level ? { level } : {}) });
   const finalize = async (tx: Tx, to: IngestStatus, okCount: number, failure: { code: FailureCode; details: FailureDetails } | null) => {
     if (o.updateSyncStatus) await batches.upsertSyncStatus(tx, scope, { ...batch, status: to, okCount, failure });
   };

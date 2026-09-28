@@ -62,7 +62,8 @@ export const promoDailySchema = z.object({
   storeId: id,
   planId: id,
   planName: z.string(),
-  planType: z.enum(['FULL_SITE', 'SEARCH', 'SCENE']),
+  // 取值由平台注册表决定（009），入库时已按平台校验
+  planType: z.string().min(1),
   productId: id,
   bizDate,
   spend: nonNegativeMoney,
@@ -93,6 +94,8 @@ export const feeRuleSchema = z.object({
   id,
   origin: z.enum(['DEFAULT', 'OVERRIDE']),
   platform: id,
+  /** 009：为空表示这个平台的所有店铺类型 */
+  shopType: z.string().nullable().optional(),
   storeId: z.string().nullable().optional(),
   categoryId: z.string().nullable().optional(),
   feeKind: z.enum(PLATFORM_FEE_KINDS),

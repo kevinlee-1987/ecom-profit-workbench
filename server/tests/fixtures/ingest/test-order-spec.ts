@@ -51,7 +51,7 @@ const opt = z
 const shanghaiDate = (d: Date) => new Date(d.getTime() + 8 * 3600_000).toISOString().slice(0, 10);
 
 export const TEST_ORDER_SPEC: ReportSpec<OrderRow> = {
-  platform: 'TEST',
+  platform: 'PDD',
   kind: 'ORDER',
   ruleVersion: 'test.order-full@1',
   requiredColumns: [

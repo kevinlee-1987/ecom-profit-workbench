@@ -95,6 +95,6 @@ describe('报表格式变化被发现（003 US2）', () => {
     expect(status).toBe('SUCCEEDED');
     const a = mine(env, 'UNRECOGNIZED_ENUM');
     expect(a).toHaveLength(1);
-    expect(JSON.parse(a[0]?.details ?? '{}')).toEqual({ fields: ['orderStatus', 'refundStatus'], orderStatusRows: 1, refundStatusRows: 1 });
+    expect(JSON.parse(a[0]?.details ?? '{}')).toEqual({ fields: ['orderStatus', 'refundStatus'], orderStatusRows: 1, refundStatusRows: 1, platform: 'PDD' });
   });
 });

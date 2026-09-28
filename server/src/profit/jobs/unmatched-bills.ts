@@ -1,6 +1,7 @@
 import type { Db } from '../../shared/db.js';
 import type { TenantScope } from '../../shared/tenant/scope.js';
 import { profitPlatform } from '../platforms.js';
+import type { StoreProfile } from './guard.js';
 
 const shanghaiDate = (d: Date) => new Date(d.getTime() + 8 * 3_600_000).toISOString().slice(0, 10);
 
@@ -10,7 +11,7 @@ const shanghaiDate = (d: Date) => new Date(d.getTime() + 8 * 3_600_000).toISOStr
  * 以前未匹配、现在订单到了的流水会从 UnmatchedBillFlow 中删除。
  * @param from、to 流水发生日（Asia/Shanghai）范围，含两端
  */
-export async function reconcileRange(db: Db, scope: TenantScope, storeId: string, from: string, to: string): Promise<{ orderDates: string[]; unmatchedDates: string[] }> {
+export async function reconcileRange(db: Db, scope: TenantScope, storeId: string, store: StoreProfile, from: string, to: string): Promise<{ orderDates: string[]; unmatchedDates: string[] }> {
   const start = new Date(`${from}T00:00:00+08:00`);
   const end = new Date(new Date(`${to}T00:00:00+08:00`).getTime() + 86_400_000);
   const flows = await db.billFlow.findMany({ where: { tenantId: scope.tenantId, storeId, occurredAt: { gte: start, lt: end } } });
@@ -23,7 +24,7 @@ export async function reconcileRange(db: Db, scope: TenantScope, storeId: string
   });
   const orderDate = new Map(orders.map((o) => [o.orderNo, o.bizDate.toISOString().slice(0, 10)]));
 
-  const platform = profitPlatform(flows[0]?.platform ?? 'PDD');
+  const platform = profitPlatform(store.platform, store.shopType);
   const unmatched = flows.filter((f) => !f.orderNo || !orderDate.has(f.orderNo));
   const matched = flows.filter((f) => f.orderNo && orderDate.has(f.orderNo));
   const unmatchedDates = new Set<string>();

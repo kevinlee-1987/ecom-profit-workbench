@@ -92,7 +92,7 @@ async function reparseOne(
   scope: TenantScope,
   parent: IngestBatch,
 ): Promise<{ changedDates: string[]; ruleVersion: string | null }> {
-  const spec = deps.registry.spec(parent.kind, parent.subKind);
+  const spec = deps.registry.spec(parent.platform, parent.kind, parent.subKind, parent.shopType);
   const child = await batches.create(deps.db, scope, {
     storeId: parent.storeId,
     platform: parent.platform,

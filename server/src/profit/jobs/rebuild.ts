@@ -6,6 +6,7 @@ import { getActiveRunId } from '../repo/order-profit.repo.js';
 import { aggregateDays } from './aggregate-daily.js';
 import { computeBreakeven, yesterdayShanghai } from './breakeven.js';
 import { recomputeDays } from './recompute.js';
+import type { StoreProfile } from './guard.js';
 
 const CHUNK_DAYS = 31;
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
@@ -27,7 +28,7 @@ export async function fullRebuild(
   redis: Redis,
   scope: TenantScope,
   storeId: string,
-  opt: { jobId: string; reason: string; dateFrom?: string; dateTo?: string },
+  opt: { jobId: string; reason: string; store: StoreProfile; dateFrom?: string; dateTo?: string },
   now: Date = new Date(),
 ): Promise<string> {
   const activeRunId = await getActiveRunId(db, scope, storeId);
@@ -56,7 +57,7 @@ export async function fullRebuild(
     const aggDates = new Set<string>(dates);
     let touched = 0;
     for (const part of chunks(dates, CHUNK_DAYS)) {
-      const r = await recomputeDays(db, redis, scope, storeId, run.id, part, { jobId: opt.jobId, reason: 'rebuild', compareRunId: activeRunId });
+      const r = await recomputeDays(db, redis, scope, storeId, run.id, part, { jobId: opt.jobId, reason: 'rebuild', store: opt.store, compareRunId: activeRunId });
       touched += r.touched;
       for (const d of r.settlementDates) aggDates.add(d);
     }

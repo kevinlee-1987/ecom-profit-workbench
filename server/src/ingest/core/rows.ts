@@ -49,7 +49,8 @@ export interface BillRow {
   bizDate: string;
 }
 
-export type PlanType = 'FULL_SITE' | 'SEARCH' | 'SCENE';
+/** 推广计划类型：取值由平台注册表的 planTypes 决定（009），拼多多为 FULL_SITE / SEARCH / SCENE */
+export type PlanType = string;
 
 /** 推广计划 × 商品 × 日（005 A3）。planType 取报表的 subKind */
 export interface PromoRow {

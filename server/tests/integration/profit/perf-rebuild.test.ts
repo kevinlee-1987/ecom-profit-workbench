@@ -25,7 +25,7 @@ run('全量重建性能（005 SC-004）', () => {
     for (let i = 0; i < orders.length; i += 5000) await seedOrders(env, orders.slice(i, i + 5000));
 
     const t = Date.now();
-    const runId = await fullRebuild(env.deps.db, env.deps.redis, env.scope, env.stores[0], { jobId: 'perf', reason: 'perf' });
+    const runId = await fullRebuild(env.deps.db, env.deps.redis, env.scope, env.stores[0], { jobId: 'perf', reason: 'perf', store: { platform: 'PDD', shopType: null } });
     const ms = Date.now() - t;
     console.log(`[perf] full rebuild 30k orders: ${ms} ms`);
     expect(await env.deps.db.orderProfit.count({ where: { tenantId: env.tenantId, runId } })).toBe(30_000);

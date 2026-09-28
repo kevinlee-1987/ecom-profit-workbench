@@ -16,6 +16,8 @@ export interface EstimateContext {
   refundStats: RefundRateStats;
   /** 退款时平台会返还的费用类型【M0 校准】，由平台适配器提供；缺省为技术服务费和类目扣点 */
   refundableFeeKinds?: readonly FeeKind[];
+  /** 009：店铺类型（按店铺类型的费率覆盖只对同类型的店生效） */
+  shopType?: string | null;
 }
 
 const DEFAULT_REFUNDABLE: readonly FeeKind[] = ['TECH_SERVICE', 'COMMISSION'];
@@ -51,6 +53,7 @@ export function estimateOrder(o: OrderInput, ctx: EstimateContext): OrderProfitR
     o,
     ctx.feeRules.filter((r) => r.origin === 'OVERRIDE'),
     ctx.feeRules.filter((r) => r.origin === 'DEFAULT'),
+    ctx.shopType ?? null,
   );
   for (const kind of PLATFORM_FEE_KINDS) {
     const rule = rules.get(kind);

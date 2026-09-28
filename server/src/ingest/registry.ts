@@ -5,8 +5,9 @@ import type { TenantScope } from '../shared/tenant/scope.js';
 import type { ReportSpec } from './core/types.js';
 
 /**
- * 报表规格与写入器的注册表（003 T024）。引擎按 kind / subKind 查找，不按平台写 if-else（宪章原则 V）。
- * 拼多多各类报表的 ReportSpec 在 M0 确认列名后由 adapters/pdd/reports/* 注册（宪章 2.0.0 原则 VI）。
+ * 报表规格与写入器的注册表（003 T024）。引擎按 平台 / 类别 / 子类 查找，不按平台写 if-else（宪章原则 V）。
+ * 同一平台下不同店铺类型的报表格式不同时，可以按店铺类型注册覆盖规格；查找时先带店铺类型、再不带（009 research R3）。
+ * 各平台的 ReportSpec 在 M0 确认列名后由 adapters/{平台}/reports/* 注册（宪章原则 VI）。
  */
 export interface WriterContext {
   batchId: string;
@@ -34,16 +35,21 @@ export class ReportRegistry {
   private readonly specs = new Map<string, ReportSpec<unknown>>();
   private readonly writers = new Map<IngestKind, Writer>();
 
-  private static key(kind: IngestKind, subKind?: string | null): string {
-    return `${kind}:${subKind ?? ''}`;
+  private static key(platform: string, shopType: string | null | undefined, kind: IngestKind, subKind?: string | null): string {
+    return `${platform}:${shopType ?? ''}:${kind}:${subKind ?? ''}`;
   }
 
-  registerSpec<Row>(spec: ReportSpec<Row>): void {
-    this.specs.set(ReportRegistry.key(spec.kind, spec.subKind), spec as ReportSpec<unknown>);
+  /** 注册规格；shopType 只在这个平台的某种店铺类型格式不同时才传 */
+  registerSpec<Row>(spec: ReportSpec<Row>, shopType?: string): void {
+    this.specs.set(ReportRegistry.key(spec.platform, shopType, spec.kind, spec.subKind), spec as ReportSpec<unknown>);
   }
 
-  spec(kind: IngestKind, subKind?: string | null): ReportSpec<unknown> | null {
-    return this.specs.get(ReportRegistry.key(kind, subKind)) ?? null;
+  spec(platform: string, kind: IngestKind, subKind?: string | null, shopType?: string | null): ReportSpec<unknown> | null {
+    return (
+      (shopType ? this.specs.get(ReportRegistry.key(platform, shopType, kind, subKind)) : undefined) ??
+      this.specs.get(ReportRegistry.key(platform, null, kind, subKind)) ??
+      null
+    );
   }
 
   registerWriter(kind: IngestKind, w: Writer): void {

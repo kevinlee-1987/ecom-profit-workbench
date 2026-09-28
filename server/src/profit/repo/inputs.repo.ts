@@ -18,6 +18,7 @@ import {
   type SellerFeeInput,
 } from '../core/schemas.js';
 import type { RefundRateStats } from '../core/types.js';
+import type { StoreProfile } from '../jobs/guard.js';
 import { profitPlatform } from '../platforms.js';
 
 /**
@@ -55,7 +56,7 @@ const ymd = (d: Date) => d.toISOString().slice(0, 10);
 const addDays = (date: string, n: number) => ymd(new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000));
 const toStr = (v: { toString(): string } | null | undefined) => (v === null || v === undefined ? null : v.toString());
 
-export async function loadDayInputs(db: DbLike, scope: TenantScope, storeId: string, dates: readonly string[]): Promise<DayInputs> {
+export async function loadDayInputs(db: DbLike, scope: TenantScope, storeId: string, store: StoreProfile, dates: readonly string[]): Promise<DayInputs> {
   const sorted = [...new Set(dates)].sort();
   const empty: DayInputs = {
     orders: [],
@@ -94,7 +95,8 @@ export async function loadDayInputs(db: DbLike, scope: TenantScope, storeId: str
     }
   }
   if (orders.length === 0) return { ...empty, invalid };
-  const platform = profitPlatform(orders[0]?.input.platform ?? 'PDD');
+  // 平台和店铺类型来自店铺绑定（009）：不从订单推断，也不回落到拼多多
+  const platform = profitPlatform(store.platform, store.shopType);
 
   // 成本：订单用得到的三级键（本店和共用都取，matchCost 负责按店铺筛选）
   const keys = orders.flatMap((o) => [
@@ -105,7 +107,10 @@ export async function loadDayInputs(db: DbLike, scope: TenantScope, storeId: str
   const costs: CostRecordInput[] = (await costRecords.findByKeys(db, scope, keys)).map((c) => parseCostRecord({ ...c, unitCost: c.unitCost.toString() }));
 
   // 费率：租户覆盖值 + 平台默认值
-  const overrides: FeeRuleInput[] = (await db.feeRule.findMany({ where: { tenantId: scope.tenantId } })).map((r) =>
+  // 只取这家店所在平台、店铺类型为空或相同的覆盖值（009：以前不按平台过滤，接入第二个平台后会串）
+  const overrides: FeeRuleInput[] = (
+    await db.feeRule.findMany({ where: { tenantId: scope.tenantId, platform: store.platform, OR: [{ shopType: null }, ...(store.shopType ? [{ shopType: store.shopType }] : [])] } })
+  ).map((r) =>
     parseFeeRule({ ...r, origin: 'OVERRIDE', value: r.value.toString(), calibrated: true }),
   );
   const feeRules = [...platform.feeDefaults, ...overrides];
@@ -157,7 +162,7 @@ export async function loadDayInputs(db: DbLike, scope: TenantScope, storeId: str
     unmappedBillFlows,
     promoSpend,
     promoSynced,
-    contextFor: (o) => ({ costs, feeRules, sellerFee, refundStats: refundStats(o.productId, o.orderBizDate), refundableFeeKinds: platform.refundableFeeKinds }),
+    contextFor: (o) => ({ costs, feeRules, sellerFee, refundStats: refundStats(o.productId, o.orderBizDate), refundableFeeKinds: platform.refundableFeeKinds, shopType: store.shopType }),
   };
 }
 

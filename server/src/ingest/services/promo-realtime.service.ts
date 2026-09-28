@@ -3,6 +3,7 @@ import { parseMoney } from '../core/money.js';
 import type { TenantScope } from '../../shared/tenant/scope.js';
 import type { IngestDeps } from '../deps.js';
 import { UploadError } from './upload.service.js';
+import { platform } from '../../platforms/index.js';
 
 export const PROMO_REALTIME_MAX_BYTES = 1024 * 1024;
 
@@ -27,7 +28,7 @@ export const promoRealtimeBody = z
           .object({
             planId: z.string().min(1).max(64),
             planName: z.string().min(1).max(200),
-            planType: z.enum(['FULL_SITE', 'SEARCH', 'SCENE']),
+            planType: z.string().regex(/^[A-Z_]{1,32}$/),
             spend: moneyStr,
             gmv: moneyStr,
           })
@@ -49,6 +50,10 @@ export async function savePromoRealtime(deps: Pick<IngestDeps, 'db' | 'stores'>,
   if (!binding) throw new UploadError(404, 'NOT_FOUND', '店铺不存在');
   if (binding.platformStoreId !== b.platformStoreId) throw new UploadError(409, 'STORE_BINDING_MISMATCH', '当前登录的店铺与绑定的店铺不一致');
   if (binding.status !== 'ACTIVE' || !binding.syncEnabled) throw new UploadError(403, 'SYNC_PAUSED', '这家店铺的同步已暂停');
+  // 计划类型按店铺所在平台校验（009：平台注册表）
+  const allowed = new Set(platform(binding.platform).planTypes.map((t) => t.value));
+  const bad = b.plans.find((pl) => !allowed.has(pl.planType));
+  if (bad) throw new UploadError(400, 'VALIDATION', `plans.planType: 不是这个平台的推广计划类型：${bad.planType}`);
   if (b.plans.length === 0) return { written: 0 };
 
   // 同一请求中同一个计划重复出现时，保留最后一条

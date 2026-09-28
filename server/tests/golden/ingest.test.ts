@@ -62,7 +62,7 @@ describe('报表解析金样本（003 SC-002）', () => {
       const dir = join(SAMPLES_DIR, seller, 'reports');
       const totals = JSON.parse(readFileSync(join(dir, 'report-totals.json'), 'utf8')) as Record<string, Total>;
       for (const [fileName, t] of Object.entries(totals)) {
-        const spec = registry.spec(t.kind, t.subKind);
+        const spec = registry.spec('PDD', t.kind, t.subKind);
         expect(spec, `${fileName}：没有 ${t.kind}/${t.subKind ?? ''} 的规格`).not.toBeNull();
         if (!spec) continue;
         const path = join(dir, fileName);
