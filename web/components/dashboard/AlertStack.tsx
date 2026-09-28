@@ -18,18 +18,23 @@ function failureText(f: unknown): string {
   return typeof v === 'string' ? v : '未知';
 }
 
+/** 一条提示占一行：左侧色条标明严重程度，文字用深色保证可读 */
 function Alert({ tone, children, detail }: { tone: 'info' | 'warn' | 'danger'; children: ReactNode; detail?: ReactNode }) {
-  const color = { info: 'border-blue-200 bg-blue-50 text-blue-900', warn: 'border-amber-200 bg-amber-50 text-amber-900', danger: 'border-red-200 bg-red-50 text-red-900' }[tone];
+  const bar = { info: 'bg-blue-400', warn: 'bg-amber-400', danger: 'bg-red-500' }[tone];
+  const text = tone === 'danger' ? 'text-red-800' : 'text-gray-800';
   return (
-    <div className={`rounded-lg border px-4 py-2 text-sm ${color}`}>
-      {detail ? (
-        <details>
-          <summary className="cursor-pointer">{children}</summary>
-          <div className="mt-2">{detail}</div>
-        </details>
-      ) : (
-        children
-      )}
+    <div className={`flex gap-3 px-3 py-2 text-sm ${text}`}>
+      <span className={`mt-0.5 w-1 shrink-0 self-stretch rounded-full ${bar}`} aria-hidden />
+      <div className="min-w-0 flex-1 [&_a]:font-medium [&_a]:text-blue-700 [&_a]:underline-offset-2 [&_a:hover]:underline">
+        {detail ? (
+          <details>
+            <summary className="cursor-pointer">{children}</summary>
+            <div className="mt-2 text-gray-700">{detail}</div>
+          </details>
+        ) : (
+          children
+        )}
+      </div>
     </div>
   );
 }
@@ -64,7 +69,7 @@ export function AlertStack({ alerts, clampedFrom, visibleDays }: { alerts: Alert
         }
       >
         {names(stale)} 有数据超过 24 小时未同步。请检查插件是否在运行、拼多多后台是否仍在登录状态。
-        <a href="/extension/connect" className="ml-2 underline">
+        <a href="/extension/connect" className="ml-2">
           插件使用说明
         </a>
       </Alert>,
@@ -74,7 +79,7 @@ export function AlertStack({ alerts, clampedFrom, visibleDays }: { alerts: Alert
       <Alert key="paused" tone="warn">
         {names(paused)} 已暂停同步（套餐店铺数超出上限），显示的是暂停前的数据
         {can.plan && (
-          <a href="/settings/plan" className="ml-2 underline">
+          <a href="/settings/plan" className="ml-2">
             去套餐页选择
           </a>
         )}
@@ -86,7 +91,7 @@ export function AlertStack({ alerts, clampedFrom, visibleDays }: { alerts: Alert
       <Alert key="fee" tone="warn">
         {s.length > 1 ? `${names(noFee)}：` : ''}面单、包材未设置，利润偏高
         {can.sellerFee ? (
-          <a href="/settings/seller-fee" className="ml-2 underline">
+          <a href="/settings/seller-fee" className="ml-2">
             去设置
           </a>
         ) : (
@@ -118,7 +123,7 @@ export function AlertStack({ alerts, clampedFrom, visibleDays }: { alerts: Alert
       >
         成本覆盖率 {fmtPct(D(cov.ratio))}，缺失成本的订单未计入利润
         {can.cost ? (
-          <a href="/costs/missing" className="ml-2 underline">
+          <a href="/costs/missing" className="ml-2">
             去补录成本
           </a>
         ) : (
@@ -130,10 +135,10 @@ export function AlertStack({ alerts, clampedFrom, visibleDays }: { alerts: Alert
     out.push(
       <Alert key="clamp" tone="info">
         当前套餐可查看最近 {visibleDays ?? ''} 天的数据，升级后可查看更早数据
-        <a href="/settings/plan" className="ml-2 underline">
+        <a href="/settings/plan" className="ml-2">
           套餐说明
         </a>
       </Alert>,
     );
-  return out.length ? <div className="space-y-2">{out}</div> : null;
+  return out.length ? <div className="divide-y divide-gray-100 rounded-lg border border-gray-200 bg-white">{out}</div> : null;
 }
