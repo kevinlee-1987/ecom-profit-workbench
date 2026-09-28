@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { SellerFeeBanner } from '../../../../components/SellerFeeBanner.js';
-import { api, ApiError, currentStoreId, postJson } from '../../../../lib/client.js';
+import { api, ApiError, onCurrentStore, postJson } from '../../../../lib/client.js';
 import { pctToRatio, ratioToPct } from '../../../../lib/format.js';
+import { NoStore } from '../../../../components/NoStore.js';
 
 interface FeeRow {
   id: string;
@@ -44,7 +45,7 @@ export default function SellerFeePage() {
   const [pRecovery, setPRecovery] = useState('');
   const [pFrom, setPFrom] = useState('');
 
-  useEffect(() => setStoreId(currentStoreId()), []);
+  useEffect(() => onCurrentStore(setStoreId), []);
 
   const load = useCallback(async () => {
     if (!storeId) return;
@@ -126,7 +127,7 @@ export default function SellerFeePage() {
     }
   };
 
-  if (!storeId) return <p className="text-sm text-gray-600">请先在右上角选择店铺。</p>;
+  if (!storeId) return <NoStore />;
   const input = 'w-24 rounded border border-gray-300 px-2 py-1';
 
   return (

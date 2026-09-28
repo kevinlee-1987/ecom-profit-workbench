@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { api, ApiError, currentStoreId, postJson } from '../../../../lib/client.js';
+import { api, ApiError, onCurrentStore, postJson } from '../../../../lib/client.js';
+import { NoStore } from '../../../../components/NoStore.js';
 
 type Status = 'PARSING' | 'FORMAT_REJECTED' | 'FAILED' | 'PREVIEW_READY' | 'COMMITTING' | 'COMMITTED' | 'STALE' | 'CANCELLED' | 'EXPIRED';
 interface Batch {
@@ -67,7 +68,7 @@ export default function CostImportPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => setStoreId(currentStoreId()), []);
+  useEffect(() => onCurrentStore(setStoreId), []);
 
   const loadBatch = useCallback(async (id: string) => {
     const b = await api<Batch>(`/api/costs/imports/${id}`);
@@ -125,7 +126,7 @@ export default function CostImportPage() {
     }
   };
 
-  if (!storeId) return <p className="text-sm text-gray-600">请先在右上角选择店铺。</p>;
+  if (!storeId) return <NoStore />;
 
   return (
     <div className="space-y-6">
@@ -139,7 +140,7 @@ export default function CostImportPage() {
           <a className="rounded bg-gray-100 px-3 py-1.5 text-sm hover:bg-gray-200" href={`/api/costs/template?storeId=${encodeURIComponent(storeId)}`}>
             下载模板
           </a>
-          <input type="file" accept=".xlsx,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm" />
+          <input type="file" accept=".xlsx,.csv" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="text-sm text-gray-600 file:mr-3 file:cursor-pointer file:rounded file:border file:border-gray-300 file:bg-white file:px-3 file:py-1.5 file:text-sm file:text-gray-800 hover:file:bg-gray-50" />
           {file && /\.csv$/i.test(file.name) && (
             <select value={sheet} onChange={(e) => setSheet(e.target.value as 'SKU' | 'PRODUCT')} className="rounded border border-gray-300 px-2 py-1 text-sm">
               <option value="SKU">按 SKU</option>

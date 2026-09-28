@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { api, ApiError, currentStoreId, postJson } from '../../../lib/client.js';
+import { api, ApiError, onCurrentStore, postJson } from '../../../lib/client.js';
+import { NoStore } from '../../../components/NoStore.js';
 
 interface CostView {
   id: string;
@@ -46,7 +47,7 @@ export default function CostsPage() {
   const [date, setDate] = useState('');
   const [msg, setMsg] = useState('');
 
-  useEffect(() => setStoreId(currentStoreId()), []);
+  useEffect(() => onCurrentStore(setStoreId), []);
 
   const load = useCallback(async () => {
     if (!storeId) return;
@@ -103,7 +104,7 @@ export default function CostsPage() {
     }
   };
 
-  if (!storeId) return <p className="text-sm text-gray-600">请先在右上角选择店铺。</p>;
+  if (!storeId) return <NoStore />;
 
   return (
     <div className="space-y-4">
@@ -166,8 +167,17 @@ export default function CostsPage() {
           ))}
           {data?.items.length === 0 && (
             <tr>
-              <td colSpan={5} className="px-3 py-6 text-center text-gray-500">
-                还没有成本记录，可以先下载模板批量导入。
+              <td colSpan={5} className="px-3 py-10 text-center text-gray-600">
+                <p className="font-medium text-gray-800">还没有成本记录</p>
+                <p className="mt-1">没有成本的订单不计入利润。下载模板填好进货成本后批量导入，按商家编码、SKU、商品的顺序匹配。</p>
+                <div className="mt-3 flex justify-center gap-2">
+                  <a href={`/api/costs/template?storeId=${encodeURIComponent(storeId)}`} className="rounded border border-gray-300 bg-white px-3 py-1.5 hover:bg-gray-50">
+                    下载模板
+                  </a>
+                  <a href="/costs/import" className="rounded bg-gray-900 px-3 py-1.5 text-white">
+                    批量导入
+                  </a>
+                </div>
               </td>
             </tr>
           )}

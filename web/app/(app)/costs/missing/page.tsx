@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { api, ApiError, currentStoreId, postJson } from '../../../../lib/client.js';
+import { api, ApiError, onCurrentStore, postJson } from '../../../../lib/client.js';
+import { NoStore } from '../../../../components/NoStore.js';
 
 interface Missing {
   productId: string;
@@ -20,7 +21,7 @@ export default function MissingCostPage() {
   const [edit, setEdit] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState('');
 
-  useEffect(() => setStoreId(currentStoreId()), []);
+  useEffect(() => onCurrentStore(setStoreId), []);
 
   const load = useCallback(async () => {
     if (!storeId) return;
@@ -51,7 +52,7 @@ export default function MissingCostPage() {
     }
   };
 
-  if (!storeId) return <p className="text-sm text-gray-600">请先在右上角选择店铺。</p>;
+  if (!storeId) return <NoStore />;
 
   return (
     <div className="space-y-4">

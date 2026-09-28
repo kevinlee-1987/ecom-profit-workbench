@@ -37,10 +37,19 @@ export function readCurrentStore(): string {
   return cookie('current_store');
 }
 
+const STORE_EVENT = 'current-store-change';
+
 export function writeCurrentStore(storeId: string): void {
   document.cookie = `current_store=${encodeURIComponent(storeId)}; path=/; max-age=31536000; samesite=lax`;
+  window.dispatchEvent(new Event(STORE_EVENT));
 }
 
-export function currentStoreId(): string {
-  return readCurrentStore();
+/**
+ * 订阅当前店铺：立即回调一次，之后每次切换（包括首次访问时顶部栏选定默认店铺）再回调；返回取消订阅函数，直接用作 useEffect 的返回值。
+ */
+export function onCurrentStore(cb: (storeId: string) => void): () => void {
+  const fire = () => cb(readCurrentStore());
+  fire();
+  window.addEventListener(STORE_EVENT, fire);
+  return () => window.removeEventListener(STORE_EVENT, fire);
 }
