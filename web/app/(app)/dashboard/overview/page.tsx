@@ -5,7 +5,7 @@ import { DashboardShell } from '../../../../components/dashboard/DashboardShell.
 import { ExportButton } from '../../../../components/dashboard/ExportButton.js';
 import { Money, Pct, SignedMoney } from '../../../../components/dashboard/Num.js';
 import { PageState } from '../../../../components/dashboard/PageState.js';
-import { Card, EmptyState, TableWrap, td, tdNum, th } from '../../../../components/dashboard/States.js';
+import { Card, EmptyState, Kpi, TableWrap, td, tdNum, th } from '../../../../components/dashboard/States.js';
 import { TrendChart } from '../../../../components/dashboard/TrendChart.js';
 import { profitDeps } from '../../../../lib/deps.js';
 import { DATE_BASIS_LABEL, FEE_KIND_LABEL, label } from '../../../../lib/dashboard/labels.js';
@@ -147,17 +147,5 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
         </>
       )}
     </DashboardShell>
-  );
-}
-
-function Kpi({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className="rounded-lg border border-gray-200 bg-white p-3">
-      <p className="text-xs text-gray-500" title={hint}>
-        {title}
-        {hint && <span className="ml-1 cursor-help">ⓘ</span>}
-      </p>
-      <p className="mt-1 text-xl font-semibold">{children}</p>
-    </div>
   );
 }

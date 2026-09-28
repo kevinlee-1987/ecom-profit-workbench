@@ -72,7 +72,10 @@ export function LoginForm({ wechat }: { wechat: boolean }) {
   return (
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm space-y-4 rounded-lg border border-gray-200 bg-white p-6">
-        <h1 className="text-xl font-semibold">登录利润工作台</h1>
+        <div>
+          <h1 className="text-xl font-semibold">登录利润工作台</h1>
+          <p className="mt-1 text-sm text-gray-500">看清每个店、每个商品、每个推广计划是否真的赚钱</p>
+        </div>
         <input className={input} inputMode="numeric" placeholder="手机号" value={phone} onChange={(e) => setPhone(e.target.value)} />
         <div className="flex gap-2">
           <input className={input} inputMode="numeric" placeholder="6 位验证码" value={code} onChange={(e) => setCode(e.target.value)} />

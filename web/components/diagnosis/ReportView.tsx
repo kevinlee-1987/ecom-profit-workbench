@@ -41,8 +41,8 @@ function FactChip({ fact }: { fact: Fact }) {
   const [open, setOpen] = useState(false);
   return (
     <span className="relative inline-block">
-      <button onClick={() => setOpen(!open)} className="rounded bg-white px-1.5 py-0.5 text-xs text-blue-700 ring-1 ring-blue-200">
-        {fact.text}
+      <button onClick={() => setOpen(!open)} className="rounded bg-white px-1.5 py-0.5 text-xs text-blue-700 ring-1 ring-blue-200 hover:bg-blue-50">
+        <span className="text-gray-500">{fact.label}</span> {fact.text}
       </button>
       {open && (
         <span className="absolute left-0 z-10 mt-1 w-56 rounded border border-gray-200 bg-white p-2 text-xs text-gray-700 shadow">
@@ -90,7 +90,7 @@ export function ReportView({ runId }: { runId: string }) {
           {run.storeNames?.join('、')} · 统计期 {r.period.from}～{r.period.to}
           {r.period.compareFrom ? `，对比 ${r.period.compareFrom}～${r.period.compareTo}` : '（没有对比期）'} · 生成于 {new Date(r.generatedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}
         </p>
-        <p className="mt-2 text-base font-medium">{r.summary}</p>
+        <p className="mt-2 text-lg font-semibold text-gray-900">{r.summary}</p>
         {run.generator === 'TEMPLATE' && <p className="mt-1 text-xs text-amber-700">本报告由模板生成{run.templateReason === 'LLM_UNAVAILABLE' ? '（大模型暂时不可用，本次不扣次数）' : ''}。</p>}
         {(run.rebuildingStoreNames?.length ?? 0) > 0 && <p className="mt-1 text-xs text-amber-700">{run.rebuildingStoreNames?.join('、')} 体检时正在重算利润，结果可能变化。</p>}
       </div>
@@ -98,7 +98,7 @@ export function ReportView({ runId }: { runId: string }) {
       {r.issues.map((i, n) => {
         const [label, color] = SEVERITY[i.severity] ?? SEVERITY.LOW!;
         return (
-          <div key={n} className="rounded-lg border border-gray-200 bg-white p-4 text-sm">
+          <div key={n} className="rounded-lg border border-gray-200 bg-white p-4 text-sm shadow-xs">
             <p className="font-medium">
               <span className={`mr-2 rounded border px-1.5 py-0.5 text-xs ${color}`}>{label}</span>
               {i.title}

@@ -32,10 +32,10 @@ export function ErrorState({ code, message }: { code: string; message?: string }
 
 export function Card({ title, extra, children }: { title?: ReactNode; extra?: ReactNode; children: ReactNode }) {
   return (
-    <section className="rounded-lg border border-gray-200 bg-white p-4">
+    <section className="rounded-lg border border-gray-200 bg-white p-4 shadow-xs">
       {(title || extra) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {title && <h2 className="font-medium">{title}</h2>}
+          {title && <h2 className="font-semibold text-gray-900">{title}</h2>}
           {extra}
         </div>
       )}
@@ -49,6 +49,20 @@ export function TableWrap({ children }: { children: ReactNode }) {
   return <div className="-mx-4 overflow-x-auto px-4">{children}</div>;
 }
 
-export const th = 'whitespace-nowrap px-2 py-2 text-left font-normal text-gray-500';
-export const td = 'whitespace-nowrap px-2 py-2';
-export const tdNum = 'whitespace-nowrap px-2 py-2 text-right';
+export const th = 'whitespace-nowrap bg-gray-50 px-2 py-2 text-left text-xs font-medium text-gray-500 first:rounded-l-md last:rounded-r-md';
+export const td = 'whitespace-nowrap px-2 py-2.5';
+export const tdNum = 'whitespace-nowrap px-2 py-2.5 text-right tabular-nums';
+
+/** 指标卡：标题、主数字、可选的补充说明；tone 为 loss 时主数字标红 */
+export function Kpi({ title, hint, sub, tone, children }: { title: string; hint?: string; sub?: ReactNode; tone?: 'loss'; children: ReactNode }) {
+  return (
+    <div className="rounded-lg border border-gray-200 bg-white p-3 shadow-xs sm:p-4">
+      <p className="text-xs text-gray-500" title={hint}>
+        {title}
+        {hint && <span className="ml-1 cursor-help">ⓘ</span>}
+      </p>
+      <p className={`mt-1 text-lg font-semibold tabular-nums tracking-tight sm:text-2xl ${tone === 'loss' ? 'text-red-600' : 'text-gray-900'}`}>{children}</p>
+      {sub && <p className="mt-1 text-xs text-gray-500">{sub}</p>}
+    </div>
+  );
+}

@@ -38,7 +38,7 @@ test.describe('多店汇总（006 US5）', () => {
     await page.getByRole('checkbox', { name: '店铺3' }).click();
     await expect(page.getByRole('button', { name: '店铺2 ▾' })).toBeVisible();
 
-    await page.getByRole('navigation').getByRole('link', { name: '保本 ROI' }).click();
+    await page.getByRole('link', { name: '保本 ROI', exact: true }).click();
     await expect(page).toHaveURL(/\/dashboard\/breakeven/);
     await expect(page.getByRole('button', { name: '店铺2 ▾' })).toBeVisible();
 

@@ -21,9 +21,10 @@ test.describe('一键 AI 体检（007 US1）', () => {
 
     const chip = page.locator('button.ring-blue-200').first();
     await expect(chip).toBeVisible();
-    const value = (await chip.textContent()) ?? '';
     await chip.click();
-    await expect(page.locator('span.shadow', { hasText: `：${value}` })).toBeVisible();
+    // 展开后显示「说明：数值」，与标签上的内容一致
+    const label = (await chip.locator('span').textContent()) ?? '';
+    await expect(page.locator('span.shadow', { hasText: `${label}：` })).toBeVisible();
 
     await page.goto('/diagnosis');
     const item = page.locator(`a[href="/diagnosis/${runId}"]`);

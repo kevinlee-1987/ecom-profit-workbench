@@ -29,15 +29,20 @@ export default function DiagnosisHistoryPage() {
     <div className="max-w-3xl space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">体检历史</h1>
-        <a href="/dashboard/breakeven" className="text-sm text-blue-700 underline">
+        <a href="/dashboard/breakeven" className="rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700">
           去看板发起体检
         </a>
       </div>
       {err && <p className="text-sm text-red-600">{err}</p>}
-      {items && items.length === 0 && <p className="text-sm text-gray-500">还没有体检记录，在看板上点「一键体检」开始。</p>}
+      {items && items.length === 0 && (
+        <div className="rounded-lg border border-dashed border-gray-300 bg-white px-6 py-10 text-center text-sm text-gray-600">
+          <p className="font-medium text-gray-800">还没有体检记录</p>
+          <p className="mt-1">在看板上点「一键体检」，约 1 分钟得到一份报告：哪些推广计划在亏钱、哪些商品利润偏低、数据是否及时。</p>
+        </div>
+      )}
       <ul className="space-y-2">
         {items?.map((r) => (
-          <li key={r.runId} className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm">
+          <li key={r.runId} className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm shadow-xs hover:border-gray-300">
             <a href={`/diagnosis/${r.runId}`} className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium">
                 {r.storeNames.join('、')}

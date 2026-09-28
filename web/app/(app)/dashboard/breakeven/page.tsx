@@ -1,10 +1,11 @@
 import { collectAlerts } from '@pdd-profit/server/dashboard/services/alerts.service.js';
 import { getBreakevenView, type BreakevenView } from '@pdd-profit/server/dashboard/services/breakeven-view.js';
+import { D, fmtPct } from '@pdd-profit/server/shared/decimal.js';
 import { DashboardShell } from '../../../../components/dashboard/DashboardShell.js';
 import { ExportButton } from '../../../../components/dashboard/ExportButton.js';
 import { LossBadge, Money, Pct, Roi } from '../../../../components/dashboard/Num.js';
 import { PageState } from '../../../../components/dashboard/PageState.js';
-import { Card, EmptyState, TableWrap, td, tdNum, th } from '../../../../components/dashboard/States.js';
+import { Card, EmptyState, Kpi, TableWrap, td, tdNum, th } from '../../../../components/dashboard/States.js';
 import { profitDeps } from '../../../../lib/deps.js';
 import { label, PLAN_TYPE_LABEL, PRODUCT_FLAG_LABEL, VERDICT_LABEL } from '../../../../lib/dashboard/labels.js';
 import { getDashboardContext, type SearchParams } from '../../../../lib/dashboard/page-context.js';
@@ -28,8 +29,25 @@ export default async function BreakevenPage({ searchParams }: { searchParams: Pr
     return `?${p.toString()}`;
   };
 
+  const total = (list: Plan[], pick: (p: Plan) => string | null) => list.reduce((acc, p) => acc.plus(D(pick(p) ?? '0')), D(0));
+  const lossSpend = total(v.lossPlans, (p) => p.spend);
+  const allSpend = total(v.plans, (p) => p.spend);
+
   return (
     <DashboardShell ctx={ctx} active="breakeven" alerts={alerts} show={{ window: true, dates: false }}>
+      {v.plans.length > 0 && (
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <Kpi title="亏钱计划" tone={v.lossPlans.length > 0 ? 'loss' : undefined} sub={`共 ${v.plans.length} 个推广计划`}>
+            {v.lossPlans.length} 个
+          </Kpi>
+          <Kpi title="估算亏损合计" tone={v.lossPlans.length > 0 ? 'loss' : undefined} sub={`近 ${v.window} 天，按保本 ROI 估算`}>
+            <Money v={total(v.lossPlans, (p) => p.estimatedLoss).toString()} />
+          </Kpi>
+          <Kpi title="亏钱计划的花费" sub={allSpend.isZero() ? undefined : `占全部推广花费 ${fmtPct(lossSpend.div(allSpend))}`}>
+            <Money v={lossSpend.toString()} />
+          </Kpi>
+        </div>
+      )}
       <Card
         title={`亏钱计划（近 ${v.window} 天${v.asOfDate ? `，截至 ${v.asOfDate}` : ''}）`}
         extra={
