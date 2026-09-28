@@ -1018,6 +1018,38 @@ model OneTimeLoginLink {
 }
 
 // ---------------------------------------------------------------------------
+// 008 运营后台：模型与套餐配置（平台级，没有 tenantId，登记在租户守卫的全局模型中）
+// ---------------------------------------------------------------------------
+
+/// 大模型厂商（008 data-model §1）：启用项中 position 最小的是体检的默认模型，其余按顺序作为备用
+model LlmProvider {
+  id           String   @id @default(uuid())
+  name         String   @unique @db.VarChar(30)
+  /// 公网 https 域名 + 可选路径（保存前 parseProviderUrl 校验），调用时拼 /chat/completions
+  baseUrl      String   @db.VarChar(300)
+  model        String   @db.VarChar(100)
+  /// AES-256-GCM 密文（PLATFORM_SECRET_KEY）
+  apiKeyEnc    String
+  /// 首尾各 4 位，少于 12 位时为「已设置」
+  apiKeyMasked String
+  position     Int
+  enabled      Boolean  @default(true)
+  updatedBy    String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([position])
+}
+
+/// 平台配置的版本号（008 data-model §2）：key = llm | plans；llm 这一行存在即以数据库中的模型配置为准
+model PlatformConfig {
+  key       String   @id
+  version   Int
+  updatedBy String
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
 // 007 AI 体检与企业微信推送
 // ---------------------------------------------------------------------------
 

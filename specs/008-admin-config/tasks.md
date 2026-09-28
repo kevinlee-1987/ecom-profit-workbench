@@ -24,8 +24,8 @@ description: "Task list for 008-admin-config"
 
 ## Phase 1: Setup
 
-- [ ] T001 在 `server/.env.example` 增加 `PLATFORM_SECRET_KEY`（base64 编码的 32 字节）；在 `server/src/shared/config/diagnosis-push.ts` 中校验：生产环境必填且长度正确，非生产环境缺省时用固定开发密钥（与 `PUSH_SECRET_KEY` 的开发密钥不同）；返回值增加 `platformSecretKey`；在 `server/tests/unit/diagnosis/llm.test.ts`（现有配置校验测试所在文件）中补测试：生产环境缺失或长度不对时抛错、非生产环境使用开发密钥且与 `PUSH_SECRET_KEY` 的开发密钥不同
-- [ ] T002 在 `server/prisma/schema.prisma` 新增 `LlmProvider`（id、name @unique、baseUrl、model、apiKeyEnc、apiKeyMasked、position、enabled、updatedBy、createdAt、updatedAt）与 `PlatformConfig`（key @id、version、updatedBy、updatedAt），字段见 data-model 第 1、2 节；执行 `prisma migrate dev --name admin_config`；在 `server/src/shared/tenant/prisma-guard.ts` 的 `GLOBAL_MODELS` 中加入两者
+- [X] T001 在 `server/.env.example` 增加 `PLATFORM_SECRET_KEY`（base64 编码的 32 字节）；在 `server/src/shared/config/diagnosis-push.ts` 中校验：生产环境必填且长度正确，非生产环境缺省时用固定开发密钥（与 `PUSH_SECRET_KEY` 的开发密钥不同）；返回值增加 `platformSecretKey`；在 `server/tests/unit/diagnosis/llm.test.ts`（现有配置校验测试所在文件）中补测试：生产环境缺失或长度不对时抛错、非生产环境使用开发密钥且与 `PUSH_SECRET_KEY` 的开发密钥不同
+- [X] T002 在 `server/prisma/schema.prisma` 新增 `LlmProvider`（id、name @unique、baseUrl、model、apiKeyEnc、apiKeyMasked、position、enabled、updatedBy、createdAt、updatedAt）与 `PlatformConfig`（key @id、version、updatedBy、updatedAt），字段见 data-model 第 1、2 节；执行 `prisma migrate dev --name admin_config`；在 `server/src/shared/tenant/prisma-guard.ts` 的 `GLOBAL_MODELS` 中加入两者
 
 ---
 

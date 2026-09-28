@@ -43,12 +43,21 @@ describe('007 配置（T001）', () => {
   const providers = JSON.stringify([{ name: 'deepseek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', apiKeyEnv: 'DEEPSEEK_API_KEY' }]);
   it('生产环境：必需项缺失或格式不对时报错', () => {
     expect(() => loadDiagnosisPushConfig({ NODE_ENV: 'production' })).toThrow(/LLM_PROVIDERS.*PUSH_SECRET_KEY.*APP_BASE_URL/);
-    const ok = { NODE_ENV: 'production', LLM_PROVIDERS: providers, DEEPSEEK_API_KEY: 'k', PUSH_SECRET_KEY: Buffer.alloc(32).toString('base64'), APP_BASE_URL: 'https://app.example.com/' };
+    const ok = { NODE_ENV: 'production', LLM_PROVIDERS: providers, DEEPSEEK_API_KEY: 'k', PUSH_SECRET_KEY: Buffer.alloc(32).toString('base64'), PLATFORM_SECRET_KEY: Buffer.alloc(32, 1).toString('base64'), APP_BASE_URL: 'https://app.example.com/' };
     expect(loadDiagnosisPushConfig(ok)).toMatchObject({ appBaseUrl: 'https://app.example.com', opsWebhook: null, providers: [{ name: 'deepseek', apiKey: 'k' }] });
     expect(() => loadDiagnosisPushConfig({ ...ok, DEEPSEEK_API_KEY: '' })).toThrow(/DEEPSEEK_API_KEY/);
     expect(() => loadDiagnosisPushConfig({ ...ok, APP_BASE_URL: 'http://app.example.com' })).toThrow(/APP_BASE_URL/);
     expect(() => loadDiagnosisPushConfig({ ...ok, OPS_WECOM_WEBHOOK: 'https://evil.com/hook' })).toThrow(/OPS_WECOM_WEBHOOK/);
     expect(() => loadDiagnosisPushConfig({ ...ok, LLM_PROVIDERS: '[]' })).toThrow(/LLM_PROVIDERS/);
+    // 008 T001：模型密钥的加密主密钥，生产环境必填且为 32 字节
+    expect(() => loadDiagnosisPushConfig({ ...ok, PLATFORM_SECRET_KEY: '' })).toThrow(/PLATFORM_SECRET_KEY/);
+    expect(() => loadDiagnosisPushConfig({ ...ok, PLATFORM_SECRET_KEY: Buffer.alloc(16).toString('base64') })).toThrow(/PLATFORM_SECRET_KEY/);
+    expect(loadDiagnosisPushConfig(ok).platformSecretKey).toBe(ok.PLATFORM_SECRET_KEY);
+  });
+  it('008：开发环境缺省时使用开发密钥，且与推送的开发密钥不同', () => {
+    const c = loadDiagnosisPushConfig({ NODE_ENV: 'development' });
+    expect(Buffer.from(c.platformSecretKey, 'base64')).toHaveLength(32);
+    expect(c.platformSecretKey).not.toBe(c.pushSecretKey);
   });
   it('开发环境：空值用默认值，缺密钥的模型被跳过', () => {
     expect(loadDiagnosisPushConfig({ NODE_ENV: 'development', LLM_PROVIDERS: providers, PUSH_SECRET_KEY: '', APP_BASE_URL: '' })).toMatchObject({ providers: [], appBaseUrl: 'http://localhost:3000' });

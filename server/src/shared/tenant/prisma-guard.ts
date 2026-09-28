@@ -25,6 +25,9 @@ export const GLOBAL_MODELS: ReadonlySet<string> = new Set<string>([
   'OneTimeLoginLink',
   // 审计日志：tenantId 可以为空（运营方的全局操作）；只经 shared/audit.ts 的 writeAudit 写入，只由运营后台查询
   'AuditLog',
+  // 008 平台配置：大模型厂商与配置版本号，只有运营方接口能读写（008 research R10）
+  'LlmProvider',
+  'PlatformConfig',
 ]);
 
 const WHERE_OPS = new Set([
