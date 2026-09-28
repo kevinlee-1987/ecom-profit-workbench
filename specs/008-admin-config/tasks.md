@@ -113,7 +113,7 @@ description: "Task list for 008-admin-config"
 - [X] T024 [P] 编写 `web/tests/api/admin-config.test.ts`（SC-004）：扫描 `app/api/admin/llm-providers/**`、`app/api/admin/plans/**` 的全部路由方法并在用例表登记；每个都验证未登录、卖家会话、设备令牌（Bearer）→ 401，运营方未完成 TOTP → 401；另验证 `write-endpoints-guarded` 的路由守卫覆盖测试仍通过
 - [X] T025 [P] 在 `specs/001-tenant-auth/data-model.md` §6 增加审计动作 `platform.llm.update`、`platform.plan.update`（审计覆盖测试从此读取），并在 `server/tests/integration/auth/audit-coverage.test.ts` 为两个动作补用例
 - [X] T026 [P] 编写 `server/src/admin-config/README.md`（模块边界、来源切换规则、地址校验、密钥与主密钥、版本号、测试隔离注意事项）
-- [ ] T027 同步文档：`docs/deploy.md` 增加 `PLATFORM_SECRET_KEY`、说明 `LLM_PROVIDERS` 只在后台未保存配置时使用；001 research（套餐额度以 Plan 表为准）；007 `contracts/llm.md` 第 1 节（Provider 来源与每次体检加载）；`docs/PRD.md`「AI 模型可插拔」补充「运营后台可随时切换」（本地版与线上版，线上版改动先经用户确认）
+- [X] T027 同步文档：`docs/deploy.md` 增加 `PLATFORM_SECRET_KEY`、说明 `LLM_PROVIDERS` 只在后台未保存配置时使用；001 research（套餐额度以 Plan 表为准）；007 `contracts/llm.md` 第 1 节（Provider 来源与每次体检加载）；`docs/PRD.md`「AI 模型可插拔」补充「运营后台可随时切换」（本地版与线上版，线上版改动先经用户确认）
   - 2026-09-28：deploy.md、001 research R11、001 data-model §6、007 contracts/llm.md、本地 docs/PRD.md 已同步；**线上版 PRD 待用户确认后更新**
 - [X] T028 运行 `pnpm -r lint`、`pnpm -r typecheck`、server 全部单元与集成测试、web 测试、`pnpm --filter @pdd-profit/web e2e`；按 quickstart.md「人工验证」第 1–9 条逐项执行（第 2、3 条需要真实模型密钥，没有时记录为待办），结果记录到本文件末尾
 - [X] T029 运行 `/code-review high`；因为涉及鉴权、密钥和出站请求，再做安全审查，修复发现的问题
