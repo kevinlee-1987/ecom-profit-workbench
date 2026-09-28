@@ -22,7 +22,7 @@
 | 接口 | 扩充 |
 |---|---|
 | `GET /api/profit/summary` | `series[]` 和合计增加 `combinedProfit`、`orderCount`、`settledOrderCount`、`settledIncome`，合计另加 `promoPendingOrderCount`；`byFeeKind[k]` 增加 `combined`；增加 `costCoverage` 下的 `missingCostProducts[].productName` |
-| `GET /api/profit/products` | 增加参数 `q`、`costMissingOnly`；每行增加 `storeId`、`productName`、`orderCount`、`combinedProfit`、`costMissing`；`sort` 增加 `combinedProfit` |
+| `GET /api/profit/products` | 增加参数 `q`、`costMissingOnly`；每行增加 `storeId`、`productName`、`orderCount`、`combinedProfit`、`costMissing`；`sort` 增加 `combinedProfit`；增加跨页汇总 `summary: {productCount, lossCount, lossProfit, lossIncome, lossMargin}`（lossMargin 与行内利润率同一口径，分母为计入利润的成交额）（与排行同一范围：按 `q` 过滤、不含全部缺成本的商品；2026-09-28） |
 | `GET /api/profit/products/:productId/skus` | **新增**。Query：`storeId`（必填）、`from`、`to`、`dateBasis`。返回每个 SKU 的 `skuId`、`skuSpec`、`merchantCode`、`income`、`combinedProfit`、`estimatedProfit`、`actualProfit`、`margin`、`orderCount` |
 | `GET /api/profit/orders` | 增加参数 `productId`、`skuId` |
 | `GET /api/profit/breakeven` | `plans[]` 每行增加 `storeId`、`productDetail[]`（005 data-model C10 新增字段）；`window` 超出套餐可查看天数时返回 `400 VALIDATION` |
@@ -77,6 +77,6 @@ Query：`view=overview|products|loss-plans`，其余参数与对应看板相同�
 
 - `storeIds`、`storeId`、`stores`（逗号分隔或 `all`）三种写法都接受；按单店查询的接口（orders、variance、skus、订单追溯）必须带 `storeId`，否则 400
 - 日期口径参数 `dateBasis` 与 `basis` 同义
-- `GET /api/profit/products` 返回 `{total, page, pageSize, rows[], costMissing[]}`：`rows` 为参与排序的商品（按店铺 + 商品分行，带 storeName），`costMissing` 为全部订单都缺成本的商品
+- `GET /api/profit/products` 返回 `{total, summary, page, pageSize, rows[], costMissing[]}`：`rows` 为参与排序的商品（按店铺 + 商品分行，带 storeName），`costMissing` 为全部订单都缺成本的商品
 - 利润率分母为计入利润的成交额（data-model C6）
 - 订单追溯响应：`{order, profit: {status, components[], ...} | null, events[]}`

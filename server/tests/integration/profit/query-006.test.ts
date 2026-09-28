@@ -36,7 +36,7 @@ async function seeded(): Promise<ProfitEnv> {
 }
 
 describe('利润查询为 006 看板的扩充（005 T083、T086、T087）', () => {
-  it('products 按「店铺 + 商品」分行，带商品名称；q 按名称、商品 ID、商家编码搜索；SKU 汇总等于商品合计', async () => {
+  it('products 按「店铺 + 商品」分行，带商品名称；跨页汇总；q 按名称、商品 ID、商家编码搜索；SKU 汇总等于商品合计', async () => {
     const env = await seeded();
     const [s0, s1] = env.stores;
     const p = await products(env.deps, env.scope, { from: D1, to: D2, sort: 'combinedProfit', order: 'asc' });
@@ -45,6 +45,17 @@ describe('利润查询为 006 看板的扩充（005 T083、T086、T087）', () =
     );
     expect(p.items.map((i) => `${i.storeId}|${i.productId}`).sort()).toEqual([`${s0}|P1`, `${s1}|P1`].sort());
     expect(p.costMissingItems.map((i) => [i.storeId, i.productId])).toEqual([[s0, 'P2']]);
+    // 跨页汇总：分页后仍按全部参与排行的商品统计（不含缺成本分组）
+    const one = await products(env.deps, env.scope, { from: D1, to: D2, sort: 'combinedProfit', order: 'asc', pageSize: 1 });
+    const loss = p.items.filter((i) => i.isLoss);
+    expect(one.items).toHaveLength(1);
+    expect(one.summary).toEqual({
+      productCount: 2,
+      lossCount: loss.length,
+      lossProfit: loss.reduce((a, i) => a.plus(i.combinedProfit), D(0)).toFixed(4),
+      lossIncome: loss.reduce((a, i) => a.plus(i.income), D(0)).toFixed(4),
+      lossMargin: loss.length === 1 ? loss[0]?.margin : loss.length === 0 ? null : expect.any(String),
+    });
 
     for (const q of ['保温', 'p1', 'CUP-0']) {
       const r = await products(env.deps, env.scope, { from: D1, to: D2, q });

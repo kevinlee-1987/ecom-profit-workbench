@@ -297,7 +297,7 @@ export async function products(deps: Deps, scope: TenantScope, query: z.input<ty
   const range = await clampRange(deps, scope, q.from, q.to, opts);
   const runs = await resolveRuns(deps, scope, q.storeIds, opts.runs);
   const head = { visibleFrom: range.visibleFrom, clampedFrom: range.clampedFrom, from: range.from, to: range.to, rebuilding: runs.some((r) => r.rebuilding) };
-  if (runs.length === 0) return { ...head, total: 0, items: [], costMissingItems: [] };
+  if (runs.length === 0) return { ...head, total: 0, summary: { productCount: 0, lossCount: 0, lossProfit: '0.0000', lossIncome: '0.0000', lossMargin: null }, items: [], costMissingItems: [] };
   const rows = await deps.db.profitDaily.groupBy({
     by: ['storeId', 'productId'],
     where: { ...dailyWhere(scope, runs, q.dateBasis, range.from, range.to), productId: { not: null } },
@@ -345,9 +345,22 @@ export async function products(deps: Deps, scope: TenantScope, query: z.input<ty
 
   const ranked = all.filter((x) => (q.costMissingOnly ? x.costMissing : !x.costMissing)).sort((x, y) => cmp(x, y) || tie(x, y));
   const missingGroup = q.costMissingOnly ? [] : all.filter((x) => x.costMissing).sort((x, y) => y.a.income.comparedTo(x.a.income) || tie(x, y));
+  // 跨页汇总（与排行同一范围：按搜索条件过滤、不含全部缺成本的商品）
+  // lossMargin 与行内利润率同一口径：分母为计入利润的成交额
+  const losses = ranked.filter((x) => isLoss(x.a.combined));
+  const lossProfit = losses.reduce((acc, x) => acc.plus(x.a.combined), D(0));
+  const lossCosted = losses.reduce((acc, x) => acc.plus(x.a.costedIncome), D(0));
+  const summary = {
+    productCount: ranked.length,
+    lossCount: losses.length,
+    lossProfit: m4(lossProfit),
+    lossIncome: m4(losses.reduce((acc, x) => acc.plus(x.a.income), D(0))),
+    lossMargin: lossCosted.isZero() ? null : lossProfit.div(lossCosted).toFixed(8),
+  };
   return {
     ...head,
     total: ranked.length,
+    summary,
     // 'all'：一次取出全部（漏斗、导出用，避免逐页重复聚合）
     items: (paging === 'all' ? ranked : ranked.slice((q.page - 1) * q.pageSize, q.page * q.pageSize)).map(out),
     costMissingItems: missingGroup.map(out),

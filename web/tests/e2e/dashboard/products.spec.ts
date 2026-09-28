@@ -10,6 +10,14 @@ test.describe('SKU 利润排行与订单追溯（006 US4）', () => {
     const first = page.locator('section tbody tr').first();
     await expect(first).toContainText('雨伞');
     await expect(first).toContainText('亏损');
+    // 页首跨页汇总
+    const kpi = (title: string) => page.locator('div.rounded-lg', { has: page.locator('p', { hasText: new RegExp(`^${title}`) }) }).locator('p').nth(1);
+    await expect(kpi('参与排行的商品')).toHaveText('4 个');
+    await expect(kpi('亏损商品')).toHaveText('1 个');
+    await expect(kpi('亏损合计')).toHaveText(/^-[\d,]+\.\d{2}$/);
+    // 与行内利润率同一口径（分母为计入利润的成交额）
+    await expect(page.locator('div.rounded-lg', { has: page.locator('p', { hasText: /^亏损合计/ }) })).toContainText('利润率 -20.0%');
+    await expect(first).toContainText('-20.0%');
 
     await page.locator('section tbody tr', { hasText: '店铺1' }).getByRole('link', { name: '保温杯' }).click();
     await expect(page).toHaveURL(/\/dashboard\/products\/[^/]+\/P1/);

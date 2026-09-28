@@ -1,14 +1,17 @@
 import { collectAlerts } from '@pdd-profit/server/dashboard/services/alerts.service.js';
+import { D, fmtMoney, fmtPct } from '@pdd-profit/server/shared/decimal.js';
 import { getProductRank, type ProductRankView } from '@pdd-profit/server/dashboard/services/product-rank.js';
 import { DashboardShell } from '../../../../components/dashboard/DashboardShell.js';
 import { ExportButton } from '../../../../components/dashboard/ExportButton.js';
 import { LossBadge, Money, Pct, SignedMoney } from '../../../../components/dashboard/Num.js';
 import { PageState } from '../../../../components/dashboard/PageState.js';
-import { Card, EmptyState, TableWrap, td, tdNum, th } from '../../../../components/dashboard/States.js';
+import { Card, EmptyState, Kpi, TableWrap, td, tdNum, th } from '../../../../components/dashboard/States.js';
 import { profitDeps } from '../../../../lib/deps.js';
 import { getDashboardContext, type SearchParams } from '../../../../lib/dashboard/page-context.js';
 
 export const dynamic = 'force-dynamic';
+
+const fmtMoneyText = (v: string) => fmtMoney(D(v));
 
 type Row = ProductRankView['rows'][number];
 
@@ -43,6 +46,23 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
 
   return (
     <DashboardShell ctx={ctx} active="products" alerts={alerts} show={{ basis: true }}>
+      {r.summary.productCount > 0 && (
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <Kpi title="参与排行的商品" sub={r.costMissing.length > 0 ? `另有 ${r.costMissing.length} 个商品缺成本，未参与排行` : f.q ? `搜索「${f.q}」的结果` : undefined}>
+            {r.summary.productCount} 个
+          </Kpi>
+          <Kpi title="亏损商品" tone={r.summary.lossCount > 0 ? 'loss' : undefined}>
+            {r.summary.lossCount} 个
+          </Kpi>
+          <Kpi
+            title="亏损合计"
+            tone={r.summary.lossCount > 0 ? 'loss' : undefined}
+            sub={r.summary.lossCount > 0 ? `这些商品销售额 ${fmtMoneyText(r.summary.lossIncome)}，利润率 ${r.summary.lossMargin === null ? '—' : fmtPct(D(r.summary.lossMargin))}` : undefined}
+          >
+            <SignedMoney v={r.summary.lossProfit} />
+          </Kpi>
+        </div>
+      )}
       <Card
         title={`商品利润排行（${r.total} 个商品）`}
         extra={

@@ -16,7 +16,7 @@ export async function getProductRank(deps: DashboardDeps, ctx: DashboardContext)
   );
   const names = new Map(ctx.scope.stores.map((s) => [s.id, s.name]));
   const withName = <T extends { storeId: string }>(x: T) => ({ ...x, storeName: names.get(x.storeId) ?? '' });
-  return { total: r.total, page: f.page, pageSize: f.pageSize, rows: r.items.map(withName), costMissing: r.costMissingItems.map(withName) };
+  return { total: r.total, summary: r.summary, page: f.page, pageSize: f.pageSize, rows: r.items.map(withName), costMissing: r.costMissingItems.map(withName) };
 }
 
 export type ProductRankView = Awaited<ReturnType<typeof getProductRank>>;
