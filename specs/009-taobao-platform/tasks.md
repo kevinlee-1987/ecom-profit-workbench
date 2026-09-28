@@ -334,9 +334,10 @@ description: "Task list for 009-taobao-platform"
 
 ## Phase 8: Polish & Cross-Cutting
 
-- [ ] T041 [P] 编写淘宝版 M0 实测清单 `m0-validation/taobao-checklist.md`（research R12 的待确认项），格式与现有 `m0-validation/checklist.md` 相同：
+- [X] T041 [P] 编写淘宝版 M0 实测清单 `m0-validation/taobao-checklist.md`（research R12 的待确认项），格式与现有 `m0-validation/checklist.md` 相同：
   - 每一项写明现在的假设，以及确认后要改的文件
   - 待确认项：域名、导出方式、能否后台请求、列名、子订单与账单的对应、订单级优惠、费率与账单类型、推广工具与 ROI 口径、生意参谋可读页面、阿里妈妈是否独立登录、打码形式
+  - 另记：打码手机号目前不被服务端识别（G2），淘宝版 M0 确认打码形式后决定是否加规则
 - [ ] T042 同步修改各功能的文档：
   - 001 `data-model.md`（Store.shopType）、`contracts/http-api.md`、`contracts/events.md`
   - 002 `contracts/platform-adapter.md`、`contracts/server-api.md`、`contracts/pdd-rules.md`（改为指向 platform-rules）、`data-model.md`
