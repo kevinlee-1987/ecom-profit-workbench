@@ -276,7 +276,8 @@ description: "Task list for 005-profit-engine"
 - [X] T079 按 `specs/005-profit-engine/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾
 - [X] T080 运行 `/code-review high`；因为涉及租户数据，再运行 `/security-review`，修复发现的问题
   - 结果（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）10 条问题已修复（bf359cb、3e335b4）；安全审查（ded7bbb..3e335b4，按模块 5 路并行）发现 2 条——登录后 `next` 开放重定向、订单追溯不受可查看范围限制——已修复并补测试。低于门槛未修：未登录可判断手机号是否已注册（otp/verify 的 TERMS_REQUIRED 与 OTP_INVALID 区别）——2026-09-28 已修：otp/verify、wechat/bind-phone、更换手机号都改为先校验验证码再返回与账号状态有关的结果，并补账号枚举测试
-- [ ] T081 实现过程中如有口径或决定变化，同步更新 `specs/005-profit-engine/data-model.md`、`research.md` 和 `docs/PRD.md`「利润口径与成本模型」一节
+- [X] T081 实现过程中如有口径或决定变化，同步更新 `specs/005-profit-engine/data-model.md`、`research.md` 和 `docs/PRD.md`「利润口径与成本模型」一节
+  - 2026-09-28：PRD（本地与线上）「利润口径与成本模型」补「利润汇总规则」：综合利润、推广费分摊、退款冲回、预估售后损耗与退款率窗口、缺成本订单与利润率分母；data-model 已在 H 节记录
 
 ---
 

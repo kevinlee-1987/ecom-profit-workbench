@@ -227,7 +227,8 @@ Phase 2B 起需要上游落地。US1（体检）不依赖推送，可以单独�
 - [ ] T055 用 M0/M2 卖家的真实（脱敏）数据校准 `thresholds.ts`，同步修改 contracts/checks.md，并在本文件末尾记录校准前后的阈值和依据
 - [X] T056 运行 `/code-review high`；因为涉及租户数据、密钥和外部调用，再运行 `/security-review`，修复发现的问题
   - 结果（2026-09-27）：`/code-review high`（ded7bbb..8171ce8）10 条问题已修复（bf359cb、3e335b4）；安全审查（ded7bbb..3e335b4，按模块 5 路并行）发现 2 条——登录后 `next` 开放重定向、订单追溯不受可查看范围限制——已修复并补测试。低于门槛未修：未登录可判断手机号是否已注册（otp/verify 的 TERMS_REQUIRED 与 OTP_INVALID 区别）——2026-09-28 已修：otp/verify、wechat/bind-phone、更换手机号都改为先校验验证码再返回与账号状态有关的结果，并补账号枚举测试
-- [ ] T057 实现过程中如有口径、模板或决定变化，同步更新 `specs/007-ai-diagnosis-push/` 下的 contracts 和 data-model，以及本地和线上的 `docs/PRD.md`
+- [X] T057 实现过程中如有口径、模板或决定变化，同步更新 `specs/007-ai-diagnosis-push/` 下的 contracts 和 data-model，以及本地和线上的 `docs/PRD.md`
+  - 2026-09-28：PRD（本地与线上）功能表更新「一键 AI 体检」（结论由规则计算、模板报告不扣次数）和「企业微信推送」（周一 9 点起，当天每小时补跑）；spec FR-018a 补实现说明；checks.md 的按店合并已于 2026-09-28 同步
 
 ---
 

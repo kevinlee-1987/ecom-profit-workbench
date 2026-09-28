@@ -10,7 +10,7 @@
 2. **取数**（`gather.ts`）：全部走 006 查询层，`systemDashboardScope` + 一次 RunSnapshot，保证与看板一致。
 3. **清单**（`checks/`）：五类规则，阈值在 `thresholds.ts`。Fact 统一编号 F1、F2…，文字用 005 的格式化函数。
 4. **代号化**（`alias.ts`）：发给模型的只有 店铺1 / 商品A / 计划1 和 Fact 的 key、说明、文字；发送前扫描真实名称和 ID，命中即中止、告警 `LLM_ALIAS_LEAK`、改用模板。
-5. **写报告**（`jobs/diagnosis-run.ts`）：按 `LLM_PROVIDERS` 顺序调用；输出按 `report/validate.ts` 的六条规则校验，不合格同一个模型重写一次；模型出错换下一个；从发起算起 55 秒预算，到时用模板。
+5. **写报告**（`jobs/diagnosis-run.ts`）：按当前生效的模型配置顺序调用（运营后台保存过就用后台配置，否则用环境变量 `LLM_PROVIDERS`，见 008 `admin-config/README.md`；每次体检开始时加载一次）；输出按 `report/validate.ts` 的六条规则校验，不合格同一个模型重写一次；模型出错换下一个；从发起算起 55 秒预算，到时用模板。
 6. **完成**：同一事务写报告、DONE，并按规则扣次数；之后推送报告摘要（`push` 模块）。
 
 ## 占位符与校验
