@@ -10,9 +10,9 @@ importers:
 
   extension:
     dependencies:
-      '@pdd-profit/pdd-rules':
+      '@pdd-profit/platform-rules':
         specifier: workspace:*
-        version: link:../packages/pdd-rules
+        version: link:../packages/platform-rules
       react:
         specifier: 19.3.0
         version: 19.3.0
@@ -60,7 +60,7 @@ importers:
         specifier: 0.21.4
         version: 0.21.4(esbuild@0.28.2)(eslint@10.11.0(jiti@2.7.0))(rolldown@1.2.11)(typescript@6.0.3)(vite@8.3.1(@types/node@26.6.3)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
 
-  packages/pdd-rules:
+  packages/platform-rules:
     devDependencies:
       '@eslint/js':
         specifier: 10.0.1
@@ -86,9 +86,9 @@ importers:
       '@node-rs/argon2':
         specifier: 2.2.1
         version: 2.2.1
-      '@pdd-profit/pdd-rules':
+      '@pdd-profit/platform-rules':
         specifier: workspace:*
-        version: link:../packages/pdd-rules
+        version: link:../packages/platform-rules
       '@prisma/adapter-pg':
         specifier: 7.10.0
         version: 7.10.0

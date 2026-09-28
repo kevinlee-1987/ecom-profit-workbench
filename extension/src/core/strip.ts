@@ -1,10 +1,10 @@
-import { extractProvince, normalizeHeader, scanPii } from '@pdd-profit/pdd-rules';
+import { extractProvince, normalizeHeader, scanPii } from '@pdd-profit/platform-rules';
 import * as XLSX from 'xlsx';
 import { decodeText, parseCsv, toCsv } from './csv';
 
 /**
  * 本地脱敏（002 T011、research R5，宪章原则 I）：解析 → 去掉个人信息列 → 从地址列提取「省份」→ 自检 → 输出。
- * 自检和服务端调用同一个 scanPii（contracts/pdd-rules.md 约束 3）；命中，或者找不到预期的列，都抛 StripSelfCheckError，
+ * 自检和服务端调用同一个 scanPii（009 contracts/platform-rules.md）；命中，或者找不到预期的列，都抛 StripSelfCheckError，
  * 调用方不上传、暂停这一类并上报。原始字节只在内存中处理，不写入任何存储。
  */
 export interface StripRule {

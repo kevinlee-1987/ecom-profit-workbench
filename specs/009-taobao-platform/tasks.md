@@ -26,10 +26,11 @@ description: "Task list for 009-taobao-platform"
 
 ## Phase 1: Setup
 
-- [ ] T001 把 `packages/pdd-rules` 改名为 `packages/platform-rules`（包名 `@pdd-profit/platform-rules`），按 contracts/platform-rules.md 拆成两部分：
+- [X] T001 把 `packages/pdd-rules` 改名为 `packages/platform-rules`（包名 `@pdd-profit/platform-rules`），按 contracts/platform-rules.md 拆成两部分：
   - 通用：`scanPii`、`mergePii`、`PII`、`extractProvince`、`normalizeHeader`
   - 按平台：`rules/pdd.ts`，导出 `RULES_VERSION`、`COLUMNS`、`STRIP`，从现有 `src/index.ts` 搬过来，内容不变
   - 新增 `rulesFor(platform)`
+  - 2026-09-28：用 git mv 改名，保留历史；淘宝的规则先放空（rules/taobao.ts，T034 填写）；插件的暂停暂时固定取拼多多的规则版本，T019 改为按平台
 
   同步修改所有引用：
   - `server/src/ingest/core/pii.ts`
@@ -38,10 +39,11 @@ description: "Task list for 009-taobao-platform"
   - server、extension、web 的 package.json
 
   原有测试全部照过。
-- [ ] T002 [P] 在 `packages/platform-rules/src/pii.ts` 的 `PII.contentPatterns` 中新增 `maskedName`（整格为 1–2 个汉字后跟 1–3 个 `*`），并在 `packages/platform-rules/tests/pii.test.ts` 补充测试：
+- [X] T002 [P] 在 `packages/platform-rules/src/pii.ts` 的 `PII.contentPatterns` 中新增 `maskedName`（整格为 1–2 个汉字后跟 1–3 个 `*`），并在 `packages/platform-rules/tests/pii.test.ts` 补充测试：
   - 命中「张*」「欧阳**」「138****5678」
   - 不命中常见商品名、规格（如「T恤 *2件」「5*10cm」「买一送一**」）
   - 真实样本的误报率在 M0 测，见 T037
+  - 双字前缀只认常见复姓，另加「姓 * 名」形式；「黑色*」「中*大码」等规格不误报
 
 ---
 

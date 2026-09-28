@@ -1,4 +1,4 @@
-import { scanPii } from '@pdd-profit/pdd-rules';
+import { scanPii } from '@pdd-profit/platform-rules';
 import { describe, expect, it } from 'vitest';
 import * as XLSX from 'xlsx';
 import { MOCK_STRIP_RULE } from '../../src/adapters/mock';

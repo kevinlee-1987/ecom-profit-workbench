@@ -16,7 +16,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "3.1141.0",
     "@node-rs/argon2": "2.2.1",
-    "@pdd-profit/pdd-rules": "workspace:*",
+    "@pdd-profit/platform-rules": "workspace:*",
     "@prisma/adapter-pg": "7.10.0",
     "@prisma/client": "7.10.0",
     "bullmq": "6.3.9",

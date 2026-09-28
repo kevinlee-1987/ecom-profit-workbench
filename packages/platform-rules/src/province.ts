@@ -1,5 +1,5 @@
 /**
- * 从地址中提取省级行政区（002 contracts/pdd-rules.md 约束 2）：插件在本地剥离详细地址前调用，只上传省份。
+ * 从地址中提取省级行政区（002 contracts/pdd-rules.md 约束 2；009 起所有平台共用）：插件在本地剥离详细地址前调用，只上传省份。
  * 34 个省级行政区，带或不带后缀、全称和简称都能识别；匹配不到时返回「未知」，不会抛错。
  */
 const PROVINCES: ReadonlyArray<{ name: string; aliases: string[] }> = [

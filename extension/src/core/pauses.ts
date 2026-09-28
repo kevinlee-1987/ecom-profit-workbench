@@ -1,4 +1,4 @@
-import { RULES_VERSION } from '@pdd-profit/pdd-rules';
+import { rulesFor } from '@pdd-profit/platform-rules';
 import { getLocal, updateLocal } from '../storage/local';
 import { targetKey, type ReportKind } from './adapter';
 import { pluginVersion } from './version';
@@ -12,7 +12,7 @@ export const kindKey = (storeId: string, kind: ReportKind, subKind?: string): st
 
 export async function pauseKind(storeId: string, kind: ReportKind, subKind: string | undefined, code: string, now: Date = new Date()): Promise<void> {
   const key = kindKey(storeId, kind, subKind);
-  await updateLocal('scheduler', (s) => ({ ...s, pausedKinds: { ...s.pausedKinds, [key]: { code, at: now.toISOString(), rulesVersion: RULES_VERSION, pluginVersion: pluginVersion() } } }));
+  await updateLocal('scheduler', (s) => ({ ...s, pausedKinds: { ...s.pausedKinds, [key]: { code, at: now.toISOString(), rulesVersion: rulesFor('PDD').RULES_VERSION, pluginVersion: pluginVersion() } } }));
 }
 
 export async function clearKindPause(key: string): Promise<void> {
@@ -27,7 +27,7 @@ export async function isKindPaused(storeId: string, kind: ReportKind, subKind?: 
   const key = kindKey(storeId, kind, subKind);
   const p = (await getLocal('scheduler')).pausedKinds[key];
   if (!p) return false;
-  if (p.rulesVersion !== RULES_VERSION || p.pluginVersion !== pluginVersion()) {
+  if (p.rulesVersion !== rulesFor('PDD').RULES_VERSION || p.pluginVersion !== pluginVersion()) {
     await clearKindPause(key);
     return false;
   }

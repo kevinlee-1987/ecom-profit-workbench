@@ -50,7 +50,7 @@
 | # | 确认什么 | 代码现在的假设 | 结果 | 确认后改哪里 |
 |---|---|---|---|---|
 | B1 | 文件格式（CSV 或 XLSX）、编码（UTF-8 / GBK / 带 BOM）、表头前有几行说明 | CSV 与 XLSX 都支持，编码自动识别 UTF-8 / GBK | | 003 research R3；`server/src/ingest/core/readers.ts` |
-| B2 | 每类报表的完整列名，找出 005 data-model 第 A 节每个字段对应哪一列 | **全部留空**（不能猜） | | `packages/pdd-rules/src/index.ts` 的 `COLUMNS`；然后实现 003 T033、T044、T045、T049 的 ReportSpec |
+| B2 | 每类报表的完整列名，找出 005 data-model 第 A 节每个字段对应哪一列 | **全部留空**（不能猜） | | `packages/platform-rules/src/rules/pdd.ts` 的 `COLUMNS`；然后实现 003 T033、T044、T045、T049 的 ReportSpec |
 | B3 | 报表中有没有店铺 ID 或店铺名 | 未定 | | ReportSpec 的 storeIdColumn（003 FR-005） |
 | B4 | 导出时间在文件的什么位置（说明行中还是文件名中） | 未定；取不到时用插件上报的下载时间 | | ReportSpec 的 exportedAt（003 R6） |
 | B5 | 订单状态、退款状态的全部取值，各对应哪种退款类型（发货前退款 / 仅退款 / 退货退款 / 部分退款） | 订单：待支付、待发货、已发货、待收货、已签收、已收货、交易成功、已完成、已取消、交易关闭；退款：发货前退款、未发货退款、仅退款、退货退款、部分退款；认不出的退款按仅退款处理并告警 | | `server/src/adapters/pdd/order-status-map.ts`、`refund-type-map.ts`（003 T032） |
@@ -71,7 +71,7 @@
 | C1 | 技术服务费的实际费率 | 成交额 × 0.6% | 对照账单中的实扣金额 | | `server/src/adapters/pdd/fee-defaults.ts`（005 R9） |
 | C2 | 有没有类目扣点？哪些类目？ | 0（租户可按类目覆盖） | 同上 | | 同上 |
 | C3 | 运费险怎么收（每单固定、按比例，还是由买家承担） | 每单固定 0 元 | 同上 | | 同上 |
-| C4 | 「卖家实际收入」取订单报表的哪一列：商家券、平台券、平台补贴分别由谁承担 | 未定（列名等 B2） | 把订单金额和账单收入逐单对比 | | 005 data-model A1 sellerIncome；`packages/pdd-rules` 的 COLUMNS |
+| C4 | 「卖家实际收入」取订单报表的哪一列：商家券、平台券、平台补贴分别由谁承担 | 未定（列名等 B2） | 把订单金额和账单收入逐单对比 | | 005 data-model A1 sellerIncome；`packages/platform-rules` 的 COLUMNS |
 | C5 | 退款后哪些平台费用会退还 | 技术服务费、类目扣点会退还；运费险不退 | 看退款订单的账单流水 | | `fee-defaults.ts` 的 `PDD_REFUNDABLE_FEE_KINDS`；005 data-model F |
 | C6 | 账单流水能否通过订单号 100% 对应到订单；对不上的是哪几类 | 对不上的记为店铺级费用 | 用样本跑一遍对账 | | 005 US3、FR-015 |
 | C7 | 结算周期：确认收货后多久出现在账单里 | 未定 | 看样本的时间差 | | 005 US3 的说明；看板「待结算」的提示文案 |
@@ -108,11 +108,11 @@ C1–C3、C5 全部确认后，把 `fee-defaults.ts` 的 `PDD_FEE_DEFAULTS_CALIB
 
 | # | 确认什么 | 代码现在的假设 | 结果 | 确认后改哪里 |
 |---|---|---|---|---|
-| E1 | 每类报表中所有含买家信息的列名（姓名、电话、地址，以及备注、留言等可能夹带信息的列） | 插件本地去除的列**留空**；服务端按列名黑名单和内容规则扫描，命中即拒收 | | `packages/pdd-rules/src/index.ts` 的 `STRIP`、`packages/pdd-rules/src/pii.ts`（002 T006） |
-| E2 | 地址列的写法，能否稳定提取出省份（包括直辖市和自治区） | 未实现（002 T005） | | `packages/pdd-rules/src/province.ts` |
+| E1 | 每类报表中所有含买家信息的列名（姓名、电话、地址，以及备注、留言等可能夹带信息的列） | 插件本地去除的列**留空**；服务端按列名黑名单和内容规则扫描，命中即拒收 | | `packages/platform-rules/src/rules/pdd.ts` 的 `STRIP`、`packages/platform-rules/src/pii.ts`（002 T006） |
+| E2 | 地址列的写法，能否稳定提取出省份（包括直辖市和自治区） | 未实现（002 T005） | | `packages/platform-rules/src/province.ts` |
 | E3 | 手机号在报表中是明文还是脱敏形式（如 138****1234） | 两种都按手机号拦截 | | `pii.ts` 的内容规则 |
 | E4 | 用地址规则扫一遍商品标题等文本列，看误报率 | 同时出现「省/市」「区/县」「路/街/号/弄/村」才算详细地址 | | `pii.ts`（003 R5 的风险项） |
-| E5 | 县级市地址（没有「区、县」字样，如「浙江省义乌市稠城街道…」）要不要拦截 | 目前**不拦截** | | `pii.ts`；`packages/pdd-rules/tests/pii.test.ts` 中标了【M0 确认】的用例 |
+| E5 | 县级市地址（没有「区、县」字样，如「浙江省义乌市稠城街道…」）要不要拦截 | 目前**不拦截** | | `pii.ts`；`packages/platform-rules/tests/pii.test.ts` 中标了【M0 确认】的用例 |
 
 ---
 
@@ -196,10 +196,10 @@ m0-validation/samples/
 ## J. 通过后怎么回写（按顺序）
 
 1. **填占位值**（每改一处，同步改对应的单元测试 fixture）
-   - 报表列名：`packages/pdd-rules/src/index.ts` 的 `COLUMNS`、`STRIP`（B2、E1）
+   - 报表列名：`packages/platform-rules/src/rules/pdd.ts` 的 `COLUMNS`、`STRIP`（B2、E1）
    - 状态与账单类型映射：`server/src/adapters/pdd/order-status-map.ts`、`refund-type-map.ts`、`bill-type-map.ts`（B5、B10、B11）
    - 费率：`server/src/adapters/pdd/fee-defaults.ts`，全部确认后 `PDD_FEE_DEFAULTS_CALIBRATED = true`（C1–C5）
-   - 个人信息规则：`packages/pdd-rules/src/pii.ts`（E3–E5）
+   - 个人信息规则：`packages/platform-rules/src/pii.ts`（E3–E5）
 2. **实现 M0 前被门控的任务**
    - 003：T030、T031、T033（订单）、T043–T045（账单、推广）、T049（商品）——拼多多 ReportSpec 与 fixture，`registerPddReports` 注册后金样本测试自动生效
    - 002：浏览器插件全部任务（T001–T040），适配器按 D 节结论实现；D5 不成立时先改 002 spec 再实现

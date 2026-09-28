@@ -44,7 +44,7 @@ export interface PlatformAdapter {
   detectStore(): Promise<DetectedStore | null>;
   checkLogin(): Promise<{ state: 'OK' } | { state: 'EXPIRED'; loginUrl: string }>;
   targets(): TargetInfo[];
-  /** 这一类报表的脱敏规则（去哪些列、地址列、定位表头的列）；拼多多的规则来自 packages/pdd-rules【M0 确认列名】。未配置时不上传 */
+  /** 这一类报表的脱敏规则（去哪些列、地址列、定位表头的列）；拼多多的规则来自 packages/platform-rules 的 rules/pdd【M0 确认列名】。未配置时不上传 */
   stripRule(t: ReportTarget): StripRule | undefined;
   /** 以下三个方法按引擎指定的请求方式发请求（research R3）；只调用允许清单中的接口 */
   requestExport(t: ReportTarget, from: string, to: string, mode: TransportMode): Promise<{ ref: string }>;

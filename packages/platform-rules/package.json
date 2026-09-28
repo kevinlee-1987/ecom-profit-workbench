@@ -1,5 +1,5 @@
 {
-  "name": "@pdd-profit/pdd-rules",
+  "name": "@pdd-profit/platform-rules",
   "private": true,
   "type": "module",
   "exports": {

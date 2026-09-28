@@ -6,7 +6,7 @@
 ## 处理流程（`jobs/process.ts`）
 
 1. 读前 20 行定位表头（`core/header.ts`），找不到时按「无表头」继续做个人信息检查
-2. 个人信息检查（`core/pii.ts`，规则在 `packages/pdd-rules`）：命中即拒收，临时文件立即删除，**不保存**
+2. 个人信息检查（`core/pii.ts`，规则在 `packages/platform-rules`）：命中即拒收，临时文件立即删除，**不保存**
 3. 报表中的店铺标识与绑定不一致 → 拒收
 4. 通过后把原始文件存到对象存储 `tenants/{tenantId}/stores/{storeId}/raw/...`（格式不符的也存，规则修正后可以重新解析）
 5. `parseAndWrite`：缺列 → FORMAT_MISMATCH；错误行 > 1% → FORMAT_MISMATCH；否则在**一个事务**里写结构化表、行错误、批次状态、同步状态
@@ -32,11 +32,11 @@ ReportSpec 的 `ruleVersion` 形如 `pdd.order@2026-09.1`。列名别名、字�
 | 位置 | 内容 | 现状 |
 |---|---|---|
 | `adapters/pdd/reports/*`（T033、T044、T045、T049） | 拼多多各类报表的 ReportSpec | **未写**：列名要等 M0 真实报表；测试用 `tests/fixtures/ingest/test-*-spec.ts` 的虚构规格 |
-| `packages/pdd-rules` 的 `COLUMNS` / `STRIP` | 列名别名、插件本地剥离的列 | 留空 |
+| `packages/platform-rules` 的 `COLUMNS` / `STRIP` | 列名别名、插件本地剥离的列 | 留空 |
 | `adapters/pdd/order-status-map.ts` | 订单状态 → 阶段；收货时间由哪一列推出 | 占位映射 |
 | `adapters/pdd/refund-type-map.ts` | 退款状态 → RefundType | 占位映射；未知状态入库时 refundType 为空并标记，005 读取时按仅退款计 |
 | `adapters/pdd/bill-type-map.ts` | 账单类型 → FeeKind | 占位映射 |
-| `packages/pdd-rules/src/pii.ts` 的 address 规则 | 详细地址识别 | 已知误报：「城市通勤 小区适用 路由器」会被拒收，M0 用真实商品标题测误报率 |
+| `packages/platform-rules/src/pii.ts` 的 address 规则 | 详细地址识别 | 已知误报：「城市通勤 小区适用 路由器」会被拒收，M0 用真实商品标题测误报率 |
 | `core/readers.ts` 的 xlsx 回退 | 流式读取失败时整体读取（≤ 20 MB） | 用真实导出文件确认 |
 
 ## 其他

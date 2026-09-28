@@ -51,7 +51,7 @@ pnpm --filter @pdd-profit/extension zip          # Chrome 和 Edge 的发布包
    - 单次导出的最大天数（`maxRangeDays`）。
 4. **请求方式**：各类报表能否在后台静默请求（M0 清单 D5）；不能时是否允许改用页面请求。
 5. **实时推广接口**：`fetchRealtimePromo()` 读哪个接口，只读。
-6. **STRIP 列名**：每类报表要去掉的个人信息列、地址列、定位表头的列、ID 列，写进 `packages/pdd-rules` 的 `STRIP` 和 `COLUMNS`。
+6. **STRIP 列名**：每类报表要去掉的个人信息列、地址列、定位表头的列、ID 列，写进 `packages/platform-rules` 的 `STRIP` 和 `COLUMNS`。
 7. **内核版本**：紫鸟、AdsPower 当前的 Chromium 内核是否不低于 116。
 8. **日常同步覆盖的天数**：`src/core/sync-plan.ts` 的 `REGULAR_RANGE_DAYS`，按真实的退款、结算周期调整。
 
@@ -71,6 +71,6 @@ pnpm --filter @pdd-profit/extension zip          # Chrome 和 Edge 的发布包
 
 ## 发布
 
-- 改了 `packages/pdd-rules` 的规则：必须升级 `RULES_VERSION`，同时发布插件新版本和服务端，并提高服务端的 `EXTENSION_MIN_VERSION`，让旧插件停止上传。
+- 改了 `packages/platform-rules` 的规则：必须升级 `RULES_VERSION`，同时发布插件新版本和服务端，并提高服务端的 `EXTENSION_MIN_VERSION`，让旧插件停止上传。
 - 升级规则版本或插件版本后，「报表格式变化」暂停的类别会自动解除。
 - 商店描述和隐私声明见 `store/`。
