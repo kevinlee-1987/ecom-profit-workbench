@@ -173,3 +173,55 @@ export async function seedSellerFee(env: DashEnv, storeId: string): Promise<void
     data: { tenantId: env.tenantId, storeId, waybillPerOrder: '2', packagingPerUnit: '1', returnRecoveryRatio: '1', effectiveFrom: new Date('1970-01-01T00:00:00Z'), createdBy: 't' },
   });
 }
+
+export interface OrderTraceSeed {
+  storeId: string;
+  orderNo: string;
+  date: string;
+  productId: string;
+  productName: string;
+  skuId: string;
+  skuSpec: string;
+  merchantCode?: string | null;
+  income: string;
+  status: 'ESTIMATED' | 'PENDING_SETTLEMENT' | 'ACTUAL';
+  costMissing?: boolean;
+  settlementDate?: string;
+  /** 费用项：金额为负数表示支出 */
+  components: Array<{ feeKind: string; basis: 'ESTIMATED' | 'ACTUAL'; amount: string; source: string; params?: Record<string, string> }>;
+}
+
+/** 订单与订单利润（006 T012）：Order、OrderProfit（写入当前 run）、费用项和状态变化事件 */
+export async function seedOrderTrace(env: DashEnv, rows: OrderTraceSeed[]): Promise<void> {
+  const { db } = env.deps;
+  const day = (d: string) => new Date(`${d}T00:00:00Z`);
+  const sumOf = (r: OrderTraceSeed, basis: 'ESTIMATED' | 'ACTUAL') => r.components.filter((c) => c.basis === basis).reduce((a, c) => a + Number(c.amount), 0).toFixed(4);
+  for (const r of rows) {
+    const order = await db.order.create({
+      data: {
+        tenantId: env.tenantId, storeId: r.storeId, platform: 'PDD', orderNo: r.orderNo, orderedAt: new Date(`${r.date}T04:00:00Z`), paidAt: new Date(`${r.date}T04:00:00Z`),
+        productId: r.productId, productName: r.productName, skuId: r.skuId, skuSpec: r.skuSpec, merchantCode: r.merchantCode ?? null, quantity: 1, sellerIncome: r.income,
+        province: '浙江省', rawStatus: r.status === 'ACTUAL' ? '已签收' : '已发货', bizDate: day(r.date), sourceBatchId: 'seed', sourceExportedAt: new Date(), ruleVersion: 'seed',
+      },
+    });
+    const estimated = sumOf(r, 'ESTIMATED');
+    const actual = r.status === 'ACTUAL' ? sumOf(r, 'ACTUAL') : null;
+    const profit = await db.orderProfit.create({
+      data: {
+        tenantId: env.tenantId, storeId: r.storeId, runId: env.runs[r.storeId] as string, orderId: order.id, orderNo: r.orderNo, productId: r.productId, skuId: r.skuId, merchantCode: r.merchantCode ?? null,
+        status: r.status, costMissing: r.costMissing ?? false, promoPending: false, orderBizDate: day(r.date), settlementBizDate: r.settlementDate ? day(r.settlementDate) : null,
+        income: r.income, estimatedProfit: estimated, actualProfit: actual, prePromoProfit: estimated, lastJobId: 'seed',
+      },
+    });
+    await db.orderProfitComponent.createMany({
+      data: r.components.map((c) => ({ tenantId: env.tenantId, orderProfitId: profit.id, feeKind: c.feeKind, basis: c.basis, amount: c.amount, source: c.source, params: (c.params ?? {}) as Prisma.InputJsonValue })),
+    });
+    const at = (d: string, h: number) => new Date(`${d}T${String(h).padStart(2, '0')}:00:00Z`);
+    const steps: Array<{ from: 'ESTIMATED' | 'PENDING_SETTLEMENT' | null; to: 'ESTIMATED' | 'PENDING_SETTLEMENT' | 'ACTUAL'; reason: string; at: Date }> = [{ from: null, to: 'ESTIMATED', reason: 'created', at: at(r.date, 5) }];
+    if (r.status !== 'ESTIMATED') steps.push({ from: 'ESTIMATED', to: 'PENDING_SETTLEMENT', reason: 'recalc', at: at(r.date, 9) });
+    if (r.status === 'ACTUAL') steps.push({ from: 'PENDING_SETTLEMENT', to: 'ACTUAL', reason: 'reconcile', at: at(r.settlementDate ?? r.date, 10) });
+    await db.orderProfitEvent.createMany({
+      data: steps.map((s) => ({ tenantId: env.tenantId, storeId: r.storeId, orderId: order.id, runId: env.runs[r.storeId] as string, fromStatus: s.from, toStatus: s.to, reason: s.reason, after: { status: s.to }, triggeredBy: 'seed', at: s.at })),
+    });
+  }
+}

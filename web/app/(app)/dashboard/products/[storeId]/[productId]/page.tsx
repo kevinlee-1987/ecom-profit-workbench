@@ -21,8 +21,8 @@ export default async function ProductDetailPage({ params, searchParams }: { para
   return (
     <DashboardShell ctx={ctx} active="detail" alerts={null} show={{ basis: true }}>
       <p className="text-sm">
-        <a href="/dashboard/products" className="text-blue-700 underline">
-          ← 返回排行
+        <a href={`/dashboard/products?${new URLSearchParams({ stores: 'all', from: ctx.filter.from, to: ctx.filter.to, basis: ctx.filter.basis }).toString()}`} className="text-blue-700 hover:underline">
+          ← 返回 SKU 排行
         </a>
       </p>
       <Card title={`${d.productName ?? pid}（商品 ID ${pid}）`}>

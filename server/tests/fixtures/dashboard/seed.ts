@@ -1,7 +1,7 @@
 import { createSession } from '../../../src/auth/session.js';
 import { addDays, beijingToday } from '../../../src/dashboard/filter.js';
 import { login, randomPhone } from '../../integration/auth/helpers.js';
-import { makeDashEnv, seedCatalog, seedDaily, seedPlans, seedProductBreakeven, seedSync, type DailySeed, type DashEnv, type PlanSeed } from './builders.js';
+import { makeDashEnv, seedCatalog, seedDaily, seedOrderTrace, seedPlans, seedProductBreakeven, seedSync, type DailySeed, type DashEnv, type OrderTraceSeed, type PlanSeed } from './builders.js';
 
 /**
  * 端到端测试数据（006 T012 / T060、007 T052），按 quickstart.md「前置条件」精简：日期都相对今天（北京时间），看板用真实时钟。
@@ -79,6 +79,31 @@ export async function seedE2e(now: Date = new Date()): Promise<E2eSeed> {
     tenantId: a.tenantId, storeId: a1, platform: 'PDD', productId, bizDate: new Date(`${asOf}T00:00:00Z`), visitors, orderBuyers, paidBuyers, paidUnits: paidBuyers, paidAmount, sourceBatchId: 'e2e', sourceExportedAt: now, ruleVersion: 'e2e',
   });
   await a.deps.db.productDaily.createMany({ data: [traffic('P1', 1000, 60, 50, '3000'), traffic('P2', 0, 0, 0, '0')] });
+  // 订单追溯（quickstart 人工验证第 4 条）：保温杯两个 SKU、三笔订单——已结算、预估中、缺成本
+  const d = (n: number) => addDays(today, -n);
+  const fee = (feeKind: string, basis: 'ESTIMATED' | 'ACTUAL', amount: string, source: string, params: Record<string, string> = {}) => ({ feeKind, basis, amount, source, params });
+  const cupEst = [
+    fee('INCOME', 'ESTIMATED', '100', 'ORDER', { sellerIncome: '100', qty: '1' }),
+    fee('GOODS_COST', 'ESTIMATED', '-40', 'COST_TABLE', { keyType: 'MERCHANT_CODE', unitCost: '40', qty: '1' }),
+    fee('TECH_SERVICE', 'ESTIMATED', '-0.6', 'FEE_RULE', { method: 'RATE_OF_INCOME', value: '0.006', calibrated: 'false' }),
+    fee('WAYBILL', 'ESTIMATED', '-2', 'SELLER_CONFIG', { waybillPerOrder: '2' }),
+    fee('REFUND_LOSS_EST', 'ESTIMATED', '-3', 'HISTORICAL_RATE', { refundRate: '0.05', sampleSize: '120', base: '60' }),
+  ];
+  const orders: OrderTraceSeed[] = [
+    {
+      storeId: a1, orderNo: 'E2E-ORDER-1', date: d(12), settlementDate: d(3), productId: 'P1', productName: '保温杯', skuId: 'K1', skuSpec: '红色 500ml', merchantCode: 'CUP-RED', income: '100', status: 'ACTUAL',
+      components: [...cupEst, fee('INCOME', 'ACTUAL', '100', 'BILL'), fee('GOODS_COST', 'ACTUAL', '-40', 'COST_TABLE', { keyType: 'MERCHANT_CODE', unitCost: '40', qty: '1' }), fee('TECH_SERVICE', 'ACTUAL', '-0.6', 'BILL'), fee('WAYBILL', 'ACTUAL', '-2', 'SELLER_CONFIG', { waybillPerOrder: '2' })],
+    },
+    { storeId: a1, orderNo: 'E2E-ORDER-2', date: d(2), productId: 'P1', productName: '保温杯', skuId: 'K1', skuSpec: '红色 500ml', merchantCode: 'CUP-RED', income: '100', status: 'ESTIMATED', components: cupEst },
+    { storeId: a1, orderNo: 'E2E-ORDER-3', date: d(4), productId: 'P1', productName: '保温杯', skuId: 'K2', skuSpec: '蓝色 350ml', income: '80', status: 'ESTIMATED', costMissing: true, components: [fee('INCOME', 'ESTIMATED', '80', 'ORDER', { sellerIncome: '80', qty: '1' })] },
+  ];
+  await seedOrderTrace(a, orders);
+  await a.deps.db.skuCatalog.createMany({
+    data: [
+      { tenantId: a.tenantId, storeId: a1, productId: 'P1', skuId: 'K1', merchantCode: 'CUP-RED', productName: '保温杯', skuSpec: '红色 500ml', firstSeenAt: now, lastSeenAt: now },
+      { tenantId: a.tenantId, storeId: a1, productId: 'P1', skuId: 'K2', merchantCode: null, productName: '保温杯', skuSpec: '蓝色 350ml', firstSeenAt: now, lastSeenAt: now },
+    ],
+  });
   await freshSync(a, a1, t, 25);
   await freshSync(a, a2, t);
   await freshSync(a, a3, t);
