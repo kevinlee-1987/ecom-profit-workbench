@@ -5,7 +5,7 @@ import { ApiError, postJson } from '../../lib/client.js';
 
 /**
  * 看板上的体检入口（007 T027）：一键体检按钮与输入框，使用筛选栏当前选中的店铺；统计期默认 7 天，可选 30 天（超出套餐置灰）。
- * 只读：体检只给建议，不操作拼多多后台。
+ * 只读：体检只给建议，不操作任何平台的后台。
  */
 export function DiagnoseEntry({ storeIds, allStores, visibleDays }: { storeIds: readonly string[]; allStores: boolean; visibleDays: number | null }) {
   const [days, setDays] = useState<7 | 30>(7);

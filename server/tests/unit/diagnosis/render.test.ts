@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { buildAliasMap } from '../../../src/diagnosis/alias.js';
 import { runChecks } from '../../../src/diagnosis/checks/index.js';
 import { renderLlmReport } from '../../../src/diagnosis/report/render.js';
-import { renderTemplateReport } from '../../../src/diagnosis/report/template.js';
+import { CHECK_SUGGESTIONS, renderTemplateReport } from '../../../src/diagnosis/report/template.js';
+import { SYSTEM_PROMPT } from '../../../src/diagnosis/llm/prompt.js';
+import { toAliased } from '../../../src/diagnosis/alias.js';
 import { validateLlmOutput } from '../../../src/diagnosis/report/validate.js';
 import { input, problemInput, store } from '../../fixtures/diagnosis/check-input.js';
 
@@ -17,6 +19,20 @@ const allFactTexts = findings.flatMap((f) => f.facts.map((x) => x.text));
 function numbersNotFromFacts(text: string): string[] {
   return (text.match(/-?[\d,]+(\.\d+)?%?/g) ?? []).filter((n) => n !== '7' && !allFactTexts.some((t) => t.includes(n)));
 }
+
+describe('009 T031：报告和提示词不写死平台', () => {
+  it('模板句式和系统提示词中没有「拼多多」', () => {
+    for (const s of [...Object.values(CHECK_SUGGESTIONS), SYSTEM_PROMPT]) expect(s).not.toContain('拼多多');
+  });
+
+  it('发给模型的结论带上店铺的平台名，店铺名仍是代号', () => {
+    const map = buildAliasMap(findings, [{ id: 's1', name: '旗舰店', platformLabel: '天猫' }]);
+    const aliased = toAliased(findings, map).filter((f) => f.store);
+    expect(aliased.length).toBeGreaterThan(0);
+    for (const f of aliased) expect(f).toMatchObject({ store: '店铺1', platform: '天猫' });
+    expect(JSON.stringify(aliased)).not.toContain('旗舰店');
+  });
+});
 
 describe('报告渲染（007 T012）', () => {
   it('合格的模型输出：占位符换成 Fact.text，代号换回真实名称，问题按严重程度排序；全部数字来自 Facts', () => {

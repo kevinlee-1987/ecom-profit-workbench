@@ -284,15 +284,16 @@ description: "Task list for 009-taobao-platform"
 
 **Independent Test**：quickstart §1 第 10 条。
 
-- [ ] T031 [P] [US5] 补充测试：
+- [X] T031 [P] [US5] 补充测试：
   - `server/tests/unit/diagnosis/render.test.ts`、`server/tests/unit/push/templates.test.ts`：报告和推送的文案中不含「拼多多」，按店铺的平台显示
   - `server/tests/integration/diagnosis/us1-run.test.ts`：混合平台租户的报告按店分节，每节带 `platformLabel`；发给模型的内容中店铺名是代号，平台名保留
-- [ ] T032 [US5] 修改以下文件，依赖 T031：
+- [X] T032 [US5] 修改以下文件，依赖 T031：
   - `server/src/diagnosis/report/template.ts`（`roi.lossPlans`、`data.syncStale` 的句式）
   - `server/src/diagnosis/llm/prompt.ts`：系统提示词不写死平台，升级 `PROMPT_VERSION`
   - `server/src/push/templates/index.ts`：同步过期推送
   - 报告的店铺小节加 `platformLabel`
   - `web/components/diagnosis/ReportView.tsx`、`web/components/diagnosis/DiagnoseEntry.tsx`
+  - 发给模型的每条结论带 platform（店铺所在平台），店铺名仍是代号；PROMPT_VERSION 升为 diagnosis-2026-09-28；体检历史和报告返回 stores[{name, platformLabel}]，店铺来自不止一个平台时店名后标出平台；同步过期推送按店铺平台提示后台
 
 **Checkpoint**：平台通用化完成（Phase 1–6），拼多多行为不变，测试平台端到端可用。
 

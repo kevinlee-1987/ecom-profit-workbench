@@ -61,8 +61,9 @@ export function dailyMessage(m: DailyMessageInput): string {
 export const noticeTransfer = (name: string, atIso: string) => `店铺 ${name} 已被转移到其他账号（${bj(atIso)}）。如非本人操作，请联系客服。`;
 export const noticeQuota = (what: '体检' | '同步', used: number, limit: number, resetAt: string) => `本月${what}额度已使用 ${used}/${limit}，${resetAt} 重置。`;
 export const noticeSyncPaused = (names: string[]) => `套餐变更后，${names.length} 家店已暂停同步：${names.join('、')}。请在设置中选择保留的店铺或升级套餐。`;
-export const noticeSyncStale = (store: string, kindLabel: string, lastSuccessIso: string | null) =>
-  `${store} 的${kindLabel}已超过 24 小时未同步（上次成功：${lastSuccessIso ? bj(lastSuccessIso) : '从未成功'}）。请检查插件和拼多多后台登录状态。`;
+/** platformLabel：店铺所在平台的显示名（009：拼多多、淘宝、天猫），提示登录哪个后台 */
+export const noticeSyncStale = (store: string, kindLabel: string, lastSuccessIso: string | null, platformLabel: string) =>
+  `${store} 的${kindLabel}已超过 24 小时未同步（上次成功：${lastSuccessIso ? bj(lastSuccessIso) : '从未成功'}）。请检查插件和${platformLabel}后台登录状态。`;
 export const TEST_MESSAGE = '企业微信推送已连通。之后的体检报告、每日摘要和提醒会发到这个群。';
 
 /** 运营告警（不写 PushMessage，不含任何卖家经营数据） */

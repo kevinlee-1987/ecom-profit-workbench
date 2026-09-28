@@ -61,7 +61,8 @@ export interface Report {
 
 /** 代号表：只保存在服务端（DiagnosisRun.aliasMap），用于还原和审计 */
 export interface AliasMap {
-  stores: Record<string, { storeId: string; name: string }>;
+  /** platformLabel：店铺所在平台的显示名（009，发给模型时保留，不是隐私信息） */
+  stores: Record<string, { storeId: string; name: string; platformLabel?: string }>;
   products: Record<string, { storeId: string; id: string; name: string }>;
   plans: Record<string, { storeId: string; id: string; name: string }>;
 }

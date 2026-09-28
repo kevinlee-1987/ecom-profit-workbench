@@ -48,7 +48,7 @@ export async function runDiagnosis(deps: DiagnosisDeps, raw: unknown): Promise<'
     const compare = run.compareFrom && run.compareTo ? { from: ymd(run.compareFrom), to: ymd(run.compareTo) } : null;
     const g = await gatherInputs(deps, p.tenantId, run.storeIds, period, compare, clockNow(deps));
     const findings = runChecks(g.input);
-    const aliasMap = buildAliasMap(findings, g.storeIds.map((id) => ({ id, name: g.storeNames.get(id) ?? id })));
+    const aliasMap = buildAliasMap(findings, g.storeIds.map((id) => ({ id, name: g.storeNames.get(id) ?? id, platformLabel: g.storePlatforms.get(id) ?? '' })));
     await advanceRun(deps.db, scope, run.id, ['GATHERING'], { status: 'WRITING', findings: findings as unknown as Prisma.InputJsonValue, aliasMap: aliasMap as unknown as Prisma.InputJsonValue, rebuildingStoreIds: g.rebuildingStoreIds });
 
     const reportPeriod: Report['period'] = { from: period.from, to: period.to, ...(compare ? { compareFrom: compare.from, compareTo: compare.to } : {}) };

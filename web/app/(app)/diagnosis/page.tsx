@@ -2,11 +2,13 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '../../../lib/client.js';
+import { storeList } from '../../../lib/diagnosis-stores.js';
 
 interface Item {
   runId: string;
   trigger: 'MANUAL' | 'WEEKLY_AUTO';
   storeNames: string[];
+  stores?: Array<{ name: string; platformLabel: string }>;
   period: { from: string; to: string };
   status: string;
   generator: string | null;
@@ -45,7 +47,7 @@ export default function DiagnosisHistoryPage() {
           <li key={r.runId} className="rounded-lg border border-gray-200 bg-white px-4 py-3 text-sm shadow-xs hover:border-gray-300">
             <a href={`/diagnosis/${r.runId}`} className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium">
-                {r.storeNames.join('、')}
+                {storeList(r.stores, r.storeNames)}
                 {r.trigger === 'WEEKLY_AUTO' && <span className="ml-2 rounded bg-gray-100 px-1.5 text-xs text-gray-600">每周自动体检</span>}
                 {r.generator === 'TEMPLATE' && <span className="ml-2 rounded bg-amber-50 px-1.5 text-xs text-amber-800">模板生成</span>}
               </span>

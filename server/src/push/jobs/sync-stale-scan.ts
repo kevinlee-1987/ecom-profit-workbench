@@ -5,6 +5,7 @@ import { tenantScope } from '../../shared/tenant/scope.js';
 import { pushNow, type PushDeps } from '../deps.js';
 import { enqueuePush } from '../services/enqueue.service.js';
 import { noticeSyncStale } from '../templates/index.js';
+import { displayLabel } from '../../platforms/index.js';
 
 /**
  * 报表超时推送（007 T044、research R11）：每 10 分钟扫描开启了「系统提醒」的租户，用 006 的 evaluateAlerts 判定超时。
@@ -20,7 +21,7 @@ export async function syncStaleScan(deps: Pick<PushDeps, 'db' | 'queue' | 'clock
   let pushed = 0;
   for (const { tenantId } of tenants) {
     const scope = tenantScope(tenantId);
-    const stores = await deps.db.store.findMany({ where: { tenantId, status: 'ACTIVE', purgedAt: null }, select: { id: true, name: true, syncEnabled: true, boundAt: true } });
+    const stores = await deps.db.store.findMany({ where: { tenantId, status: 'ACTIVE', purgedAt: null }, select: { id: true, name: true, platform: true, shopType: true, syncEnabled: true, boundAt: true } });
     const sync = await syncStatusByStore(deps.db, scope, stores.map((s) => s.id));
     const alerts = evaluateAlerts(
       {
@@ -43,7 +44,7 @@ export async function syncStaleScan(deps: Pick<PushDeps, 'db' | 'queue' | 'clock
           type: 'NOTICE_SYNC_STALE',
           dedupeKey: `stale:${s.storeId}:${k.kind}:${staleSince.toISOString()}`,
           refId: s.storeId,
-          content: noticeSyncStale(s.storeName, KIND_LABEL[k.kind] ?? k.kind, k.lastSuccessAt),
+          content: noticeSyncStale(s.storeName, KIND_LABEL[k.kind] ?? k.kind, k.lastSuccessAt, store ? displayLabel(store.platform, store.shopType) : '平台'),
           switch: 'notice',
         });
         await deps.db.syncStaleNotice.updateMany({ where: { tenantId, storeId: s.storeId, kind: k.kind as IngestKind, staleSince }, data: { notifiedAt: now } });

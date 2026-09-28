@@ -26,17 +26,19 @@ export function letters(i: number): string {
 
 export const ALIAS_PATTERN = /店铺\d+|商品[A-Z]+|计划\d+/g;
 
-export function buildAliasMap(findings: readonly Finding[], stores: ReadonlyArray<{ id: string; name: string }>): AliasMap {
+export function buildAliasMap(findings: readonly Finding[], stores: ReadonlyArray<{ id: string; name: string; platformLabel?: string }>): AliasMap {
   const map: AliasMap = { stores: {}, products: {}, plans: {} };
   const storeAlias = new Map<string, string>();
   const productAlias = new Map<string, string>();
   const planAlias = new Map<string, string>();
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
+  const storePlatform = new Map(stores.flatMap((s) => (s.platformLabel ? [[s.id, s.platformLabel] as const] : [])));
   const addStore = (id: string, name?: string) => {
     if (storeAlias.has(id)) return;
     const a = `店铺${storeAlias.size + 1}`;
     storeAlias.set(id, a);
-    map.stores[a] = { storeId: id, name: name ?? storeName.get(id) ?? id };
+    const platformLabel = storePlatform.get(id);
+    map.stores[a] = { storeId: id, name: name ?? storeName.get(id) ?? id, ...(platformLabel ? { platformLabel } : {}) };
   };
   const addSubject = (s: SubjectRef) => {
     addStore(s.storeId);
@@ -73,6 +75,8 @@ export interface AliasedFinding {
   category: string;
   severity: string;
   store: string | null;
+  /** 009：店铺所在平台（拼多多、淘宝、天猫）；没有店铺或不知道时为 null */
+  platform: string | null;
   subjects: string[];
   facts: Array<{ key: string; label: string; text: string }>;
 }
@@ -81,14 +85,18 @@ export interface AliasedFinding {
 export function toAliased(findings: readonly Finding[], map: AliasMap): AliasedFinding[] {
   return findings
     .filter((f) => f.severity !== 'OK' && f.severity !== 'INSUFFICIENT_DATA')
-    .map((f) => ({
-      checkId: f.checkId,
-      category: f.category,
-      severity: f.severity,
-      store: f.storeId ? aliasOf(map, { kind: 'STORE', storeId: f.storeId }) : null,
-      subjects: f.subjects.map((s) => aliasOf(map, s)),
-      facts: f.facts.map((x) => ({ key: x.key, label: x.subject ? `${aliasOf(map, x.subject)} ${x.label}` : x.label, text: x.text })),
-    }));
+    .map((f) => {
+      const store = f.storeId ? aliasOf(map, { kind: 'STORE', storeId: f.storeId }) : null;
+      return {
+        checkId: f.checkId,
+        category: f.category,
+        severity: f.severity,
+        store,
+        platform: (store && map.stores[store]?.platformLabel) || null,
+        subjects: f.subjects.map((s) => aliasOf(map, s)),
+        facts: f.facts.map((x) => ({ key: x.key, label: x.subject ? `${aliasOf(map, x.subject)} ${x.label}` : x.label, text: x.text })),
+      };
+    });
 }
 
 /** 发送前的检查：文本中出现任何真实名称或 ID（2 个字以上）即返回命中项 */

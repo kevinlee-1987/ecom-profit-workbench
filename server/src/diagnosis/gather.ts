@@ -6,6 +6,7 @@ import { getFunnelView } from '../dashboard/services/funnel.js';
 import { getOverviewView } from '../dashboard/services/overview-view.js';
 import { products, variance } from '../profit/services/profit-query.service.js';
 import type { CheckInput, StoreCheckInput } from './types.js';
+import { displayLabel } from '../platforms/index.js';
 
 /**
  * 体检的输入（007 T022、research R2）：全部来自 006 的只读查询层，保证体检数字与看板一致。
@@ -34,7 +35,7 @@ function subContext(base: DashboardContext, storeId: string, range: { from: stri
   };
 }
 
-export async function gatherInputs(deps: DashboardDeps, tenantId: string, storeIds: readonly string[] | 'all', period: Period, compare: { from: string; to: string } | null, now: Date): Promise<{ input: CheckInput; storeIds: string[]; storeNames: Map<string, string>; rebuildingStoreIds: string[] }> {
+export async function gatherInputs(deps: DashboardDeps, tenantId: string, storeIds: readonly string[] | 'all', period: Period, compare: { from: string; to: string } | null, now: Date): Promise<{ input: CheckInput; storeIds: string[]; storeNames: Map<string, string>; storePlatforms: Map<string, string>; rebuildingStoreIds: string[] }> {
   const scope = await systemDashboardScope(deps, tenantId, storeIds === 'all' ? undefined : storeIds);
   const tenantScope = { tenantId };
   const visible = { visibleFrom: scope.visibleFrom, visibleDays: scope.visibleDays };
@@ -42,6 +43,8 @@ export async function gatherInputs(deps: DashboardDeps, tenantId: string, storeI
   const base: DashboardContext = { filter, clampedFrom: false, errors: [], scope, tenantScope, runs: await loadDashboardSnapshot(deps.db, tenantScope, scope.storeIds), visible, now };
   const window = period.days <= 7 ? 7 : 30;
   const names = new Map(scope.stores.map((s) => [s.id, s.name]));
+  // 店铺所在平台的显示名（009）：报告和发给模型的内容都保留平台
+  const platforms = new Map(scope.stores.map((s) => [s.id, displayLabel(s.platform, s.shopType)]));
 
   const stores: StoreCheckInput[] = [];
   for (const storeId of scope.storeIds) {
@@ -88,5 +91,5 @@ export async function gatherInputs(deps: DashboardDeps, tenantId: string, storeI
     });
   }
   const rebuildingStoreIds = scope.storeIds.filter((id) => base.runs[id]?.rebuilding);
-  return { input: { periodDays: period.days, hasCompare: compare !== null, stores }, storeIds: scope.storeIds, storeNames: names, rebuildingStoreIds };
+  return { input: { periodDays: period.days, hasCompare: compare !== null, stores }, storeIds: scope.storeIds, storeNames: names, storePlatforms: platforms, rebuildingStoreIds };
 }

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { runDiagnosis } from '../../../src/diagnosis/jobs/diagnosis-run.js';
 import { getRun } from '../../../src/diagnosis/repo/run.repo.js';
 import { startRun } from '../../../src/diagnosis/services/run.service.js';
+import { getRunView, listRunsView } from '../../../src/diagnosis/services/query.service.js';
 import type { Finding, Report } from '../../../src/diagnosis/types.js';
 import { tenantScope } from '../../../src/shared/tenant/scope.js';
 import { unbindStore } from '../../../src/tenancy/store.js';
@@ -34,6 +35,30 @@ describe('一键 AI 体检（007 US1）', () => {
     const texts = run.findings.flatMap((f) => f.facts.map((x) => x.text));
     for (const i of run.report.issues) for (const n of i.explanation.match(/-?[\d,]+(\.\d+)?%?/g) ?? []) expect(texts.some((t) => t.includes(n))).toBe(true);
     expect(run.report.period).toEqual({ from: '2026-09-20', to: '2026-09-26', compareFrom: '2026-09-13', compareTo: '2026-09-19' });
+  });
+
+  it('009：混合平台租户——报告的店铺带平台标识；发给模型的内容中店铺是代号、平台名保留', async () => {
+    const env = await seedDiagnosis();
+    const [s1, s2] = env.stores as [string, string];
+    await env.deps.db.store.updateMany({ where: { tenantId: env.tenantId, id: s1 }, data: { name: '拼多多一号店' } });
+    await env.deps.db.store.updateMany({ where: { tenantId: env.tenantId, id: s2 }, data: { name: '天猫旗舰店', platform: 'TAOBAO', shopType: 'TMALL' } });
+    const { deps, llm } = diagnosisDeps(env, { quota: allowAllQuota() });
+    const run = await diagnose(deps, env.tenantId);
+    expect(run.status).toBe('DONE');
+
+    const view = await getRunView(env.deps.db, tenantScope(env.tenantId), run.id);
+    expect('stores' in view ? view.stores : null).toEqual([
+      { name: '拼多多一号店', platformLabel: '拼多多' },
+      { name: '天猫旗舰店', platformLabel: '天猫' },
+    ]);
+    expect((await listRunsView(env.deps.db, tenantScope(env.tenantId), 1)).items[0]?.stores).toEqual([
+      { name: '拼多多一号店', platformLabel: '拼多多' },
+      { name: '天猫旗舰店', platformLabel: '天猫' },
+    ]);
+
+    const user = llm[0]?.requests[0]?.user ?? '';
+    expect(user).not.toMatch(/拼多多一号店|天猫旗舰店/);
+    expect(user).toContain('"platform":"拼多多"');
   });
 
   it('场景 3：第一次输出含裸数字 → 带失败原因重写一次 → 合格采用；两次都不合格 → 模板报告、VALIDATION_FAILED、仍扣次数', async () => {

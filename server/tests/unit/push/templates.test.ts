@@ -53,7 +53,10 @@ describe('推送消息模板（007 T014）', () => {
     });
     expect(d.split('\n').slice(0, 4)).toEqual(['**昨日经营摘要 2026-09-26**', '数据可能不完整：订单数据超过 24 小时未同步', '销售额 18,000.00 元｜综合利润 1,620.00 元（利润率 9.0%）', '亏钱计划 2 个，估算亏损 480.00 元']);
     expect(noticeTransfer('旗舰店', '2026-09-27T02:00:00Z')).toBe('店铺 旗舰店 已被转移到其他账号（2026-09-27 10:00）。如非本人操作，请联系客服。');
-    expect(noticeSyncStale('旗舰店', '订单报表', null)).toContain('上次成功：从未成功');
+    expect(noticeSyncStale('旗舰店', '订单报表', null, '拼多多')).toContain('上次成功：从未成功');
+    // 009：按店铺的平台提示登录哪个后台
+    expect(noticeSyncStale('天猫旗舰店', '订单报表', null, '天猫')).toContain('请检查插件和天猫后台登录状态');
+    expect(noticeSyncStale('天猫旗舰店', '订单报表', null, '天猫')).not.toContain('拼多多');
     expect(TEST_MESSAGE).toContain('已连通');
     expect(opsAlertMessage({ code: 'FORMAT_MISMATCH', reportKind: 'ORDER', fields: ['订单号'], storeCount: 3, count: 10, firstAt: '2026-09-27T01:00:00Z', lastAt: '2026-09-27T01:20:00Z' })).toBe(
       '**[FORMAT_MISMATCH] ORDER**\n字段：订单号｜受影响店铺 3 家｜累计 10 次\n首次 2026-09-27 09:00，最近 2026-09-27 09:20',

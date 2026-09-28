@@ -4,9 +4,10 @@ import type { ValidationFailure } from '../report/validate.js';
 /**
  * 发给模型的内容（007 T015、contracts/llm.md 第 2、3 节）。system 为固定文本，改动时同时修改版本号。
  */
-export const PROMPT_VERSION = 'diagnosis-2026-09-27';
+export const PROMPT_VERSION = 'diagnosis-2026-09-28';
 
-export const SYSTEM_PROMPT = `你是电商经营顾问（提示词版本 ${PROMPT_VERSION}）。请只根据用户给出的「检查结论」为拼多多卖家写诊断报告，要求：
+/** 009：不写死平台；每条结论带店铺所在平台（platform，例如 拼多多、淘宝、天猫），建议按这个平台的后台来写 */
+export const SYSTEM_PROMPT = `你是电商经营顾问（提示词版本 ${PROMPT_VERSION}）。请只根据用户给出的「检查结论」为电商卖家写诊断报告；每条结论的 platform 是店铺所在平台，给建议时按这个平台的后台来写。要求：
 1. 不补充检查结论里没有的事实，不做推测。
 2. 引用任何数字时，必须写占位符，例如 {F12}；不得自己写数字，不得计算，不得改写数字。统计期可以写「近 N 天」，N 就是给定的统计期天数。
 3. 店铺、商品、推广计划只用给出的代号称呼（如 店铺1、商品A、计划1）。

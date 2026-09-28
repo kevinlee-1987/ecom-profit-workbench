@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/client.js';
+import { storeList } from '../../lib/diagnosis-stores.js';
 
 /**
  * 体检报告（007 T026）：总体判断、按严重程度排列的问题（问题、依据、建议）、数据不足未检查的项目、统计期、生成方式。
@@ -19,6 +20,8 @@ interface Run {
   generator?: string;
   templateReason?: string | null;
   storeNames?: string[];
+  /** 009：店铺和平台（拼多多、淘宝、天猫） */
+  stores?: Array<{ name: string; platformLabel: string }>;
   rebuildingStoreNames?: string[];
   findings?: Array<{ facts: Fact[] }>;
   report?: {
@@ -87,7 +90,7 @@ export function ReportView({ runId }: { runId: string }) {
     <div className="space-y-4">
       <div className="rounded-lg border border-gray-200 bg-white p-4">
         <p className="text-xs text-gray-500">
-          {run.storeNames?.join('、')} · 统计期 {r.period.from}～{r.period.to}
+          {storeList(run.stores, run.storeNames)} · 统计期 {r.period.from}～{r.period.to}
           {r.period.compareFrom ? `，对比 ${r.period.compareFrom}～${r.period.compareTo}` : '（没有对比期）'} · 生成于 {new Date(r.generatedAt).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })}
         </p>
         <p className="mt-2 text-lg font-semibold text-gray-900">{r.summary}</p>
@@ -129,7 +132,7 @@ export function ReportView({ runId }: { runId: string }) {
           </ul>
         </div>
       )}
-      <p className="text-xs text-gray-400">建议仅供参考，系统不会修改你在拼多多后台的任何设置。</p>
+      <p className="text-xs text-gray-400">建议仅供参考，系统不会修改你在平台后台的任何设置。</p>
     </div>
   );
 }
