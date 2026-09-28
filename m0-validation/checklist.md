@@ -1,13 +1,22 @@
 # M0 实测清单
 
-**用途**：M0（第 1–2 周）要回答两个问题：
+**用途**：M0 要回答两个问题：
 1. **判断点**：卖家愿不愿意交出数据？利润算得对不对？
-2. **把设计里的假设换成事实**：002–005 的 spec 和 plan 中标了【M0】或「M0 校准」的地方都在这里。实测结果填进来后，再回写到对应的文件。
+2. **把占位值换成事实**：001–007 已按宪章 2.0.0 原则 VI 实现了不依赖实测的部分，凡是依赖拼多多真实报表、接口或账单的地方，代码里都是占位值并标了【M0 校准】或【M0 确认】。这些地方都列在下面，每项写明**代码现在的假设**和**确认后改哪里**。
 
-**判断点**（PRD）：至少 3 位卖家交出真实报表，并且认可 Excel 模板算出的利润；达不到就暂停，不写插件。
+**判断点**（PRD）：至少 3 位卖家交出真实报表，并且认可 Excel 模板算出的利润；达不到就暂停，重新评估需求。
 
-**完成方式**：每项勾选后，在「结果」一栏写上结论和证据（截图或样本文件名），再按「回写到」一栏更新 spec 或代码。
+**完成方式**：每项勾选后，在「结果」一栏写上结论和证据（截图或样本文件名）；全部结束后按第 J 节回写代码和文档。
 优先级：🔴 决定做不做、怎么做 · 🟠 决定口径是否正确 · 🟢 决定细节
+
+**建议安排（两周）**
+
+| 时间 | 做什么 | 说明 |
+|---|---|---|
+| 第 1 周前半 | **D 插件可行性**（自己的测试店铺即可） | 风险最大，D5 不成立时整个同步方式要改，越早知道越好 |
+| 第 1 周 | 约卖家（A1），同时整理 B、E 需要的样本清单 | 访谈时一并问 F 成本习惯 |
+| 第 2 周 | 收样本 → 脱敏 → B 报表格式、C 利润口径、A2/A3 Excel 模板验证 | C 的结论直接决定利润准不准 |
+| 第 2 周末 | H 判断点记录 | 通过后按 J 回写 |
 
 ---
 
@@ -28,8 +37,9 @@
 | A2 | Excel 模板算出的月利润，卖家认可（差异 ≤ 1%，对应 005 SC-001） | 复制 `m0-validation/profit-template.xlsx` 到 `samples/<卖家代号>/`，填入这位卖家一个完整月的数据，在「汇总」页填上卖家自己算的利润，看 A2 判定；记录差异来自哪些费用项 | |
 | A3 | 保本 ROI 和「亏钱计划」清单，卖家认可率 ≥ 80%（005 SC-005） | 在模板的「计划盈亏」页请卖家逐条填写「是否认可」，「汇总」页会算出认可率 | |
 | A4 | 卖家愿意为此付费吗？心理价位多少？ | 访谈中询问（PRD 中定价待定） | |
+| A5 | 看板原型卖家能不能看懂（可选） | 用 e2e 的测试数据启动看板给卖家看 1 分钟：能否说出亏钱最多的计划和建议目标 ROI（006 SC-001 的预演） | |
 
-**回写到**：PRD「目标与成功标准」；判断点结论写在本文件末尾。
+**回写到**：PRD「目标与成功标准」；判断点结论写在第 H 节。
 
 ---
 
@@ -37,53 +47,58 @@
 
 每类报表都要有样本：订单；资金明细；对账中心；推广的全站、搜索、场景三种；商品数据。
 
-| # | 确认什么 | 结果 | 回写到 |
-|---|---|---|---|
-| B1 | 文件格式（CSV 或 XLSX）、编码（UTF-8 / GBK / 带 BOM）、表头前有几行说明 | | 003 research R3 |
-| B2 | 每类报表的完整列名，找出 005 data-model 第 A 节每个字段对应哪一列 | | `packages/pdd-rules` 的 COLUMNS；003 T033、T044、T045、T049 |
-| B3 | 报表中有没有店铺 ID 或店铺名 | | ReportSpec 的 storeIdColumn（003 FR-005） |
-| B4 | 导出时间在文件的什么位置（说明行中还是文件名中） | | ReportSpec 的 exportedAt（003 R6） |
-| B5 | 订单状态、退款状态的全部取值，各对应哪种退款类型（发货前退款 / 仅退款 / 退货退款 / 部分退款） | | `adapters/pdd/refund-type-map.ts`、`order-status-map.ts`（003 T032） |
-| B6 | 订单报表有没有收货时间列？没有的话，用哪个状态加哪个时间来推算 | | 003 data-model 中的 receivedAtSource |
-| B7 | 订单报表有没有类目、商品名称、规格列 | | 003 data-model Order 中的 categoryId、productName、skuSpec |
-| B8 | 一个订单会不会有多个 SKU（多行） | | 005 spec Assumptions |
-| B9 | 金额的写法（千分位、负数怎么表示、是否带「元」） | | 003 parseMoney |
-| B10 | 资金明细中费用类型（rawType）的全部取值，每种对应哪个费用项（技术服务费 / 扣点 / 运费险 / 收入 / 其他） | | `adapters/pdd/bill-type-map.ts`（003 T042） |
+| # | 确认什么 | 代码现在的假设 | 结果 | 确认后改哪里 |
+|---|---|---|---|---|
+| B1 | 文件格式（CSV 或 XLSX）、编码（UTF-8 / GBK / 带 BOM）、表头前有几行说明 | CSV 与 XLSX 都支持，编码自动识别 UTF-8 / GBK | | 003 research R3；`server/src/ingest/core/readers.ts` |
+| B2 | 每类报表的完整列名，找出 005 data-model 第 A 节每个字段对应哪一列 | **全部留空**（不能猜） | | `packages/pdd-rules/src/index.ts` 的 `COLUMNS`；然后实现 003 T033、T044、T045、T049 的 ReportSpec |
+| B3 | 报表中有没有店铺 ID 或店铺名 | 未定 | | ReportSpec 的 storeIdColumn（003 FR-005） |
+| B4 | 导出时间在文件的什么位置（说明行中还是文件名中） | 未定；取不到时用插件上报的下载时间 | | ReportSpec 的 exportedAt（003 R6） |
+| B5 | 订单状态、退款状态的全部取值，各对应哪种退款类型（发货前退款 / 仅退款 / 退货退款 / 部分退款） | 订单：待支付、待发货、已发货、待收货、已签收、已收货、交易成功、已完成、已取消、交易关闭；退款：发货前退款、未发货退款、仅退款、退货退款、部分退款；认不出的退款按仅退款处理并告警 | | `server/src/adapters/pdd/order-status-map.ts`、`refund-type-map.ts`（003 T032） |
+| B6 | 订单报表有没有收货时间列？没有的话，用哪个状态加哪个时间来推算 | 有列用列；没有时「已收货」类状态取状态更新时间 | | `order-status-map.ts` 的 `resolveReceivedAt`；003 data-model receivedAtSource |
+| B7 | 订单报表有没有类目、商品名称、规格列 | 都是可选列 | | 003 data-model Order 的 categoryId、productName、skuSpec |
+| B8 | 一个订单会不会有多个 SKU（多行） | 按「订单号 + SKU」一行处理 | | 005 spec Assumptions |
+| B9 | 金额的写法（千分位、负数怎么表示、是否带「元」） | 去掉千分位和「元」「¥」，支持负号和括号负数 | | `server/src/ingest/core/` 的 parseMoney |
+| B10 | 资金明细中费用类型（rawType）的全部取值，每种对应哪个费用项 | 交易收入 / 订单收入 / 售后退款 / 退款 → 收入；技术服务费；类目扣点 / 扣点 → 佣金；运费险；其余记为「其他」并告警 | | `server/src/adapters/pdd/bill-type-map.ts`（003 T042） |
+| B11 | 订单报表里哪一列是「状态更新时间」（B6 推算收货时间要用） | 未定 | | `order-status-map.ts` 的 `resolveReceivedAt` 调用处 |
+| B12 | 最大的 XLSX 报表有多大；平台能否改导出 CSV | 流式读取失败时，20 MB 以内整份读入重试，更大的提示改用 CSV | | `server/src/ingest/core/readers.ts` 的 `XLSX_FALLBACK_MAX_BYTES` |
 
 ---
 
 ## C. 利润口径校准（005 利润引擎）🟠
 
-| # | 确认什么 | 怎么确认 | 结果 | 回写到 |
-|---|---|---|---|---|
-| C1 | 技术服务费的实际费率（默认假设为成交额的 0.6%） | 对照账单中的实扣金额 | | `adapters/pdd/fee-defaults.ts`（005 R9） |
-| C2 | 有没有类目扣点？哪些类目？ | 同上 | | 同上 |
-| C3 | 运费险怎么收（每单固定、按比例，还是由买家承担） | 同上 | | 同上 |
-| C4 | 「卖家实际收入」取订单报表的哪一列：商家券、平台券、平台补贴分别由谁承担 | 把订单金额和账单收入逐单对比 | | 005 data-model A1 中的 sellerIncome |
-| C5 | 退款后哪些平台费用会退还（技术服务费？运费险？） | 看退款订单的账单流水 | | 005 data-model F「预估售后损耗」 |
-| C6 | 账单流水能否通过订单号 100% 对应到订单；对不上的是哪几类 | 用样本跑一遍对账 | | 005 US3、FR-015 |
-| C7 | 结算周期：确认收货后多久出现在账单里 | 看样本的时间差 | | 005 US3 的说明 |
-| C8 | 推广报表中推广成交额的口径，与拼多多后台显示的 ROI 是否一致 | 抽 3 个计划手算 | | 005 FR-011 |
+| # | 确认什么 | 代码现在的假设 | 怎么确认 | 结果 | 确认后改哪里 |
+|---|---|---|---|---|---|
+| C1 | 技术服务费的实际费率 | 成交额 × 0.6% | 对照账单中的实扣金额 | | `server/src/adapters/pdd/fee-defaults.ts`（005 R9） |
+| C2 | 有没有类目扣点？哪些类目？ | 0（租户可按类目覆盖） | 同上 | | 同上 |
+| C3 | 运费险怎么收（每单固定、按比例，还是由买家承担） | 每单固定 0 元 | 同上 | | 同上 |
+| C4 | 「卖家实际收入」取订单报表的哪一列：商家券、平台券、平台补贴分别由谁承担 | 未定（列名等 B2） | 把订单金额和账单收入逐单对比 | | 005 data-model A1 sellerIncome；`packages/pdd-rules` 的 COLUMNS |
+| C5 | 退款后哪些平台费用会退还 | 技术服务费、类目扣点会退还；运费险不退 | 看退款订单的账单流水 | | `fee-defaults.ts` 的 `PDD_REFUNDABLE_FEE_KINDS`；005 data-model F |
+| C6 | 账单流水能否通过订单号 100% 对应到订单；对不上的是哪几类 | 对不上的记为店铺级费用 | 用样本跑一遍对账 | | 005 US3、FR-015 |
+| C7 | 结算周期：确认收货后多久出现在账单里 | 未定 | 看样本的时间差 | | 005 US3 的说明；看板「待结算」的提示文案 |
+| C8 | 推广报表中推广成交额的口径，与拼多多后台显示的 ROI 是否一致 | 实际 ROI = 推广成交额 ÷ 花费 | 抽 3 个计划手算 | | 005 FR-011 |
+
+C1–C3、C5 全部确认后，把 `fee-defaults.ts` 的 `PDD_FEE_DEFAULTS_CALIBRATED` 改为 `true`：看板和订单追溯里「默认值，待校准」的字样才会消失（宪章 2.0.0 原则 VI）。
 
 ---
 
 ## D. 插件可行性（002）🔴 **风险最大，优先做**
 
-在测试店铺（或卖家同意的店铺）中进行。录制的响应先删掉买家信息，再存到 `samples/pdd-responses/`。
+在测试店铺（或卖家同意的店铺）中进行。录制的响应先删掉买家信息，再存到 `samples/pdd-responses/`（002 T022 的适配器契约测试会读这个目录）。
 
-| # | 确认什么 | 结果 | 回写到 |
+| # | 确认什么 | 结果 | 确认后改哪里 |
 |---|---|---|---|
-| D1 | 拼多多商家后台和推广后台用到的**所有子域名** | | `adapters/pdd/hosts.ts`、manifest（002 R12） |
-| D2 | 当前登录店铺的 ID 和名称，从哪个接口或页面能拿到 | | `adapters/pdd/store.ts`（002 T018） |
+| D1 | 拼多多商家后台和推广后台用到的**所有子域名** | | 插件 manifest 的 host_permissions 与 allowlist（002 T002、R12） |
+| D2 | 当前登录店铺的 ID 和名称，从哪个接口或页面能拿到 | | `extension/src/adapters/pdd/store.ts`（002 T018） |
 | D3 | 怎么判断登录已过期（接口返回什么），重新登录的地址 | | `checkLogin`（002 T018） |
-| D4 | 每类报表的导出流程：发起导出的接口 → 如何查询是否生成 → 下载地址 | | `adapters/pdd/reports/*`（002 T022） |
+| D4 | 每类报表的导出流程：发起导出的接口 → 如何查询是否生成 → 下载地址 | | `extension/src/adapters/pdd/reports/*`（002 T022） |
 | D5 | **每类报表能否在插件后台直接请求成功**（带 Cookie、不打开页面）；如果不行，是缺少哪类参数 | | 各类报表的 transport（002 R3）。**这决定了能不能静默同步** |
 | D6 | 后台请求不行的报表，在后台标签页中发请求能否成功 | | 同上（PageTransport） |
 | D7 | 每类报表单次最多能导出几天，导出一次通常要等多久 | | maxRangeDays（002 R13）、超时时间 |
 | D8 | 平台的频率限制：多频繁会提示「操作过于频繁」 | | 002 R7 的重试间隔、R13 回填的间隔 |
-| D9 | 实时推广花费：推广后台页面自己调用的是哪个接口，是否只读，返回哪些字段 | | `adapters/pdd/realtime.ts`（002 T028） |
+| D9 | 实时推广花费：推广后台页面自己调用的是哪个接口，是否只读，返回哪些字段 | | `extension/src/adapters/pdd/realtime.ts`（002 T028） |
 | D10 | 紫鸟、AdsPower 当前的 Chromium 内核版本（要求 ≥ 116），能否加载离线插件包 | | 002 R1、T037 |
-| D11 | 大促期间一天的订单报表有多大（行数、MB） | | 002 T024 的拆分阈值 |
+| D11 | 大促期间一天的订单报表有多大（行数、MB） | | 002 T024 的拆分阈值；B12 |
+| D12 | 店铺 ID 能否被服务端验证归属：D2 拿到的店铺 ID 是否来自只有登录态才能访问的接口；是否有官方 API 或签名信息可以核对 | | 安全审查遗留项：目前服务端只能信任插件上报的 `platformStoreId`（001 contracts/http-api.md 的 stores/bind、002 contracts/server-api.md） |
 
 **D5 的结论要单独记下来**：如果所有报表都只能在打开的页面中导出，就要回到 002 spec 的 FR-016，和你确认要不要改同步方式。
 
@@ -91,18 +106,19 @@
 
 ## E. 个人信息与脱敏（002 / 003）🟠
 
-| # | 确认什么 | 结果 | 回写到 |
-|---|---|---|---|
-| E1 | 每类报表中所有含买家信息的列名（姓名、电话、地址，以及备注、留言等可能夹带信息的列） | | `packages/pdd-rules` 的 PII.bannedHeaders、STRIP（002 T006） |
-| E2 | 地址列的写法，能否稳定提取出省份（包括直辖市和自治区） | | `extractProvince`（002 T005） |
-| E3 | 手机号在报表中是明文还是脱敏形式（如 138****1234） | | PII.contentPatterns |
-| E4 | 用地址规则扫一遍商品标题等文本列，看误报率 | | 003 R5 的风险项 |
+| # | 确认什么 | 代码现在的假设 | 结果 | 确认后改哪里 |
+|---|---|---|---|---|
+| E1 | 每类报表中所有含买家信息的列名（姓名、电话、地址，以及备注、留言等可能夹带信息的列） | 插件本地去除的列**留空**；服务端按列名黑名单和内容规则扫描，命中即拒收 | | `packages/pdd-rules/src/index.ts` 的 `STRIP`、`packages/pdd-rules/src/pii.ts`（002 T006） |
+| E2 | 地址列的写法，能否稳定提取出省份（包括直辖市和自治区） | 未实现（002 T005） | | `packages/pdd-rules/src/province.ts` |
+| E3 | 手机号在报表中是明文还是脱敏形式（如 138****1234） | 两种都按手机号拦截 | | `pii.ts` 的内容规则 |
+| E4 | 用地址规则扫一遍商品标题等文本列，看误报率 | 同时出现「省/市」「区/县」「路/街/号/弄/村」才算详细地址 | | `pii.ts`（003 R5 的风险项） |
+| E5 | 县级市地址（没有「区、县」字样，如「浙江省义乌市稠城街道…」）要不要拦截 | 目前**不拦截** | | `pii.ts`；`packages/pdd-rules/tests/pii.test.ts` 中标了【M0 确认】的用例 |
 
 ---
 
 ## F. 成本表习惯（004）🟢
 
-| # | 确认什么 | 结果 | 回写到 |
+| # | 确认什么 | 结果 | 确认后改哪里 |
 |---|---|---|---|
 | F1 | 卖家有没有设置商家编码？覆盖率大概多少 | | 004 模板说明，以及「适用范围」的默认值 |
 | F2 | 同一商品的不同规格进价是否相同（验证商品级成本兜底有没有用） | | 004 FR-003 |
@@ -113,34 +129,56 @@
 
 ---
 
-## G. 样本的存放格式（供自动化测试使用）
+## G. 样本的存放格式（放进去后自动化测试会自动运行）
 
 ```text
 m0-validation/samples/
 ├── S1/
-│   ├── reports/                 # 脱敏后的四类报表原件
-│   ├── report-totals.json       # 每份报表的行数和金额合计（人工核对原报表得出）→ 003 T060
-│   ├── costs.xlsx               # 卖家的成本数据（脱敏后）
-│   └── expected.json            # 卖家认可的 Excel 模板结果 → 005 T034 金样本测试
+│   ├── reports/                 # 脱敏后的报表原件
+│   │   └── report-totals.json   # 每份报表的行数和金额合计（人工核对原报表）→ server/tests/golden/ingest.test.ts（003 SC-002）
+│   ├── inputs.json              # 利润计算的输入 → server/tests/golden/m0.test.ts（005 SC-001、SC-002）
+│   ├── expected.json            # 卖家在 Excel 模板里认可的结果 → 同上
+│   └── costs.xlsx               # 卖家的成本数据（脱敏后，供 004 参考）
 ├── S2/ …
 └── pdd-responses/               # 删掉买家信息后录制的拼多多接口响应 → 002 T022 适配器契约测试
 ```
 
-`expected.json` 的建议结构：
+`report-totals.json`：
 
 ```json
-{ "store": "S1", "month": "2026-09",
-  "orders": [{ "orderNo": "...", "estimatedProfit": "12.34", "actualProfit": "11.90" }],
-  "monthlyTotals": { "income": "...", "estimatedProfit": "...", "actualProfit": "..." },
-  "breakeven": [{ "productId": "...", "breakevenRoi": "4.00" }],
-  "lossPlans": [{ "planId": "...", "sellerAgrees": true }] }
+{ "order-2026-09.csv": { "kind": "ORDER", "rows": 1284, "amountField": "sellerIncome", "amountTotal": "12345.67" },
+  "promo-search-2026-09.xlsx": { "kind": "PROMO", "subKind": "SEARCH", "rows": 310, "amountField": "spend", "amountTotal": "4567.80" } }
 ```
 
-`report-totals.json` 的建议结构：
+`inputs.json`、`expected.json` 的完整格式见 `server/src/profit/README.md`「金样本」一节。要点：
+- `expected.json` 的 `orders` 是卖家认可的每单预估利润，`monthTotal` 是店铺月合计（不含缺成本订单），可选的 `settlementNet` 是平台账单上每笔订单的结算净额
+- 断言：月合计差异 ≤ 1%，逐单差异 ≤ 0.01 元的订单占比 ≥ 99%；结算净额逐单一致
 
-```json
-{ "reports": [{ "file": "reports/order-2026-09.csv", "kind": "ORDER", "rows": 1284, "amountSum": { "sellerIncome": "..." } }] }
-```
+运行：`pnpm --filter @pdd-profit/server exec vitest run --project golden`（没有样本或报表规格还没实现时打印 SKIPPED）。
+
+---
+
+## I. 体检阈值（007）🟢 可放到 M2 内测时做
+
+阈值是初始默认值，用真实数据看「会不会报得太多或太少」再调。现在的值在 `server/src/diagnosis/thresholds.ts`：
+
+| 检查项 | 现在的阈值 |
+|---|---|
+| 综合利润下降 | 比对比期降 20% 为中风险，50% 为高风险 |
+| 亏损商品 | 亏损合计达到销售额 5% 为高风险 |
+| 成本覆盖率 | 低于 95% 为中风险，低于 80% 为高风险 |
+| 支付转化偏低 | 访客 ≥ 100，且低于店铺水平的 50% |
+| 支付转化率下降 | 相对下降 20% |
+| 退款率偏高 | 订单 ≥ 20，且高于店铺水平 1.5 倍并多出 5 个百分点；2 倍为高风险 |
+| 退款率上升 | 上升 3 个百分点 |
+| 费用预估偏差 | 差额 ≥ 50 元，且偏差 10% 为中风险、30% 为高风险 |
+
+| # | 确认什么 | 结果 |
+|---|---|---|
+| I1 | 用每位卖家的数据跑一次体检，每份报告的问题条数是否合理（太多卖家会忽略，太少没价值） | |
+| I2 | 卖家认为「确实是问题」的比例 | |
+
+**确认后改哪里**：`thresholds.ts`、`specs/007-ai-diagnosis-push/contracts/checks.md`、`tests/unit/diagnosis/checks.test.ts`（007 T055）。
 
 ---
 
@@ -149,7 +187,25 @@ m0-validation/samples/
 - 日期：
 - 交出数据的卖家数量：　／ 认可利润的卖家数量：
 - D5（插件能否静默同步）的结论：
+- D12（店铺归属能否验证）的结论：
 - 结论：☐ 通过，进入 M1　☐ 不通过，原因：
 - 需要修改 spec 的项（列出编号）：
 
-通过后：把 B、C、D、E、F 的结果回写到对应文件，再对受影响的功能跑一次 `/speckit-analyze`，然后从 005 Phase 1 开始执行 `/speckit-implement`。
+---
+
+## J. 通过后怎么回写（按顺序）
+
+1. **填占位值**（每改一处，同步改对应的单元测试 fixture）
+   - 报表列名：`packages/pdd-rules/src/index.ts` 的 `COLUMNS`、`STRIP`（B2、E1）
+   - 状态与账单类型映射：`server/src/adapters/pdd/order-status-map.ts`、`refund-type-map.ts`、`bill-type-map.ts`（B5、B10、B11）
+   - 费率：`server/src/adapters/pdd/fee-defaults.ts`，全部确认后 `PDD_FEE_DEFAULTS_CALIBRATED = true`（C1–C5）
+   - 个人信息规则：`packages/pdd-rules/src/pii.ts`（E3–E5）
+2. **实现 M0 前被门控的任务**
+   - 003：T030、T031、T033（订单）、T043–T045（账单、推广）、T049（商品）——拼多多 ReportSpec 与 fixture，`registerPddReports` 注册后金样本测试自动生效
+   - 002：浏览器插件全部任务（T001–T040），适配器按 D 节结论实现；D5 不成立时先改 002 spec 再实现
+   - 001：T058 最后一项（002 T042 插件端到端）
+   - 007：T055 体检阈值（第 I 节）
+3. **验证**
+   - `pnpm --filter @pdd-profit/server exec vitest run --project golden`：报表行数、金额合计 100% 一致；利润月合计差异 ≤ 1%
+   - `pnpm -r lint`、`pnpm -r typecheck`、全部单元与集成测试、`pnpm --filter @pdd-profit/web e2e`
+4. **同步文档**：改动涉及的 spec、data-model、research，以及 `docs/PRD.md`「利润口径与成本模型」一节（本地版和线上版）；对受影响的功能跑一次 `/speckit-analyze`
