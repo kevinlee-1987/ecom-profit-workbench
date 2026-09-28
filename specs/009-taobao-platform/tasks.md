@@ -12,7 +12,7 @@ description: "Task list for 009-taobao-platform"
 
 **⛔ 执行门控**：
 - **排期**：PRD 路线图把淘宝适配放在第三阶段，什么时候开始由用户决定。
-- **Phase 1–6 与 T041**：平台通用化，不依赖淘宝实测，只用测试平台、测试适配器和模拟淘宝后台。
+- **Phase 1–6 与 T041**：平台通用化，不依赖淘宝实测，也不依赖拼多多 M0（宪章允许 M0 前做框架类工作）；属于 PRD 路线图第三阶段，排期由用户决定。只用测试平台、测试适配器和模拟淘宝后台。
 - **Phase 7（标【M0】）**：淘宝适配器、淘宝报表规则、淘宝与天猫的口径。要等淘宝版 M0 用 3 家以上真实店铺确认（research R12，宪章原则 VI）；在那之前不能用猜测值实现。
 
 **依赖的现有功能**：001（店铺、绑定、转移）、002（插件引擎）、003（入库）、005（利润引擎）、006（看板）、007（体检推送）都已实现。
@@ -68,8 +68,12 @@ description: "Task list for 009-taobao-platform"
   - `taobao.ts` 先只有 `label`、`shopTypes`；以下字段为空或占位并标【M0】，由 T035 填写：
     - `subKinds`（各类别为空数组，即没有子类）
     - `planTypes`
-    - `profit()`：未校准时抛「淘宝口径尚未配置」
-    - `registerReports`
+    - `profit()`：返回占位口径，淘宝店、天猫店相同，都标【M0 校准】，淘宝测试店可以走完利润计算：
+      - 费率默认值为空，全部标未校准
+      - 账单类型一律归入「未匹配流水」
+      - 可退还的平台费为空
+    - `feeLabel()`：用通用名称（与拼多多相同的费用项名称）
+    - `registerReports`：不注册任何报表规格
 - [ ] T006 用注册表替换写死的拼多多差异，依赖 T005：
   - `server/src/ingest/services/upload.service.ts` 的 `SUB_KINDS`：按绑定的平台校验子类；门店不一致的提示改为不带平台名
   - `server/src/ingest/core/rows.ts` 的 `PlanType`、`server/src/profit/core/schemas.ts` 的计划类型：改为字符串，校验交给注册表
@@ -80,7 +84,11 @@ description: "Task list for 009-taobao-platform"
 - [ ] T007 [P] 编写 `server/tests/integration/ingest/registry-platform.test.ts`：
   - 用 `registerTestPlatform` 注册一个测试平台，它的 ORDER 规格与拼多多的 ORDER 规格同时存在；两个平台的批次各自用各自的规格解析
   - 同一平台按店铺类型注册覆盖规格时，天猫店的批次用覆盖规格，淘宝店用平台规格
-- [ ] T008 修改 `server/src/ingest/registry.ts`（键为 `平台[:店铺类型]:类别:子类`，查找时先带店铺类型、再不带）、`server/src/ingest/jobs/process.ts`、`server/src/ingest/jobs/reparse.ts`（传入 `batch.platform`、`batch.shopType`），以及 `upload.service.ts`（创建批次时从绑定复制 `shopType`），依赖 T003、T007
+- [ ] T008 修改以下文件，依赖 T003、T007：
+  - `server/src/ingest/registry.ts`：键为 `平台[:店铺类型]:类别:子类`，查找时先带店铺类型、再不带
+  - `server/src/ingest/jobs/process.ts`、`server/src/ingest/jobs/reparse.ts`：传入 `batch.platform`、`batch.shopType`
+  - `upload.service.ts`：创建批次时从绑定复制 `shopType`
+  - 入库过程中的告警（格式不符、未知列、个人信息拒收、解析失败）带上平台和店铺类型（FR-020）；在 T007 的测试中断言
 - [ ] T009 [P] 编写 `server/tests/integration/profit/fee-override-platform.test.ts`，先确认在现有代码下失败：
   - 给拼多多设一条全租户费率覆盖，测试平台的店铺利润不受影响（research R6 的平台过滤修复）
   - 给某个店铺类型设覆盖，只影响这个类型的店
@@ -105,7 +113,7 @@ description: "Task list for 009-taobao-platform"
 - [ ] T012 [P] [US1] 编写 `server/tests/integration/tenancy/bind-platform.test.ts`（contracts/api-changes.md §1）：
   - 绑定淘宝店、天猫店：带 shopType，列表中有 `platformLabel`
   - 淘宝不带 shopType、带不合法的 shopType、拼多多带 shopType：都返回 400
-  - 类型变了：409 `SHOP_TYPE_CHANGED`
+  - 已有有效绑定、类型变了：409 `SHOP_TYPE_CHANGED`；解绑原店后重新绑定成功，生成新店，原店的历史数据不变
   - 套餐上限按全部平台合计
   - 转移沿用冷却期规则
   - `store.bound`、`store.transferred` 事件带上平台和店铺类型
@@ -125,7 +133,7 @@ description: "Task list for 009-taobao-platform"
     - `bindingFor(platform, platformStoreId)` 按平台加店铺 ID 查找
     - `bind`、`transfer` 发送适配器的平台和识别到的 shopType
 
-  同时补充 `extension/tests/unit/binding.test.ts`：两个平台出现相同的店铺 ID 时不会串。
+  同时新建 `extension/tests/unit/binding.test.ts`：两个平台出现相同的店铺 ID 时不会串。
 
 **Checkpoint**：服务端和插件都能绑定淘宝平台的店。
 
@@ -145,6 +153,7 @@ description: "Task list for 009-taobao-platform"
 - [ ] T017 [P] [US2] 新建淘宝测试适配器 `extension/src/adapters/mock-taobao/index.ts`：
   - 对接 T016；推广类的 `loginScope = 'alimama'`，其余为 `'seller'`
   - `detectStore` 返回 shopType
+  - 四类报表都不带子类（M0 前淘宝平台没有子类，服务端按平台注册表校验）；`fetchRealtimePromo` 返回 `null`（不支持）
   - 只在 development / e2e 构建中注册，生产包中没有它的代码
   - `wxt.config.ts` 的 e2e 构建加上模拟淘宝后台的域名
 - [ ] T018 [P] [US2] 编写插件单元测试 `extension/tests/unit/multi-platform.test.ts`（同时注册拼多多和淘宝两个测试适配器）：
@@ -192,6 +201,7 @@ description: "Task list for 009-taobao-platform"
   - 淘宝卖家中心登录过期：只有淘宝提醒，拼多多照常
   - 阿里妈妈登录过期：只有推广跳过
   - `RISK_CONTROL`：面板提示去后台验证，点「重试」后恢复
+  - 淘宝店绑定后开始回填，面板显示回填进度（FR-016）
 
 **Checkpoint**：同一个浏览器里两个平台同时工作，互不影响。
 
@@ -207,6 +217,7 @@ description: "Task list for 009-taobao-platform"
   - 一笔两行的订单：账单流水按两行的成交收入比例分摊（最大余数法），两行利润之和等于整单
   - 流水能按子订单号对上时直接对应，不分摊
   - 只有一行的订单（拼多多）结果与改动前完全一致
+  - 同一个商家编码同时出现在拼多多店和淘宝店的订单中，两边都匹配到这条成本，按生效日期取值（FR-025）；补在 `server/tests/unit/profit/match-cost.test.ts`
 - [ ] T026 [US4] 订单行（research R5），依赖 T003、T025：
   - `server/src/ingest/writers.ts`、`server/src/ingest/repo/order.sql.ts`：`lineNo` 写入与去重
   - `ReportSpec` 可以提供子订单号列，没有时为空字符串
@@ -235,6 +246,7 @@ description: "Task list for 009-taobao-platform"
     - 平台筛选后数字正确
     - 店铺选择器有平台标识
     - 订单追溯显示两行订单
+    - 平台筛选切换后 2 秒内显示结果（SC-006，门槛做法与现有看板首屏用例相同）
 
 **Checkpoint**：一个租户在同一个看板里看两个平台的店。
 
@@ -285,11 +297,11 @@ description: "Task list for 009-taobao-platform"
   - `bill-type-map.ts`、`refund-type-map.ts`、`order-status-map.ts`
 
   填写 `server/src/platforms/taobao.ts` 的 `subKinds`、`planTypes`、`profit()`、`feeLabel()`；按需在 `server/src/profit/core/types.ts` 的 `FEE_KINDS` 中增加淘宝费用项（data-model §E）。
-- [ ] T036 [US3] 【M0】实现淘宝的报表规格 `server/src/adapters/taobao/reports/*.ts`：子订单号列、订单级优惠的分摊依据、阿里妈妈多店数据的过滤。同时编写 `server/tests/unit/adapters/taobao/*.test.ts`（脱敏样本，不进 git；合成的 fixture 进 git）。
+- [ ] T036 [US3] 【M0】实现淘宝的报表规格 `server/src/adapters/taobao/reports/*.ts`：子订单号列、订单级优惠的分摊依据、阿里妈妈多店数据的过滤；推广报表标明成交额的统计口径和归因周期（FR-024）。同时编写 `server/tests/unit/adapters/taobao/*.test.ts`（脱敏样本，不进 git；合成的 fixture 进 git）。
 - [ ] T037 [US3] 【M0】用淘宝版 M0 的脱敏样本测打码姓名规则的误报率，结果记录在 `m0-validation/`；需要调整时同时升级两个平台的规则版本。
 - [ ] T038 [US3] 【M0】新增淘宝和天猫的利润金样本 `server/tests/golden/taobao/`：3 家以上真实店铺的月度利润，与 Excel 模板的结果差异不超过 1%（SC-004）。
 - [ ] T039 [US3] 【M0】`extension/src/adapters/hosts.ts` 加入淘宝域名；更新 `extension/tests/unit/manifest.test.ts`，只增加淘宝相关的具体域名。`extension/tests/unit/allowlist.test.ts` 覆盖淘宝适配器，并断言没有生意参谋的市场、行业、竞品页面（FR-012）。
-- [ ] T040 [US3] 【M0】在 `extension/src/entrypoints/background.ts` 中注册淘宝适配器；按 quickstart §2 在 Chrome 和一个指纹浏览器中人工验收，结果记录到本文件末尾。
+- [ ] T040 [US3] 【M0】在 `extension/src/entrypoints/background.ts` 中注册淘宝适配器；按 quickstart §2 在 Chrome 和一个指纹浏览器中人工验收，并给一家新绑定淘宝店的 90 天回填计时（SC-007）；结果记录到本文件末尾。
 
 ---
 

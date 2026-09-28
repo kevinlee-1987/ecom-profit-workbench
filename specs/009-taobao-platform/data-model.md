@@ -14,7 +14,10 @@
 | **shopType** | string? | 淘宝平台必填：`TAOBAO`（淘宝店）\| `TMALL`（天猫店）；拼多多为空。由插件识别，绑定后不可修改 |
 
 - 唯一约束不变：`(platform, platformStoreId)` 在 status = ACTIVE 时唯一（部分唯一索引 `Store_active_unique`，迁移中手写，不由 Prisma 管理）。
-- 重新绑定（同一租户、同一平台店铺 ID）和转移时，`shopType` 以本次识别的为准。与原值不同时拒绝：返回 409 `SHOP_TYPE_CHANGED`，提示按新店处理。
+- 重新绑定（同一平台店铺 ID 已有有效绑定）和转移时，如果本次识别的 `shopType` 与已有绑定不同，拒绝并返回 409 `SHOP_TYPE_CHANGED`：
+  - 提示卖家先在网页上解绑原来的店，再重新绑定
+  - 解绑后原店保留历史数据；重新绑定生成新的店铺记录，带新的店铺类型，按新店回填
+  - 不在原记录上直接改类型：历史订单的费用口径要保持当时的类型
 
 ### A2. Order（003）——新增 lineNo
 

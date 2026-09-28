@@ -14,7 +14,7 @@
 - `shopType`：
   - 淘宝平台必填，拼多多不能带。
   - 不是该平台允许的取值时返回 400 `VALIDATION`。
-- 这家店以前绑定过、类型不同时返回 409 `SHOP_TYPE_CHANGED`（data-model A1）。
+- 这家店已有有效绑定、但类型不同时，返回 409 `SHOP_TYPE_CHANGED`，message 为「店铺类型已变化，请先在网页上解绑原来的店，再重新绑定」（data-model A1）。解绑后可以正常绑定。
 - 其他响应不变：200、409 `BOUND_TO_OTHER_TENANT`、409 `TRANSFER_COOLDOWN`、403 `PLAN_LIMIT`、429、403 `DEVICE_REQUIRED`。
 
 `POST /api/stores/transfer`、运营后台 `POST /api/admin/store-transfers`：`platform` 放宽同上；转移时带上 `shopType`。
