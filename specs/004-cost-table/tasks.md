@@ -234,7 +234,8 @@ spec 的 SC-004 要求调价、修正、删除的影响范围 100% 符合定义�
 - [X] T044 [P] 编写 `server/src/costs/README.md`：说明模板格式契约、FR-009 的日期规则、调价与修正的区别、事件中受影响日期的计算规则
 - [X] T045 001 落地后，把 `AllowAllPermissionChecker` 替换为基于角色的实现，并把 `MissingCostProvider` 替身换成 005 的真实实现（上线前必须完成）。2026-09-27：`MissingCostProvider` 已换成 005 的 `profitMissingCostProvider`（web 与 worker 都已接入）；权限默认用 001 的 `MembershipPermissionChecker`（001 T058 完成），VIEWER 调用 cost.write 接口返回 403 由 `web/tests/api/write-endpoints-guarded.test.ts` 覆盖
 - [ ] T046 按 `specs/004-cost-table/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾；另外人工计时一次：200 个 SKU 的店铺，从下载模板到确认导入完成（不含填写成本的时间）不超过 5 分钟（SC-001）
-- [ ] T047 运行 `/code-review high` 和 `/security-review`（本功能涉及租户数据和写接口），修复发现的问题；如果口径有变化，同步更新 004 和 005 的相关文档，以及 `docs/PRD.md`「利润口径与成本模型」一节
+- [X] T047 运行 `/code-review high` 和 `/security-review`（本功能涉及租户数据和写接口），修复发现的问题；如果口径有变化，同步更新 004 和 005 的相关文档，以及 `docs/PRD.md`「利润口径与成本模型」一节
+  - 2026-09-27/28：已由 `/code-review high`（ded7bbb..8171ce8，覆盖本功能全部代码，10 条问题已修复：bf359cb、3e335b4）和按模块并行的安全审查（ded7bbb..3e335b4，采集与成本方向未发现可利用漏洞；全局 2 条已修复：7b97a3e）完成；口径无变化，无需同步文档
 
 ---
 

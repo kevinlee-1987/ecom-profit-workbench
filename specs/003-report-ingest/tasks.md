@@ -287,7 +287,8 @@ description: "Task list for 003-report-ingest"
 - [X] T061 [P] 编写 `server/src/ingest/README.md`（新增或修改报表规格的步骤、ruleVersion 的升级规则、M0 校准点，并注明：批次上的 eventEmittedAt 是一套独立的 outbox，以后可以迁移到 004 的共享 OutboxEvent 表）和 `docs/deploy.md`（web 与 worker 必须同机并共享 `/data/incoming`；COS 香港 bucket 设为私有；密钥管理；替身必须在上线前替换）
 - [X] T062 001/002 落地后，替换 `SessionResolver`、`StoreBindingLookup`、`AllowAllQuotaChecker`、`AdminAuth` 四个替身，并补充对应的集成测试（上线前必须完成）。2026-09-27：由 001 T058 完成——会话解析、店铺绑定、配额用正式实现；运营方鉴权改为运营方会话 + TOTP，开发令牌只在非生产且设置 ADMIN_TOKEN 时启用；`tests/integration/auth/no-stubs.test.ts` 验证生产配置下没有替身
 - [X] T063 按 `specs/003-report-ingest/quickstart.md` 的第 1–3 节逐项验证，把结果记录到本文件末尾
-- [ ] T064 运行 `/code-review high` 和 `/security-review`（本功能涉及上传、个人信息和租户数据），修复发现的问题；如果口径有变化，同步更新 003 的 spec、data-model、research，以及 005 data-model 第 A 节和 `docs/PRD.md`
+- [X] T064 运行 `/code-review high` 和 `/security-review`（本功能涉及上传、个人信息和租户数据），修复发现的问题；如果口径有变化，同步更新 003 的 spec、data-model、research，以及 005 data-model 第 A 节和 `docs/PRD.md`
+  - 2026-09-27/28：已由 `/code-review high`（ded7bbb..8171ce8，覆盖本功能全部代码，10 条问题已修复：bf359cb、3e335b4）和按模块并行的安全审查（ded7bbb..3e335b4，采集与成本方向未发现可利用漏洞；全局 2 条已修复：7b97a3e）完成；口径无变化，无需同步文档
 
 ---
 
