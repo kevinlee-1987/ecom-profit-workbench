@@ -1,0 +1,68 @@
+import { browser } from 'wxt/browser';
+import type { AuthState, BackfillProgress, SchedulerState, StoreBinding, StoreLockEntry, SyncJob } from './types';
+import { EMPTY_SCHEDULER } from './types';
+
+/**
+ * chrome.storage 的类型化封装（002 T007）。
+ * - local：令牌、绑定缓存、任务表、调度状态、回填进度
+ * - session：店铺锁（浏览器重启后自动清空）
+ * 任务表按 jobId 存在一个键里：状态迁移「先写入再返回」（jobs.ts），Service Worker 被回收后从这里继续。
+ */
+interface LocalShape {
+  auth: AuthState | null;
+  bindings: StoreBinding[];
+  jobs: Record<string, SyncJob>;
+  scheduler: SchedulerState;
+  backfill: BackfillProgress[];
+}
+interface SessionShape {
+  locks: Record<string, StoreLockEntry>;
+}
+
+const LOCAL_DEFAULTS: LocalShape = { auth: null, bindings: [], jobs: {}, scheduler: EMPTY_SCHEDULER, backfill: [] };
+const SESSION_DEFAULTS: SessionShape = { locks: {} };
+
+export async function getLocal<K extends keyof LocalShape>(key: K): Promise<LocalShape[K]> {
+  const r = await browser.storage.local.get(key);
+  return (r[key] as LocalShape[K] | undefined) ?? structuredClone(LOCAL_DEFAULTS[key]);
+}
+
+export async function setLocal<K extends keyof LocalShape>(key: K, value: LocalShape[K]): Promise<void> {
+  await browser.storage.local.set({ [key]: value });
+}
+
+export async function getSession<K extends keyof SessionShape>(key: K): Promise<SessionShape[K]> {
+  const r = await browser.storage.session.get(key);
+  return (r[key] as SessionShape[K] | undefined) ?? structuredClone(SESSION_DEFAULTS[key]);
+}
+
+/**
+ * 同一个 Service Worker 内对同一个键的「读 → 改 → 写」串行执行，避免并发的两个迁移互相覆盖。
+ * chrome.storage 没有事务；只有这一个 Service Worker 写这些键（弹出面板只发消息），进程内串行就够了。
+ */
+const chains = new Map<string, Promise<unknown>>();
+export function serialized<T>(key: string, fn: () => Promise<T>): Promise<T> {
+  const prev = chains.get(key) ?? Promise.resolve();
+  const next = prev.then(fn, fn);
+  chains.set(
+    key,
+    next.catch(() => undefined),
+  );
+  return next;
+}
+
+export function updateLocal<K extends keyof LocalShape>(key: K, fn: (v: LocalShape[K]) => LocalShape[K] | Promise<LocalShape[K]>): Promise<LocalShape[K]> {
+  return serialized(`local:${key}`, async () => {
+    const v = await fn(await getLocal(key));
+    await setLocal(key, v);
+    return v;
+  });
+}
+
+export function updateSession<K extends keyof SessionShape>(key: K, fn: (v: SessionShape[K]) => SessionShape[K]): Promise<SessionShape[K]> {
+  return serialized(`session:${key}`, async () => {
+    const v = fn(await getSession(key));
+    await browser.storage.session.set({ [key]: v });
+    return v;
+  });
+}

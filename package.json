@@ -14,7 +14,9 @@
     "onlyBuiltDependencies": [
       "@prisma/engines",
       "prisma",
-      "msgpackr-extract"
+      "msgpackr-extract",
+      "esbuild",
+      "spawn-sync"
     ]
   }
 }

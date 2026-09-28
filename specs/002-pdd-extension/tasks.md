@@ -14,6 +14,10 @@ description: "Task list for 002-pdd-extension"
 **⛔ 执行门控**（宪章 2.0.0 原则 VI）：M0 判断点通过前**不执行**。平台适配器的采集方式取决于 M0 清单 D5「后台能否静默导出」，标注【M0 确认】的任务（T006、T022、T028、T037、T040、T044）依赖真实后台；本功能整体排在 M0 之后。
 标【M0】的任务，要先用真实店铺确认后才能填写适配器细节；在那之前，只能对着 mock-pdd 开发。
 
+**2026-09-28 门控调整**（宪章 2.0.0 原则 VI，用户确认开始插件框架）：M0 前执行与平台无关的部分——同步引擎（存储、任务状态机、请求方式、脱敏引擎、上传、调度、回填、状态）、弹出面板、测试基础设施（mock-pdd 与对接它的**测试适配器** `extension/src/adapters/mock/`（只在 development / e2e 构建中注册，不是拼多多适配器））。
+仍然等 M0：T006（STRIP 列名）、T018 中拼多多的 hosts / endpoints / detectStore、T022、T028、T037、T040 的【M0】清单、T043 中依赖真实后台的项。
+001 已落地：插件直接对接真实的 `/extension/connect`、设备令牌和绑定接口（T042 随 US1 一并完成，不再写 fake-001）；003 的远程配置、实时推广、错误上报、同步轮次接口也已存在。
+
 **前置依赖**：
 - 005 T001（pnpm workspace）
 - 003 T018、T019（`packages/pdd-rules` 的列名和个人信息规则）
@@ -32,17 +36,21 @@ description: "Task list for 002-pdd-extension"
 
 ## Phase 1: Setup
 
-- [ ] T001 创建 `extension/` 包，在 `pnpm-workspace.yaml` 中登记。使用 WXT、React、TypeScript（`strict`、`noUncheckedIndexedAccess`），脚本包括 `dev`、`build`、`zip`（Chrome、Edge 和离线包）、`test`、`test:e2e`。版本先用 Context7 核对后锁定（research R1）
-- [ ] T002 [P] 编写 `extension/wxt.config.ts` 中的 manifest（research R12）：
+- [X] T001 创建 `extension/` 包，在 `pnpm-workspace.yaml` 中登记。使用 WXT、React、TypeScript（`strict`、`noUncheckedIndexedAccess`），脚本包括 `dev`、`build`、`zip`（Chrome、Edge 和离线包）、`test`、`test:e2e`。版本先用 Context7 核对后锁定（research R1）
+  - 2026-09-28：WXT 0.21.4、React 19.3、SheetJS 0.20.3（官方 CDN 包，npm 上的 0.18.5 有已知漏洞）；构建输出 `extension/build/`；开发、e2e 构建带固定公钥，插件 ID 固定（tests/e2e/dev-extension-key.json）
+- [X] T002 [P] 编写 `extension/wxt.config.ts` 中的 manifest（research R12）：
   - `permissions` 只有 `["storage", "alarms", "scripting"]`
   - `host_permissions` 来自 `extension/src/adapters/pdd/hosts.ts`【M0 确认具体子域名】，另加 API 域名（环境变量 `VITE_API_ORIGIN`）
   - `externally_connectable.matches` 只包含 web 的域名
   - `minimum_chrome_version: "116"`
   - 不包含 `downloads`、`tabs`、`cookies`、`notifications`、`<all_urls>`
+  - 生产构建没有 VITE_API_ORIGIN 时拒绝构建；host_permissions 中拼多多域名等 M0（src/adapters/hosts.ts 为空）；manifest.test.ts 实际构建生产和 e2e 两种模式后断言
 
   同时编写 `extension/tests/unit/manifest.test.ts`，读取构建出的 manifest，断言权限集合与上面完全一致（FR-020）
 - [ ] T003 [P] 创建 `extension/vitest.config.ts` 和 `extension/playwright.config.ts`（加载 `build/chrome-mv3` 这个未打包的插件；启动 mock-pdd、fake-001 和 003 测试服务端作为 webServer）
-- [ ] T004 [P] 在 `extension/eslint.config.js` 中配置规则：禁止 `any`；禁止使用 `chrome.downloads`；只允许 `src/core/transport.ts` 调用 `fetch`（适配器必须通过 transport 发请求，这样才能统一核对允许调用的接口清单）；禁止直接使用 `console.*`，只允许 `src/core/log.ts`。同时实现 `extension/src/core/log.ts`：只输出白名单字段 `{event, storeId, kind, subKind, state, code, attempts, rowCount, durationMs}`，其他字段一律丢弃，保证报表内容和买家信息不会出现在控制台日志里；并编写 `extension/tests/unit/log.test.ts`
+  - 2026-09-28：vitest.config.ts 已完成；playwright.config.ts 随 US1 的端到端测试编写
+- [X] T004 [P] 在 `extension/eslint.config.js` 中配置规则：禁止 `any`；禁止使用 `chrome.downloads`；只允许 `src/core/transport.ts` 调用 `fetch`（适配器必须通过 transport 发请求，这样才能统一核对允许调用的接口清单）；禁止直接使用 `console.*`，只允许 `src/core/log.ts`。同时实现 `extension/src/core/log.ts`：只输出白名单字段 `{event, storeId, kind, subKind, state, code, attempts, rowCount, durationMs}`，其他字段一律丢弃，保证报表内容和买家信息不会出现在控制台日志里；并编写 `extension/tests/unit/log.test.ts`
+  - fetch 只允许 core/transport.ts（平台）和 core/api-client.ts（本产品服务端）；禁止 downloads API；日志白名单字段见 core/log.ts
 
 ---
 
@@ -50,42 +58,49 @@ description: "Task list for 002-pdd-extension"
 
 **Purpose**: 共享规则包中的脱敏部分、本地存储、适配器接口、任务状态机、请求方式、脱敏与自检、API 客户端、远程配置、错误上报，以及测试用的模拟后台。
 
-- [ ] T005 [P] 实现 `packages/pdd-rules/src/province.ts` 的 `extractProvince`，并编写 `packages/pdd-rules/tests/province.test.ts`，覆盖 contracts/pdd-rules.md 的约束 2：34 个省级行政区，带或不带后缀、直辖市、自治区全称和简称都能识别，乱写的地址返回 '未知'，不会抛错
+- [X] T005 [P] 实现 `packages/pdd-rules/src/province.ts` 的 `extractProvince`，并编写 `packages/pdd-rules/tests/province.test.ts`，覆盖 contracts/pdd-rules.md 的约束 2：34 个省级行政区，带或不带后缀、直辖市、自治区全称和简称都能识别，乱写的地址返回 '未知'，不会抛错
+  - 已随 003 T018 完成（packages/pdd-rules/src/province.ts，测试在 tests/pii.test.ts 的 extractProvince 一节）
 - [ ] T006 [P] 在 `packages/pdd-rules/src/strip.ts` 中定义各类报表的 STRIP 规则（`dropHeaders`、`addressHeader`、`provinceHeader: '省份'`）【M0 确认列名】，并编写 `packages/pdd-rules/tests/strip.test.ts`，覆盖约束 1：对 fixture 应用 STRIP 规则后，`scanPii` 不会命中列名黑名单。依赖 003 T018、T019
-- [ ] T007 [P] 实现 `extension/src/storage/`：
+- [X] T007 [P] 实现 `extension/src/storage/`：
   - 对 `chrome.storage.local` 做类型化封装：AuthState、StoreBindingCache、SyncJob 表、SchedulerState、BackfillProgress
   - 对 `chrome.storage.session` 做类型化封装：StoreLock
   - IndexedDB `pdd-profit-temp` 的 TempFile 存取，以及「超过 24 小时删除」的清理函数
+  - 同一个 Service Worker 内对同一存储键的读改写串行执行（storage/local.ts serialized）
 
   字段与 data-model §A 一致
-- [ ] T008 [P] 实现 `extension/src/core/adapter.ts`：PlatformAdapter 接口、ReportTarget、Transport、`AdapterError`，错误码包括 `LOGIN_EXPIRED, RATE_LIMITED, EXPORT_TIMEOUT, ENTRY_CHANGED, TRANSPORT_REJECTED, NETWORK`，与 contracts/platform-adapter.md 完全一致
-- [ ] T009 实现 `extension/src/core/jobs.ts`，依赖 T007：
+- [X] T008 [P] 实现 `extension/src/core/adapter.ts`：PlatformAdapter 接口、ReportTarget、Transport、`AdapterError`，错误码包括 `LOGIN_EXPIRED, RATE_LIMITED, EXPORT_TIMEOUT, ENTRY_CHANGED, TRANSPORT_REJECTED, NETWORK`，与 contracts/platform-adapter.md 完全一致
+  - 相对契约的调整（已同步 contracts/platform-adapter.md）：新增 loginUrl、stripRule()、targets().allowPageFallback；导出三个方法带请求方式参数；step 取任务状态名
+- [X] T009 实现 `extension/src/core/jobs.ts`，依赖 T007：
   - SyncJob 状态机，状态原文照写：`QUEUED, EXPORT_REQUESTED, WAITING_EXPORT, DOWNLOADING, STRIPPING, UPLOADING, WAITING_SERVER, DONE, FAILED, PAUSED_FORMAT, ABORTED_STORE_CHANGED, SKIPPED_LOGIN, REJECTED`
   - 每次迁移都先写入 storage 再返回；同一个 jobId 有未完成的任务时不重复创建；已结束的任务保留 7 天后清理
   - 同时编写 `extension/tests/unit/jobs.test.ts`：覆盖每个合法迁移和非法迁移；在任意一步模拟 Service Worker 重启，都能从保存的状态继续
-- [ ] T010 实现 `extension/src/core/transport.ts`（research R3）：
+  - 另加 SPLIT（文件过大拆分后的原任务）；FAILED 记下失败前的步骤（resumeFrom），到了重试时间回到那一步；最多重试 8 次
+- [X] T010 实现 `extension/src/core/transport.ts`（research R3）：
   - `BackgroundTransport`：`fetch(url, {credentials: 'include'})`
   - `PageTransport`：`chrome.tabs.create({url, active: false})` → 等待页面加载 → `chrome.scripting.executeScript({world: 'MAIN'})` 在页面中发起同一个请求 → 关闭标签页；超时 60 秒
   - 两者都要先核对目标 URL 是否在适配器的允许调用清单中，不在就直接抛错
   - 同时编写 `extension/tests/unit/transport.test.ts`（用模拟的 chrome API）
-- [ ] T011 实现 `extension/src/core/strip.ts`（research R5），依赖 T005、T006：
+  - BackgroundTransport 跟随重定向时，最终地址也必须在允许清单中；浏览器实现在 core/transport-browser.ts
+- [X] T011 实现 `extension/src/core/strip.ts`（research R5），依赖 T005、T006：
   - 解析：CSV 用 TextDecoder 按 BOM、UTF-8、GBK 依次尝试；XLSX 只读第一个工作表，保留表头前的说明行
   - 去掉 dropHeaders 中的列，用 `extractProvince` 从地址列生成「省份」列
   - 自检：调用 `pdd-rules.scanPii`，命中，或者找不到预期的列，都抛 `StripSelfCheckError`
   - 输出：CSV 为带 BOM 的 UTF-8，XLSX 为单工作表，列顺序和说明行保持不变
   - 同时编写 `extension/tests/unit/strip.test.ts`：合成的订单报表脱敏后，个人信息列不见了、多了「省份」、其余不变；故意漏掉一列时自检能拦下；10 万行在 30 秒内完成
-- [ ] T012 实现 `extension/src/core/api-client.ts`（依赖 T007）：从 `VITE_API_ORIGIN` 读取服务端地址，所有请求带 `Authorization: Bearer <deviceToken>`；收到 401 时清空 AuthState；按 contracts/server-api.md 提供各个接口的类型化调用
-- [ ] T013 [P] 实现 `extension/src/core/remote-config.ts`：每 6 小时调用一次 `GET /api/extension/config`，结果写入 SchedulerState；`isUploadBlocked()`（当前版本低于 minVersion 时返回 true）；`isKindDisabled(kind, subKind)`
-- [ ] T014 [P] 实现 `extension/src/core/errors-report.ts`：
+  - 规则由适配器的 stripRule() 提供（拼多多的规则等 M0，未配置时抛 RULES_MISSING → 暂停这一类）；说明行除列名规则外还检查内容；10 万行实测约 1 秒
+- [X] T012 实现 `extension/src/core/api-client.ts`（依赖 T007）：从 `VITE_API_ORIGIN` 读取服务端地址，所有请求带 `Authorization: Bearer <deviceToken>`；收到 401 时清空 AuthState；按 contracts/server-api.md 提供各个接口的类型化调用
+- [X] T013 [P] 实现 `extension/src/core/remote-config.ts`：每 6 小时调用一次 `GET /api/extension/config`，结果写入 SchedulerState；`isUploadBlocked()`（当前版本低于 minVersion 时返回 true）；`isKindDisabled(kind, subKind)`
+- [X] T014 [P] 实现 `extension/src/core/errors-report.ts`：
   - `report({storeId?, kind, step, code, pageMarker})`，自动附上 pluginVersion 和 adapterVersion
   - `reportRound({storeId, roundId, purpose, startedAt, finishedAt, items: [{kind, subKind?, outcome: 'DONE' | 'FAILED' | 'SKIPPED_LOGIN' | 'PAUSED_FORMAT' | 'REJECTED' | 'ABORTED_STORE_CHANGED', code?}]})`：每轮同步结束后调用 `POST /api/extension/sync-rounds`，用于服务端统计 SC-002 的同步成功率
 
   在客户端先校验 pageMarker 不超过 200 个字符且只含路径类字符，不符合就改为 `invalid`；同时编写单元测试，断言上报的内容中不会出现任何报表字段
-- [ ] T015 实现 `extension/tests/mock-pdd/server.ts`（模拟的拼多多后台）：
+- [X] T015 实现 `extension/tests/mock-pdd/server.ts`（模拟的拼多多后台）：
   - 登录 Cookie、店铺信息接口
   - 四类报表的「发起导出 → 查询是否生成 → 下载」，fixture 中包含个人信息列
   - 实时推广接口
   - 可以切换的故障模式：`rateLimit`、`exportTimeout`、`loginExpired`、`switchStore`、`requireAntiParam`（后台请求被拒，只有页面请求能成功，用来测试 PageTransport）、`entryChanged`（导出接口返回结构异常，模拟平台改版）、`largeFile`（生成超过 45 MB 的报表）
+  - 001 已落地，不写 fake-001（插件直接对接真实的连接页、设备令牌和绑定接口）；测试适配器在 src/adapters/mock/，只在 development / e2e 构建中注册，生产包中没有它的代码
 
   同时实现 `extension/tests/e2e/fake-001.ts`：`/extension/connect` 页面、`GET /api/stores`、`POST /api/stores/bind`、`POST /api/stores/transfer`，用于 001 落地之前
 

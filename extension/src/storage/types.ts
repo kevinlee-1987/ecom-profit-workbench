@@ -1,0 +1,121 @@
+import type { ReportKind, TransportMode } from '../core/adapter';
+
+/** 002 data-model §A：插件本地状态。本地不存任何买家个人信息 */
+export interface AuthState {
+  deviceToken: string;
+  obtainedAt: string;
+}
+
+export interface StoreBinding {
+  storeId: string;
+  platform: 'PDD';
+  platformStoreId: string;
+  storeName: string;
+  syncEnabled: boolean;
+}
+
+export const JOB_STATES = [
+  'QUEUED',
+  'EXPORT_REQUESTED',
+  'WAITING_EXPORT',
+  'DOWNLOADING',
+  'STRIPPING',
+  'UPLOADING',
+  'WAITING_SERVER',
+  'DONE',
+  'FAILED',
+  'PAUSED_FORMAT',
+  'ABORTED_STORE_CHANGED',
+  'SKIPPED_LOGIN',
+  'REJECTED',
+  'SPLIT',
+] as const;
+export type JobState = (typeof JOB_STATES)[number];
+export type JobPurpose = 'REGULAR' | 'PROMO_HOURLY' | 'MANUAL' | 'BACKFILL';
+
+export interface SyncJob {
+  jobId: string;
+  roundId: string;
+  storeId: string;
+  /** 创建任务时记下的平台店铺 ID，用来核对是否串店（research R8） */
+  platformStoreId: string;
+  kind: ReportKind;
+  subKind?: string;
+  purpose: JobPurpose;
+  rangeFrom: string;
+  rangeTo: string;
+  state: JobState;
+  transport: TransportMode;
+  exportTaskRef?: string;
+  downloadRef?: string;
+  exportRequestedAt?: string;
+  attempts: number;
+  nextAttemptAt: string;
+  tempFileId?: string;
+  batchId?: string;
+  result?: { status: string; rowCount: number | null; sellerMessage: string | null };
+  errorCode?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface RemoteConfig {
+  minVersion: string;
+  disabledKinds: string[];
+  intervals: { regularMinMinutes: number; regularMaxMinutes: number; promoMinutes: number; realtimeMinutes: number };
+}
+
+export interface PauseInfo {
+  code: string;
+  at: string;
+  /** 暂停时的规则版本和插件版本：任一变化后自动解除（data-model §A PAUSED_FORMAT） */
+  rulesVersion: string;
+  pluginVersion: string;
+}
+
+export interface SchedulerState {
+  nextRegularAt: string | null;
+  lastRegularAt: string | null;
+  lastPromoAt: string | null;
+  lastRealtimeAt: string | null;
+  /** 暂停的类别：键为 `{storeId}|{targetKey}` */
+  pausedKinds: Record<string, PauseInfo>;
+  /** 暂停整店同步（服务端报店铺不一致时） */
+  pausedStores: Record<string, { code: string; at: string }>;
+  remoteConfig: RemoteConfig | null;
+  remoteConfigFetchedAt: string | null;
+  /** 连接插件的是只读成员（001 的 403 FORBIDDEN_ROLE）：暂停全部同步 */
+  readOnlyMember: boolean;
+}
+
+export interface BackfillProgress {
+  storeId: string;
+  kind: ReportKind;
+  subKind?: string;
+  targetFrom: string;
+  targetTo: string;
+  doneRanges: Array<[string, string]>;
+}
+
+export interface StoreLockEntry {
+  roundId: string;
+  acquiredAt: string;
+}
+
+export const DEFAULT_REMOTE_CONFIG: RemoteConfig = {
+  minVersion: '0.0.0',
+  disabledKinds: [],
+  intervals: { regularMinMinutes: 120, regularMaxMinutes: 240, promoMinutes: 60, realtimeMinutes: 15 },
+};
+
+export const EMPTY_SCHEDULER: SchedulerState = {
+  nextRegularAt: null,
+  lastRegularAt: null,
+  lastPromoAt: null,
+  lastRealtimeAt: null,
+  pausedKinds: {},
+  pausedStores: {},
+  remoteConfig: null,
+  remoteConfigFetchedAt: null,
+  readOnlyMember: false,
+};

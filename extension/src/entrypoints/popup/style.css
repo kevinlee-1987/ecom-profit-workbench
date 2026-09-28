@@ -1,0 +1,32 @@
+:root {
+  --fg: #111827;
+  --muted: #6b7280;
+  --line: #e5e7eb;
+  --bg: #ffffff;
+  --accent: #111827;
+  --danger: #b91c1c;
+  --ok: #047857;
+  --warn: #b45309;
+  font-family: system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 13px;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+body {
+  margin: 0;
+  width: 360px;
+}
+
+.popup {
+  padding: 12px 14px;
+}
+
+h1 {
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+
+.muted {
+  color: var(--muted);
+}
