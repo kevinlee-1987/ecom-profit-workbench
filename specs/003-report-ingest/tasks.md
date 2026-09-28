@@ -312,7 +312,8 @@ description: "Task list for 003-report-ingest"
 ## Phase 11: 来自 001 的配套任务
 
 - [X] T070 实现 `server/src/ingest/jobs/purge-handler.ts`：在 `shared/events.ts` 中登记订阅 `store.purge` 和 `tenant.purge`（队列 `ingest-events`）。收到 `store.purge {tenantId, storeId}` 时，删除该店铺的 Order、BillFlow、PromoDaily、ProductDaily、PromoRealtimeSnapshot、IngestBatch、IngestRowError、SyncStatus，以及原始文件（`deleteStoreRawFiles`）；`tenant.purge` 时再删除 ExtensionErrorReport、SyncRoundSummary。删除必须幂等，完成后调用 001 的 `purgeAck(tenantId, storeId, 'ingest')`；同时编写 `server/tests/integration/ingest/purge-handler.test.ts`，覆盖重复投递和跨租户不误删
-- [ ] T071 001 落地后，把 T057 的 AdminAuditLog 迁移到 001 的 AuditLog：编写数据迁移脚本，并把 `reparse.service.ts` 改为写 AuditLog（action = `operator.reparse`）；`reparse` 接口的鉴权改为 001 的运营方会话（001 contracts/stub-replacements.md）
+- [X] T071 001 落地后，把 T057 的 AdminAuditLog 迁移到 001 的 AuditLog：编写数据迁移脚本，并把 `reparse.service.ts` 改为写 AuditLog（action = `operator.reparse`）；`reparse` 接口的鉴权改为 001 的运营方会话（001 contracts/stub-replacements.md）
+  - 已随 001 US7 完成（295f0ab）：迁移 `20260927070611_audit_unify` 把 AdminAuditLog 数据转入 AuditLog 后删除旧表；`reparse.service.ts` 写 AuditLog（`operator.reparse`）；`/api/admin/ingest/reparse` 使用 `withOperator`。测试：`tests/integration/ingest/us6-reparse.test.ts`、`tests/integration/auth/audit-coverage.test.ts`
 
 ---
 
