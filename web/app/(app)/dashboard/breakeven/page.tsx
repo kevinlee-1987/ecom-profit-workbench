@@ -5,7 +5,7 @@ import { DashboardShell } from '../../../../components/dashboard/DashboardShell.
 import { ExportButton } from '../../../../components/dashboard/ExportButton.js';
 import { LossBadge, Money, Pct, Roi } from '../../../../components/dashboard/Num.js';
 import { PageState } from '../../../../components/dashboard/PageState.js';
-import { Card, EmptyState, Kpi, TableWrap, td, tdNum, th } from '../../../../components/dashboard/States.js';
+import { Card, EmptyState, Kpi, TableWrap, td, tdNum, th, wide } from '../../../../components/dashboard/States.js';
 import { profitDeps } from '../../../../lib/deps.js';
 import { label, PLAN_TYPE_LABEL, PRODUCT_FLAG_LABEL, VERDICT_LABEL } from '../../../../lib/dashboard/labels.js';
 import { getDashboardContext, type SearchParams } from '../../../../lib/dashboard/page-context.js';
@@ -81,9 +81,9 @@ export default async function BreakevenPage({ searchParams }: { searchParams: Pr
               <tr>
                 {multi && <th className={th}>店铺</th>}
                 <th className={th}>计划</th>
-                <th className={th}>类型</th>
-                <th className={`${th} text-right`}>花费</th>
-                <th className={`${th} text-right`}>成交额</th>
+                <th className={`${th} ${wide}`}>类型</th>
+                <th className={`${th} ${wide} text-right`}>花费</th>
+                <th className={`${th} ${wide} text-right`}>成交额</th>
                 <th className={`${th} text-right`}>实际 ROI</th>
                 <th className={`${th} text-right`}>保本 ROI</th>
                 <th className={th}>判断</th>
@@ -99,11 +99,11 @@ export default async function BreakevenPage({ searchParams }: { searchParams: Pr
                       <PlanProducts detail={p.productDetail} />
                     </details>
                   </td>
-                  <td className={td}>{label(PLAN_TYPE_LABEL, p.planType)}</td>
-                  <td className={tdNum}>
+                  <td className={`${td} ${wide}`}>{label(PLAN_TYPE_LABEL, p.planType)}</td>
+                  <td className={`${tdNum} ${wide}`}>
                     <Money v={p.spend} />
                   </td>
-                  <td className={tdNum}>
+                  <td className={`${tdNum} ${wide}`}>
                     <Money v={p.gmv} />
                   </td>
                   <td className={tdNum}>
@@ -129,7 +129,7 @@ export default async function BreakevenPage({ searchParams }: { searchParams: Pr
                 <th className={th}>商品</th>
                 <th className={`${th} text-right`}>推广前利润率</th>
                 <th className={`${th} text-right`}>保本 ROI</th>
-                <th className={th}>说明</th>
+                <th className={`${th} ${wide}`}>说明</th>
               </tr>
             </thead>
             <tbody>
@@ -143,7 +143,7 @@ export default async function BreakevenPage({ searchParams }: { searchParams: Pr
                   <td className={tdNum}>
                     <Roi v={p.breakevenRoi} />
                   </td>
-                  <td className={`${td} text-gray-500`}>
+                  <td className={`${td} ${wide} text-gray-500`}>
                     {label(PRODUCT_FLAG_LABEL, p.flag)}
                     {p.effectiveWindowDays !== v.window && `（样本不足，按近 ${p.effectiveWindowDays} 天计算）`}
                   </td>

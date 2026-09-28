@@ -5,7 +5,7 @@ import { DashboardShell } from '../../../../components/dashboard/DashboardShell.
 import { ExportButton } from '../../../../components/dashboard/ExportButton.js';
 import { Money, Pct, SignedMoney } from '../../../../components/dashboard/Num.js';
 import { PageState } from '../../../../components/dashboard/PageState.js';
-import { Card, EmptyState, Kpi, TableWrap, td, tdNum, th } from '../../../../components/dashboard/States.js';
+import { Card, EmptyState, Kpi, TableWrap, td, tdNum, th, wide } from '../../../../components/dashboard/States.js';
 import { TrendChart } from '../../../../components/dashboard/TrendChart.js';
 import { profitDeps } from '../../../../lib/deps.js';
 import { DATE_BASIS_LABEL, FEE_KIND_LABEL, label } from '../../../../lib/dashboard/labels.js';
@@ -70,8 +70,8 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                 <thead>
                   <tr>
                     <th className={th}>项目</th>
-                    <th className={`${th} text-right`}>预估</th>
-                    <th className={`${th} text-right`}>实际</th>
+                    <th className={`${th} ${wide} text-right`}>预估</th>
+                    <th className={`${th} ${wide} text-right`}>实际</th>
                     <th className={`${th} text-right`}>综合</th>
                   </tr>
                 </thead>
@@ -79,10 +79,10 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                   {Object.entries(t.byFeeKind).map(([k, x]) => (
                     <tr key={k} className="border-t border-gray-100">
                       <td className={td}>{label(FEE_KIND_LABEL, k)}</td>
-                      <td className={tdNum}>
+                      <td className={`${tdNum} ${wide}`}>
                         <SignedMoney v={x.estimated} />
                       </td>
-                      <td className={tdNum}>
+                      <td className={`${tdNum} ${wide}`}>
                         <SignedMoney v={x.actual} />
                       </td>
                       <td className={tdNum}>

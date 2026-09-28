@@ -52,6 +52,8 @@ export function TableWrap({ children }: { children: ReactNode }) {
 export const th = 'whitespace-nowrap bg-gray-50 px-2 py-2 text-left text-xs font-medium text-gray-500 first:rounded-l-md last:rounded-r-md';
 export const td = 'whitespace-nowrap px-2 py-2.5';
 export const tdNum = 'whitespace-nowrap px-2 py-2.5 text-right tabular-nums';
+/** 次要列：手机（< 768px）上隐藏，只保留关键列（006 research R14） */
+export const wide = 'hidden md:table-cell';
 
 /** 指标卡：标题、主数字、可选的补充说明；tone 为 loss 时主数字标红 */
 export function Kpi({ title, hint, sub, tone, children }: { title: string; hint?: string; sub?: ReactNode; tone?: 'loss'; children: ReactNode }) {
