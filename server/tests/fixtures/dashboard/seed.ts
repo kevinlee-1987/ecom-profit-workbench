@@ -5,7 +5,7 @@ import { makeDashEnv, seedCatalog, seedDaily, seedPlans, seedProductBreakeven, s
 
 /**
  * 端到端测试数据（006 T012 / T060、007 T052），按 quickstart.md「前置条件」精简：日期都相对今天（北京时间），看板用真实时钟。
- * - 租户 A（内测）：3 家店；店铺 1 有示例亏钱计划（实际 ROI 3.00、保本 ROI 4.00、估算亏损 250.00）和今日实时快照，订单报表 25 小时未同步；
+ * - 租户 A（内测）：3 家店；店铺 1 有示例亏钱计划（实际 ROI 3.00、保本 ROI 4.00、估算亏损 250.00）、今日实时快照、商品流量，订单报表 25 小时未同步；
  *   店铺 3 已暂停同步；另有一名只读成员
  * - 租户 B（免费版）：1 家店，数据覆盖 30 天
  * - 租户 C（内测）：20 家店，用于保本 ROI 首屏耗时
@@ -74,6 +74,11 @@ export async function seedE2e(now: Date = new Date()): Promise<E2eSeed> {
   await a.deps.db.promoRealtimeSnapshot.create({
     data: { tenantId: a.tenantId, storeId: a1, planId: 'PL1', bizDate: new Date(`${today}T00:00:00Z`), planName: '搜索-保温杯主推', planType: 'SEARCH', spend: '120', gmv: '300', capturedAt: new Date(t - 10 * 60_000) },
   });
+  // 商品漏斗（quickstart 人工验证第 6 条）：保温杯访客 1,000、下单 60、支付 50；雨伞访客为 0
+  const traffic = (productId: string, visitors: number, orderBuyers: number, paidBuyers: number, paidAmount: string) => ({
+    tenantId: a.tenantId, storeId: a1, platform: 'PDD', productId, bizDate: new Date(`${asOf}T00:00:00Z`), visitors, orderBuyers, paidBuyers, paidUnits: paidBuyers, paidAmount, sourceBatchId: 'e2e', sourceExportedAt: now, ruleVersion: 'e2e',
+  });
+  await a.deps.db.productDaily.createMany({ data: [traffic('P1', 1000, 60, 50, '3000'), traffic('P2', 0, 0, 0, '0')] });
   await freshSync(a, a1, t, 25);
   await freshSync(a, a2, t);
   await freshSync(a, a3, t);

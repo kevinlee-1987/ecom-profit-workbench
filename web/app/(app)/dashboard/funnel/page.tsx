@@ -9,6 +9,10 @@ import { getDashboardContext, type SearchParams } from '../../../../lib/dashboar
 
 export const dynamic = 'force-dynamic';
 
+/** 列分组：组标题和每组第一列左侧的细分隔线 */
+const grp = 'border-b border-gray-100 px-2 pb-1 text-center';
+const sep = 'border-l border-gray-100';
+
 /** 商品漏斗（006 US6、contracts/pages.md 第 9 节）：访客 → 下单 → 支付 → 退款，与利润同表；缺数据「暂无数据」，分母为 0 显示「—」 */
 export default async function FunnelPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const sp = await searchParams;
@@ -42,34 +46,41 @@ export default async function FunnelPage({ searchParams }: { searchParams: Promi
           <TableWrap>
             <table className="w-full text-sm">
               <thead>
+                <tr className="text-xs text-gray-400">
+                  <th colSpan={multi ? 2 : 1} />
+                  <th colSpan={5} className={`${grp} font-normal`}>流量与成交</th>
+                  <th colSpan={2} className={`${grp} font-normal`}>转化</th>
+                  <th colSpan={2} className={`${grp} font-normal`}>售后</th>
+                  <th colSpan={2} className={`${grp} font-normal`}>利润</th>
+                </tr>
                 <tr>
                   {multi && <th className={th}>店铺</th>}
                   <th className={th}>商品</th>
-                  <th className={`${th} text-right`}>{head('visitors', '访客')}</th>
+                  <th className={`${th} ${sep} text-right`}>{head('visitors', '访客')}</th>
                   <th className={`${th} text-right`}>下单人数</th>
                   <th className={`${th} text-right`}>支付人数</th>
                   <th className={`${th} text-right`}>支付件数</th>
                   <th className={`${th} text-right`}>支付金额</th>
-                  <th className={`${th} text-right`}>退款单数</th>
-                  <th className={`${th} text-right`}>下单转化率</th>
+                  <th className={`${th} ${sep} text-right`}>下单转化率</th>
                   <th className={`${th} text-right`}>{head('payConv', '支付转化率')}</th>
+                  <th className={`${th} ${sep} text-right`}>退款单数</th>
                   <th className={`${th} text-right`}>退款率</th>
-                  <th className={`${th} text-right`}>{head('combinedProfit', '综合利润')}</th>
+                  <th className={`${th} ${sep} text-right`}>{head('combinedProfit', '综合利润')}</th>
                   <th className={`${th} text-right`}>{head('margin', '利润率')}</th>
                 </tr>
               </thead>
               <tbody>
                 {v.rows.map((r) => (
-                  <tr key={`${r.storeId}-${r.productId}`} className="border-t border-gray-100">
+                  <tr key={`${r.storeId}-${r.productId}`} className={`border-t border-gray-100 ${r.isLoss ? 'bg-red-50/40' : ''}`}>
                     {multi && <td className={td}>{r.storeName}</td>}
                     <td className={td}>{r.productName ?? r.productId}</td>
                     {r.visitors === null ? (
-                      <td className={`${td} text-center text-gray-400`} colSpan={5}>
-                        暂无数据
+                      <td className={`${td} ${sep} text-center text-gray-400`} colSpan={5}>
+                        暂无流量数据
                       </td>
                     ) : (
                       <>
-                        <td className={tdNum}>{r.visitors}</td>
+                        <td className={`${tdNum} ${sep}`}>{r.visitors}</td>
                         <td className={tdNum}>{r.orderBuyers}</td>
                         <td className={tdNum}>{r.paidBuyers}</td>
                         <td className={tdNum}>{r.paidUnits}</td>
@@ -78,17 +89,17 @@ export default async function FunnelPage({ searchParams }: { searchParams: Promi
                         </td>
                       </>
                     )}
-                    <td className={tdNum}>{r.refundOrders}</td>
-                    <td className={tdNum}>
+                    <td className={`${tdNum} ${sep}`}>
                       <Pct v={r.orderConv} />
                     </td>
                     <td className={tdNum}>
                       <Pct v={r.payConv} />
                     </td>
+                    <td className={`${tdNum} ${sep}`}>{r.refundOrders}</td>
                     <td className={tdNum}>
                       <Pct v={r.refundRate} />
                     </td>
-                    <td className={tdNum}>
+                    <td className={`${tdNum} ${sep}`}>
                       <SignedMoney v={r.combinedProfit} />
                       <LossBadge show={r.isLoss} />
                     </td>
