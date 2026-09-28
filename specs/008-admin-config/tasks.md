@@ -89,8 +89,8 @@ description: "Task list for 008-admin-config"
 
 ### Tests for User Story 2 ⚠️
 
-- [ ] T019 [P] [US2] 编写 `server/tests/unit/admin-config/plan-limits.test.ts`：data-model 第 3 节每一项的范围与「不限」规则（maxStores 0 拒绝、visibleDays 401 拒绝、小数和负数拒绝、autoDiagnosisPerWeek 与 uploadsPerHourPerStore 不能为「不限」），错误信息指明字段中文名
-- [ ] T020 [P] [US2] 编写 `server/tests/integration/admin-config/plans.test.ts`（修改前保存原值，`finally` 中恢复，research R11）：
+- [X] T019 [P] [US2] 编写 `server/tests/unit/admin-config/plan-limits.test.ts`：data-model 第 3 节每一项的范围与「不限」规则（maxStores 0 拒绝、visibleDays 401 拒绝、小数和负数拒绝、autoDiagnosisPerWeek 与 uploadsPerHourPerStore 不能为「不限」），错误信息指明字段中文名
+- [X] T020 [P] [US2] 编写 `server/tests/integration/admin-config/plans.test.ts`（修改前保存原值，`finally` 中恢复，research R11）：
   - 改免费版 `aiDiagnosisPerMonth` 3 → 5：已用 3 次的租户 `peekAiDiagnosis` 立即放行，已用次数不变
   - 改免费版 `visibleDays` 7 → 14：`PlanVisibleRangeProvider` 与体检统计期上限立即按 14 天
   - 改 `uploadsPerHourPerStore`、`rebuildPerMonth` 后对应配额检查按新值
@@ -100,9 +100,9 @@ description: "Task list for 008-admin-config"
 
 ### Implementation for User Story 2
 
-- [ ] T021 [US2] 实现 `server/src/admin-config/plans.service.ts`：`listPlans`（含每个套餐的租户数）、`updatePlan`（校验、`bumpVersion('plans')`、写 Plan、审计；对当前生效套餐为该 code 的每个租户执行 `enforceStoreLimit` 并写 `plan.changed`）、`dryRun` 统计超出上限的租户数；让 T019、T020 通过
-- [ ] T022 [US2] 实现接口 `web/app/api/admin/plans/route.ts`（GET）与 `[code]/route.ts`（PUT），`withOperator`，按 contracts/admin-api.md 第 2 节
-- [ ] T023 [US2] 实现 `web/app/(admin)/admin/PlansTab.tsx` 并在 `page.tsx` 增加「套餐配置」标签：每个套餐一张卡片（名称、6 项额度、「不限」复选框、租户数）；保存前先 `dryRun`，有超出的租户时提示「有 N 个租户的店铺数将超出新上限，超出的店铺会暂停同步」并要求确认；填写原因；冲突时提示刷新
+- [X] T021 [US2] 实现 `server/src/admin-config/plans.service.ts`：`listPlans`（含每个套餐的租户数）、`updatePlan`（校验、`bumpVersion('plans')`、写 Plan、审计；对当前生效套餐为该 code 的每个租户执行 `enforceStoreLimit` 并写 `plan.changed`）、`dryRun` 统计超出上限的租户数；让 T019、T020 通过
+- [X] T022 [US2] 实现接口 `web/app/api/admin/plans/route.ts`（GET）与 `[code]/route.ts`（PUT），`withOperator`，按 contracts/admin-api.md 第 2 节
+- [X] T023 [US2] 实现 `web/app/(admin)/admin/PlansTab.tsx` 并在 `page.tsx` 增加「套餐配置」标签：每个套餐一张卡片（名称、6 项额度、「不限」复选框、租户数）；保存前先 `dryRun`，有超出的租户时提示「有 N 个租户的店铺数将超出新上限，超出的店铺会暂停同步」并要求确认；填写原因；冲突时提示刷新
 
 **Checkpoint**: US2 独立可用——改额度即时生效、重启不回退
 
