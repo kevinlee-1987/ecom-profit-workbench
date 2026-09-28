@@ -43,7 +43,7 @@
 ## R6. 套餐额度的唯一来源
 
 - **Decision**:
-  - `getCurrentPlan` 改为从 `Plan` 表读取名称和额度（zod 校验 limits 结构）；行缺失时退回代码默认值并告警 `PLAN_ROW_MISSING`（只可能发生在未初始化的环境）。
+  - `getCurrentPlan` 改为从 `Plan` 表读取名称和额度（zod 校验 limits 结构）；行缺失或结构不对时退回代码默认值并写错误日志 `plan.row-missing`（只可能发生在未初始化或被手工改坏的环境；读额度的路径上没有 Redis，不走告警）。
   - `ensurePlans` 改为「只补缺失的套餐」（`createMany` + `skipDuplicates`），不再覆盖；代码中的 `PLANS` 常量改名为 `DEFAULT_PLANS`，只作初始化默认值。
   - 保存额度：`PUT /api/admin/plans/{code}`，校验范围（spec FR-015），写 Plan、审计、`PlatformConfig('plans').version + 1`；然后对**当前生效套餐为该 code 的每个租户**执行 001 的 `enforceStoreLimit`（调低上限时暂停超出的店铺并通知所有者；调高时恢复因套餐暂停的店铺，与 001 升级规则一致），并为每个租户写 `plan.changed` 事件（006 据此刷新可查看范围）。
   - `dryRun: true` 只返回「将超出新上限的租户数」，页面用它在保存前提示（FR-017）。

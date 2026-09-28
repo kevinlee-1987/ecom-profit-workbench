@@ -31,18 +31,18 @@ description: "Task list for 008-admin-config"
 
 ## Phase 2: Foundational（两个故事共用）
 
-- [ ] T003 [P] 编写 `server/tests/unit/admin-config/url-guard.test.ts`（research R4）：
+- [X] T003 [P] 编写 `server/tests/unit/admin-config/url-guard.test.ts`（research R4）：
   - `parseProviderUrl` 接受 `https://api.deepseek.com/v1`、`https://dashscope.aliyuncs.com/compatible-mode/v1`；拒绝 http、IPv4 / IPv6 字面量、`localhost`、单标签主机名、`.local` / `.internal`、非默认端口（含 `:443` 以外的显式端口）、用户名密码、`#`，以及超过 300 字的地址
   - `isBlockedIp`：10/8、172.16/12、192.168/16、127/8、169.254/16、100.64/10、0/8、224/4、240/4、::1、fc00::/7、fe80::/10、`::ffff:10.0.0.1` 均为 true；8.8.8.8、2001:4860::8888 为 false
   - `guardedLookup`（注入假的 DNS 解析）：解析结果中只要有一个内网地址就报错 `URL_BLOCKED`
-- [ ] T004 [P] 实现 `server/src/admin-config/url-guard.ts`：`parseProviderUrl`、`isBlockedIp`、`guardedLookup`、`guardedFetch(url, init)`（Node 内置 `https.request` + 自定义 `lookup`，只支持本功能用到的 POST JSON，返回标准 `Response`；超时由调用方的 AbortSignal 控制），让 T003 通过
-- [ ] T005 [P] 实现 `server/src/admin-config/config-version.ts`：`bumpVersion(tx, key, expected, operatorId)`——在事务内读取 `PlatformConfig`（不存在视为 0），与 `expected` 不一致抛 409 `CONFIG_CONFLICT`「配置已被他人修改，请刷新后重试」，一致则 upsert 为 `expected + 1`；并编写 `server/tests/unit/admin-config/mask.test.ts` 覆盖 `maskSecret`（首尾各 4 位；少于 12 位为「已设置」），`maskSecret` 放在同一目录的 `mask.ts`
-- [ ] T006 把 007 的模型来源改为可加载（research R2）：
+- [X] T004 [P] 实现 `server/src/admin-config/url-guard.ts`：`parseProviderUrl`、`isBlockedIp`、`guardedLookup`、`guardedFetch(url, init)`（Node 内置 `https.request` + 自定义 `lookup`，只支持本功能用到的 POST JSON，返回标准 `Response`；超时由调用方的 AbortSignal 控制），让 T003 通过
+- [X] T005 [P] 实现 `server/src/admin-config/config-version.ts`：`bumpVersion(tx, key, expected, operatorId)`——在事务内读取 `PlatformConfig`（不存在视为 0），与 `expected` 不一致抛 409 `CONFIG_CONFLICT`「配置已被他人修改，请刷新后重试」，一致则 upsert 为 `expected + 1`；并编写 `server/tests/unit/admin-config/mask.test.ts` 覆盖 `maskSecret`（首尾各 4 位；少于 12 位为「已设置」），`maskSecret` 放在同一目录的 `mask.ts`
+- [X] T006 把 007 的模型来源改为可加载（research R2）：
   - `server/src/diagnosis/llm/provider.ts` 增加 `LlmSource { load(): Promise<LlmProvider[]> }` 与 `staticLlm(list)`
   - `server/src/diagnosis/deps.ts` 的 `llm` 改为 `LlmSource`；`server/src/diagnosis/jobs/diagnosis-run.ts` 在开始时 `load()` 一次，本次体检沿用
   - 把 `server/tests/fixtures/diagnosis/seed.ts` 等所有传入 `llm: [...]` 的地方改为 `staticLlm([...])`；007 全部测试保持通过
-- [ ] T007 `server/src/diagnosis/llm/openai-compatible.ts` 的默认 `fetchImpl` 改为 `guardedFetch`（环境变量配置的模型也走同一校验）；`LlmErrorCode` 增加 `URL_BLOCKED`，被拦截时告警 `LLM_URL_BLOCKED`（不含地址参数）；在 `server/tests/unit/diagnosis/llm.test.ts` 中补充 URL_BLOCKED 的分类
-- [ ] T008 `server/src/tenancy/plans.ts`（research R6）：`PLANS` 改名 `DEFAULT_PLANS`；`ensurePlans` 改为 `createMany({ skipDuplicates: true })` 只补缺；`getCurrentPlan` 从 `Plan` 表读取名称和额度（zod 校验 limits；行缺失时用默认值并告警 `PLAN_ROW_MISSING`）；更新所有引用 `PLANS` 的地方
+- [X] T007 `server/src/diagnosis/llm/openai-compatible.ts` 的默认 `fetchImpl` 改为 `guardedFetch`（环境变量配置的模型也走同一校验）；`LlmErrorCode` 增加 `URL_BLOCKED`，被拦截时告警 `LLM_URL_BLOCKED`（不含地址参数）；在 `server/tests/unit/diagnosis/llm.test.ts` 中补充 URL_BLOCKED 的分类
+- [X] T008 `server/src/tenancy/plans.ts`（research R6）：`PLANS` 改名 `DEFAULT_PLANS`；`ensurePlans` 改为 `createMany({ skipDuplicates: true })` 只补缺；`getCurrentPlan` 从 `Plan` 表读取名称和额度（zod 校验 limits；行缺失或结构不对时用默认值并写错误日志 `plan.row-missing`——`getCurrentPlan` 没有 Redis，不走告警）；更新所有引用 `PLANS` 的地方
 
 **Checkpoint**: 全部现有测试通过（001、006、007 的配额、可查看范围、体检行为不变）
 

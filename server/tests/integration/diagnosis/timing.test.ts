@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { runDiagnosis } from '../../../src/diagnosis/jobs/diagnosis-run.js';
-import { LlmError, type LlmProvider, type LlmRequest } from '../../../src/diagnosis/llm/provider.js';
+import { LlmError, staticLlm, type LlmProvider, type LlmRequest } from '../../../src/diagnosis/llm/provider.js';
 import { getRun } from '../../../src/diagnosis/repo/run.repo.js';
 import { startRun } from '../../../src/diagnosis/services/run.service.js';
 import { tenantScope } from '../../../src/shared/tenant/scope.js';
@@ -36,7 +36,7 @@ describe.skipIf(!RUN)('体检时限（007 T051）', () => {
       ['slow', [new DelayedProvider('deepseek', 20_000)], 'deepseek'],
       ['fallback', [new DelayedProvider('deepseek', 30_000), new DelayedProvider('qwen', 20_000)], 'qwen'],
     ] as const) {
-      const { deps } = diagnosisDeps(env, { quota: allowAllQuota(), clock: () => new Date(), llm: [...llm] });
+      const { deps } = diagnosisDeps(env, { quota: allowAllQuota(), clock: () => new Date(), llm: staticLlm([...llm]) });
       const t0 = Date.now();
       const r = await startRun(deps, tenantScope(env.tenantId), { storeIds: 'all', days: 7, trigger: 'MANUAL' });
       await runDiagnosis(deps, { tenantId: env.tenantId, runId: r.runId });

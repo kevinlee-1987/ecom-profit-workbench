@@ -3,7 +3,7 @@ import type { Tx } from '../shared/db.js';
 import type { QuotaResult } from '../shared/quota.js';
 import type { Redis } from '../shared/redis.js';
 import type { TenantScope } from '../shared/tenant/scope.js';
-import type { LlmProvider } from './llm/provider.js';
+import type { LlmSource } from './llm/provider.js';
 
 /**
  * 007 体检的依赖（web 与 worker 各自组装）。查询层复用 006（DashboardDeps），配额用 001 的 DbQuotaChecker。
@@ -33,8 +33,8 @@ export interface DiagnosisDeps extends DashboardDeps {
   redis: Redis;
   queue: DiagnosisQueue;
   quota: DiagnosisQuota;
-  /** 按顺序为默认 → 备用 */
-  llm: LlmProvider[];
+  /** 模型来源：每次体检开始时加载一次，按顺序为默认 → 备用（008 research R2） */
+  llm: LlmSource;
   onReportDone?: ReportPushHook;
   /** 测试注入 */
   clock?: () => Date;

@@ -1,6 +1,6 @@
 import type { DiagnosisDeps, DiagnosisQuota } from '../../../src/diagnosis/deps.js';
 import { FakeLlmProvider, type FakeStep } from '../../../src/diagnosis/llm/fake.js';
-import type { LlmRequest } from '../../../src/diagnosis/llm/provider.js';
+import { staticLlm, type LlmRequest } from '../../../src/diagnosis/llm/provider.js';
 import { DbQuotaChecker } from '../../../src/tenancy/quota.js';
 import { PlanVisibleRangeProvider } from '../../../src/tenancy/visible-from.js';
 import { makeDashEnv, seedCatalog, seedDaily, seedPlans, seedProductBreakeven, seedSync, type DashEnv } from '../dashboard/builders.js';
@@ -79,7 +79,7 @@ export function diagnosisDeps(env: DashEnv, over: Partial<DiagnosisDeps> & { scr
     redis: env.auth.deps.redis,
     queue: { add: async (name, data, opts) => void queued.push({ name, data, opts }) },
     quota: new DbQuotaChecker(env.deps.db, env.auth.deps.redis),
-    llm,
+    llm: staticLlm(llm),
     clock: () => NOW,
     ...over,
   };

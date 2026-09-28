@@ -3,6 +3,7 @@ import { OpenAiCompatibleProvider } from '../../../src/diagnosis/llm/openai-comp
 import { LlmError } from '../../../src/diagnosis/llm/provider.js';
 import { loadDiagnosisPushConfig } from '../../../src/shared/config/diagnosis-push.js';
 import { setLogSink } from '../../../src/shared/log.js';
+import { UrlGuardError } from '../../../src/admin-config/url-guard.js';
 
 const req = { system: 'SYSTEM-SECRET-TEXT', user: 'USER-SECRET-TEXT', jsonSchema: {}, timeoutMs: 200 };
 const provider = (f: typeof fetch) => new OpenAiCompatibleProvider({ name: 'deepseek', baseUrl: 'https://llm.example.com/v1/', model: 'm', apiKey: 'sk-test', fetchImpl: f });
@@ -36,6 +37,17 @@ describe('模型接入（007 T015）', () => {
     expect(await code(status(500))).toBe('SERVER');
     expect(await code(status(401))).toBe('CONFIG');
     expect(await code(down)).toBe('NETWORK');
+  });
+
+  it('008 T007：默认出站走 guardedFetch——IP 字面量地址直接拦截；连接层的拦截错误分类为 URL_BLOCKED，提示不含地址', async () => {
+    const literal = new OpenAiCompatibleProvider({ name: 'evil', baseUrl: 'https://10.0.0.1/v1', model: 'm', apiKey: 'sk-test' });
+    await expect(literal.complete(req)).rejects.toMatchObject({ code: 'URL_BLOCKED', provider: 'evil' });
+    const blocked = (async () => {
+      throw new UrlGuardError('接口地址解析到了内网或保留地址');
+    }) as unknown as typeof fetch;
+    const e = await provider(blocked).complete(req).catch((x: unknown) => x);
+    expect(e).toMatchObject({ code: 'URL_BLOCKED' });
+    expect(String((e as Error).message)).not.toContain('llm.example.com');
   });
 });
 

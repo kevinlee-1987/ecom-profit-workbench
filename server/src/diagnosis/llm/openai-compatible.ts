@@ -1,16 +1,18 @@
+import { guardedFetch, UrlGuardError, type GuardedFetchInit } from '../../admin-config/url-guard.js';
 import { log } from '../../shared/log.js';
 import { LlmError, type LlmProvider, type LlmRequest, type LlmResponse } from './provider.js';
 
 /**
  * OpenAI 兼容接口（DeepSeek、通义千问兼容模式都支持，research R5）：POST {baseUrl}/chat/completions，要求 JSON 输出。
- * 用 fetch 调用，不引入 SDK；日志只记录 provider、耗时、token 用量，不记录请求和响应正文。
+ * 默认经 guardedFetch 出站（只许公网 https 域名、连接时校验 IP，008 research R4），不引入 SDK；日志只记录 provider、耗时、token 用量，不记录请求和响应正文。
  */
 export interface OpenAiCompatibleConfig {
   name: string;
   baseUrl: string;
   model: string;
   apiKey: string;
-  fetchImpl?: typeof fetch;
+  /** 测试注入；默认 guardedFetch */
+  fetchImpl?: (url: string, init: GuardedFetchInit) => Promise<Response>;
 }
 
 export class OpenAiCompatibleProvider implements LlmProvider {
@@ -21,7 +23,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
   }
 
   async complete(req: LlmRequest): Promise<LlmResponse> {
-    const f = this.cfg.fetchImpl ?? fetch;
+    const f = this.cfg.fetchImpl ?? guardedFetch;
     const started = Date.now();
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), req.timeoutMs);
@@ -42,6 +44,7 @@ export class OpenAiCompatibleProvider implements LlmProvider {
         signal: ctrl.signal,
       });
     } catch (e) {
+      if (e instanceof UrlGuardError) throw new LlmError('URL_BLOCKED', this.name, `${this.name} 的接口地址被拦截（必须是公网 https 域名）`);
       const aborted = ctrl.signal.aborted || (e instanceof Error && (e.name === 'AbortError' || e.name === 'TimeoutError'));
       throw new LlmError(aborted ? 'TIMEOUT' : 'NETWORK', this.name, aborted ? `${this.name} 超时` : `${this.name} 连接失败`);
     } finally {

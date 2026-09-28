@@ -41,6 +41,8 @@ export async function runDiagnosis(deps: DiagnosisDeps, raw: unknown): Promise<'
   if (!(await advanceRun(deps.db, scope, run.id, ['QUEUED'], { status: 'GATHERING', startedAt: clockNow(deps) }))) return 'SKIPPED';
   const started = Date.now();
   try {
+    // 开始时读取一次当前生效的模型配置，体检进行中修改配置不影响本次（008 FR-009）
+    const providers = await deps.llm.load();
     const deadline = run.createdAt.getTime() + (deps.budgetMs ?? DEFAULT_BUDGET_MS);
     const period = { from: ymd(run.periodFrom), to: ymd(run.periodTo), days: Math.round((run.periodTo.getTime() - run.periodFrom.getTime()) / 86_400_000) + 1 };
     const compare = run.compareFrom && run.compareTo ? { from: ymd(run.compareFrom), to: ymd(run.compareTo) } : null;
@@ -59,7 +61,7 @@ export async function runDiagnosis(deps: DiagnosisDeps, raw: unknown): Promise<'
     if (leaks.length > 0) {
       await alert(deps.redis, { code: 'LLM_ALIAS_LEAK', tenantId: p.tenantId, details: { count: leaks.length } });
     } else {
-      outer: for (const provider of deps.llm) {
+      outer: for (const provider of providers) {
         let hint = '';
         for (const attempt of [1, 2]) {
           const remaining = deadline - clockNow(deps).getTime();
@@ -81,6 +83,7 @@ export async function runDiagnosis(deps: DiagnosisDeps, raw: unknown): Promise<'
             const code = e instanceof LlmError ? e.code : 'UNKNOWN';
             logEntries.push({ provider: provider.name, attempt, error: code });
             if (code === 'CONFIG') await alert(deps.redis, { code: 'LLM_CONFIG_ERROR', details: { provider: provider.name } });
+            if (code === 'URL_BLOCKED') await alert(deps.redis, { code: 'LLM_URL_BLOCKED', details: { provider: provider.name } });
             continue outer; // 换下一个模型
           }
         }
