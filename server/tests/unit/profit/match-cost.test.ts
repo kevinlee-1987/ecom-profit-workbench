@@ -20,6 +20,17 @@ describe('matchCost（FR-002）', () => {
     expect(matchCost(order(), costs)?.id).toBe('byCode');
   });
 
+  it('009 FR-025：商家编码跨平台通用：拼多多店和淘宝店的订单都匹配到同一条共用成本，按生效日期取值', () => {
+    const costs = [
+      cost({ id: 'c20', storeId: null, keyType: 'MERCHANT_CODE', keyValue: 'MC-1', unitCost: '20', effectiveFrom: '2026-09-01T00:00:00Z' }),
+      cost({ id: 'c22', storeId: null, keyType: 'MERCHANT_CODE', keyValue: 'MC-1', unitCost: '22', effectiveFrom: '2026-09-10T00:00:00Z' }),
+    ];
+    const pdd = (at: string) => order({ storeId: 's1', platform: 'PDD', skuId: 'pdd-k', productId: 'pdd-p', orderedAt: at });
+    const tb = (at: string) => order({ storeId: 's2', platform: 'TAOBAO', skuId: 'tb-k', productId: 'tb-p', orderedAt: at });
+    expect([matchCost(pdd('2026-09-05T08:00:00Z'), costs)?.id, matchCost(tb('2026-09-05T08:00:00Z'), costs)?.id]).toEqual(['c20', 'c20']);
+    expect([matchCost(pdd('2026-09-15T08:00:00Z'), costs)?.id, matchCost(tb('2026-09-15T08:00:00Z'), costs)?.id]).toEqual(['c22', 'c22']);
+  });
+
   it('SKU ID 优先于商品 ID', () => {
     const costs = [
       cost({ id: 'byProduct', storeId: 's1', keyType: 'PRODUCT_ID', keyValue: 'p1' }),

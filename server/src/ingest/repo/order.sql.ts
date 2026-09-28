@@ -19,19 +19,19 @@ export async function upsertOrders(tx: Tx, scope: TenantScope, ctx: WriterContex
     const col = <T>(f: (r: OrderRow) => T) => chunk.map(f);
     const result = await tx.$queryRaw<Array<{ bizDate: Date }>>`
       INSERT INTO "orders" (
-        "id", "tenantId", "storeId", "platform", "orderNo", "orderedAt", "paidAt", "shippedAt", "receivedAt", "receivedAtSource",
+        "id", "tenantId", "storeId", "platform", "orderNo", "lineNo", "orderedAt", "paidAt", "shippedAt", "receivedAt", "receivedAtSource",
         "productId", "skuId", "merchantCode", "categoryId", "productName", "skuSpec", "quantity", "sellerIncome", "province",
         "rawStatus", "orderStatusUnrecognized", "rawRefundStatus", "refundType", "refundAmount", "refundedAt", "goodsReturned",
         "refundStatusUnrecognized", "bizDate", "sourceBatchId", "sourceExportedAt", "ruleVersion", "updatedAt"
       )
       SELECT
-        gen_random_uuid()::text, ${scope.tenantId}, ${ctx.storeId}, ${ctx.platform}, t.order_no, t.ordered_at, t.paid_at, t.shipped_at,
+        gen_random_uuid()::text, ${scope.tenantId}, ${ctx.storeId}, ${ctx.platform}, t.order_no, t.line_no, t.ordered_at, t.paid_at, t.shipped_at,
         t.received_at, t.received_at_source, t.product_id, t.sku_id, t.merchant_code, t.category_id, t.product_name, t.sku_spec,
         t.quantity, t.seller_income, t.province, t.raw_status, t.status_unrec, t.raw_refund_status, t.refund_type::"RefundType",
         t.refund_amount, t.refunded_at, t.goods_returned, t.refund_unrec, t.biz_date,
         ${ctx.batchId}, ${ctx.exportedAt}, ${ctx.ruleVersion}, now()
       FROM UNNEST(
-        ${col((r) => r.orderNo)}::text[], ${col((r) => iso(r.orderedAt))}::timestamptz[], ${col((r) => iso(r.paidAt))}::timestamptz[],
+        ${col((r) => r.orderNo)}::text[], ${col((r) => r.lineNo ?? '')}::text[], ${col((r) => iso(r.orderedAt))}::timestamptz[], ${col((r) => iso(r.paidAt))}::timestamptz[],
         ${col((r) => iso(r.shippedAt))}::timestamptz[], ${col((r) => iso(r.receivedAt))}::timestamptz[],
         ${col((r) => r.receivedAtSource)}::text[], ${col((r) => r.productId)}::text[], ${col((r) => r.skuId)}::text[],
         ${col((r) => r.merchantCode)}::text[], ${col((r) => r.categoryId)}::text[], ${col((r) => r.productName)}::text[],
@@ -40,7 +40,7 @@ export async function upsertOrders(tx: Tx, scope: TenantScope, ctx: WriterContex
         ${col((r) => r.rawRefundStatus)}::text[], ${col((r) => r.refundType)}::text[], ${col((r) => r.refundAmount)}::numeric[],
         ${col((r) => iso(r.refundedAt))}::timestamptz[], ${col((r) => r.goodsReturned)}::boolean[],
         ${col((r) => r.refundStatusUnrecognized)}::boolean[], ${col((r) => r.bizDate)}::date[]
-      ) AS t(order_no, ordered_at, paid_at, shipped_at, received_at, received_at_source, product_id, sku_id, merchant_code,
+      ) AS t(order_no, line_no, ordered_at, paid_at, shipped_at, received_at, received_at_source, product_id, sku_id, merchant_code,
              category_id, product_name, sku_spec, quantity, seller_income, province, raw_status, status_unrec, raw_refund_status,
              refund_type, refund_amount, refunded_at, goods_returned, refund_unrec, biz_date)
       ON CONFLICT ("storeId", "orderNo", "lineNo") DO UPDATE SET

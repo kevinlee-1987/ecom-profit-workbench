@@ -6,6 +6,8 @@ import type { RefundType } from '../../profit/core/types.js';
  */
 export interface OrderRow {
   orderNo: string;
+  /** 009：子订单号（报表规格提供子订单号列时有值）；拼多多一笔订单一行，为空字符串或不填 */
+  lineNo?: string;
   orderedAt: Date;
   paidAt: Date | null;
   shippedAt: Date | null;

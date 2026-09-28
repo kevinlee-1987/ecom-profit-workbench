@@ -3,6 +3,7 @@ import type { Db, Tx } from '../../shared/db.js';
 import { D, type Dec } from '../../shared/decimal.js';
 import type { TenantScope } from '../../shared/tenant/scope.js';
 import { ProfitInputError } from '../core/errors.js';
+import { allocateFlowsToLines } from '../core/order-lines.js';
 import type { EstimateContext } from '../core/estimate.js';
 import { refundRateStats } from '../core/refund-rate.js';
 import {
@@ -31,6 +32,8 @@ type DbLike = Db | Tx;
 export interface DayOrder {
   input: OrderInput;
   orderNo: string;
+  /** 子订单号（009）；拼多多为空字符串 */
+  lineNo: string;
   productId: string;
   skuId: string;
   merchantCode: string | null;
@@ -42,6 +45,8 @@ export interface DayInputs {
   /** 解析失败的订单（跳过计算并告警） */
   invalid: ProfitInputError[];
   billFlows: Map<string, BillFlowInput[]>;
+  /** 这一行（订单记录）分到的账单流水：一笔订单多行时按行分摊（009 research R5） */
+  flowsFor(o: DayOrder): BillFlowInput[];
   /** 账单类型没有映射的流水条数（告警用） */
   unmappedBillFlows: number;
   /** 商品 × 日的推广花费 */
@@ -62,6 +67,7 @@ export async function loadDayInputs(db: DbLike, scope: TenantScope, storeId: str
     orders: [],
     invalid: [],
     billFlows: new Map(),
+    flowsFor: () => [],
     unmappedBillFlows: 0,
     promoSpend: new Map(),
     promoSynced: new Set(),
@@ -84,6 +90,7 @@ export async function loadDayInputs(db: DbLike, scope: TenantScope, storeId: str
       orders.push({
         input: parseOrder({ ...r, sellerIncome: r.sellerIncome.toString(), refundAmount: toStr(r.refundAmount), refundType }),
         orderNo: r.orderNo,
+        lineNo: r.lineNo,
         productId: r.productId,
         skuId: r.skuId,
         merchantCode: r.merchantCode,
@@ -146,6 +153,20 @@ export async function loadDayInputs(db: DbLike, scope: TenantScope, storeId: str
     }
   }
 
+  // 一笔订单有多行时，流水按各行的成交收入分到行（只有一行时原样给这一行）
+  const lineFlows = new Map<string, BillFlowInput[]>();
+  const linesOf = new Map<string, DayOrder[]>();
+  for (const o of orders) linesOf.set(o.orderNo, [...(linesOf.get(o.orderNo) ?? []), o]);
+  for (const [orderNo, lines] of linesOf) {
+    const flows = billFlows.get(orderNo);
+    if (!flows) continue;
+    const split = allocateFlowsToLines(
+      lines.map((l) => ({ id: l.input.id, lineNo: l.lineNo, income: l.input.sellerIncome })),
+      flows,
+    );
+    for (const [id, list] of split) lineFlows.set(id, list);
+  }
+
   // 推广：商品 × 日的花费，以及推广报表已同步的日期
   const promoSpend = new Map<string, Dec>();
   const promo = await db.promoDaily.findMany({ where: { tenantId: scope.tenantId, storeId, bizDate: { in: dayDates } }, select: { productId: true, bizDate: true, spend: true } });
@@ -159,6 +180,7 @@ export async function loadDayInputs(db: DbLike, scope: TenantScope, storeId: str
     orders,
     invalid,
     billFlows,
+    flowsFor: (o) => lineFlows.get(o.input.id) ?? [],
     unmappedBillFlows,
     promoSpend,
     promoSynced,

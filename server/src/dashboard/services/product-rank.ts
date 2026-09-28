@@ -1,5 +1,6 @@
 import { orders, orderTrace, products, productSkus } from '../../profit/services/profit-query.service.js';
 import { queryOpts, STORE_NOT_FOUND, type DashboardContext, type DashboardDeps } from '../access.js';
+import { platformLabelOf } from '../platform-labels.js';
 
 /**
  * SKU 利润排行与下钻（006 US4、T042、data-model C6）：排序、分页作用于全部数据；
@@ -15,7 +16,8 @@ export async function getProductRank(deps: DashboardDeps, ctx: DashboardContext)
     queryOpts(ctx),
   );
   const names = new Map(ctx.scope.stores.map((s) => [s.id, s.name]));
-  const withName = <T extends { storeId: string }>(x: T) => ({ ...x, storeName: names.get(x.storeId) ?? '' });
+  const platformLabels = new Map(ctx.scope.stores.map((s) => [s.id, platformLabelOf(s)]));
+  const withName = <T extends { storeId: string }>(x: T) => ({ ...x, storeName: names.get(x.storeId) ?? '', platformLabel: platformLabels.get(x.storeId) ?? '' });
   return { total: r.total, summary: r.summary, page: f.page, pageSize: f.pageSize, rows: r.items.map(withName), costMissing: r.costMissingItems.map(withName) };
 }
 

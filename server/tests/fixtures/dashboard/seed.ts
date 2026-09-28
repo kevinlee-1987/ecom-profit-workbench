@@ -2,6 +2,7 @@ import { createOperator } from '../../../src/auth/operator-auth.js';
 import { createSession } from '../../../src/auth/session.js';
 import { generateToken, hashToken } from '../../../src/auth/tokens.js';
 import { addDays, beijingToday } from '../../../src/dashboard/filter.js';
+import { bindStore } from '../../../src/tenancy/store.js';
 import { login, randomPhone } from '../../integration/auth/helpers.js';
 import { makeDashEnv, seedCatalog, seedDaily, seedOrderTrace, seedPlans, seedProductBreakeven, seedSync, type DailySeed, type DashEnv, type OrderTraceSeed, type PlanSeed } from './builders.js';
 
@@ -11,11 +12,14 @@ import { makeDashEnv, seedCatalog, seedDaily, seedOrderTrace, seedPlans, seedPro
  *   店铺 1 成本覆盖率 90%；店铺 2 正在重算；店铺 3 已暂停同步；另有一名只读成员
  * - 租户 B（免费版）：1 家店，数据覆盖 30 天
  * - 租户 C（内测）：20 家店，用于保本 ROI 首屏耗时
+ * - 租户 D（内测，009）：拼多多、淘宝、天猫各一家店，有日汇总数据；天猫店有一笔两个商品（两行）的订单
  */
 export interface E2eSeed {
   a: { tenantId: string; ownerSid: string; viewerSid: string; stores: string[] };
   b: { tenantId: string; ownerSid: string; stores: string[] };
   c: { tenantId: string; ownerSid: string; stores: string[] };
+  /** 009：店铺依次为拼多多、淘宝、天猫 */
+  d: { tenantId: string; ownerSid: string; stores: string[] };
   /** 已完成动态码验证的运营方会话（008 运营后台） */
   operator: { opSid: string };
 }
@@ -143,6 +147,28 @@ export async function seedE2e(now: Date = new Date()): Promise<E2eSeed> {
   await seedDaily(c, rows);
   await seedPlans(c, cPlans, asOf);
 
+  // 租户 D：拼多多、淘宝、天猫各一家店（009）
+  const dEnv = await makeDashEnv(1);
+  for (const [shopType, name] of [
+    ['TAOBAO', '淘宝小店'],
+    ['TMALL', '天猫旗舰店'],
+  ] as const) {
+    const { db, redis } = dEnv.auth.deps;
+    const { storeId } = await bindStore({ db, redis }, { ...dEnv.who, role: 'OWNER' }, { platform: 'TAOBAO', shopType, platformStoreId: `TB-E2E-${shopType}-${dEnv.tenantId.slice(0, 6)}`, storeName: name });
+    const runId = `run-${storeId.slice(0, 8)}`;
+    await db.storeProfitState.create({ data: { tenantId: dEnv.tenantId, storeId, activeRunId: runId } });
+    dEnv.stores.push(storeId);
+    dEnv.runs[storeId] = runId;
+  }
+  const [d1, d2, d3] = dEnv.stores as [string, string, string];
+  await seedDaily(dEnv, [...dailyRows(d1, last30, [['P1', '100', '10']]), ...dailyRows(d2, last30, [['T1', '200', '20']]), ...dailyRows(d3, last30, [['M1', '300', '30']])]);
+  for (const s of dEnv.stores) await freshSync(dEnv, s, t);
+  const tm = (feeKind: string, amount: string, source: string) => ({ feeKind, basis: 'ESTIMATED' as const, amount, source });
+  await seedOrderTrace(dEnv, [
+    { storeId: d3, platform: 'TAOBAO', orderNo: 'E2E-TM-1', lineNo: '1', date: addDays(today, -2), productId: 'M1', productName: '天猫保温杯', skuId: 'MK1', skuSpec: '黑色', income: '120', status: 'ESTIMATED', components: [tm('INCOME', '120', 'ORDER'), tm('TECH_SERVICE', '-1.2', 'FEE_RULE')] },
+    { storeId: d3, platform: 'TAOBAO', orderNo: 'E2E-TM-1', lineNo: '2', date: addDays(today, -2), productId: 'M2', productName: '天猫杯套', skuId: 'MK2', skuSpec: '灰色', income: '30', status: 'ESTIMATED', components: [tm('INCOME', '30', 'ORDER'), tm('TECH_SERVICE', '-0.3', 'FEE_RULE')] },
+  ]);
+
   // 运营方：直接写入已完成动态码验证的会话（登录流程本身由 001 的集成测试覆盖）
   const op = await createOperator(a.auth.deps, `e2e-op-${a.tenantId.slice(0, 6)}`, 'correct horse battery staple');
   const opSid = generateToken();
@@ -153,6 +179,7 @@ export async function seedE2e(now: Date = new Date()): Promise<E2eSeed> {
     a: { tenantId: a.tenantId, ownerSid: await sid(a), viewerSid, stores: a.stores },
     b: { tenantId: b.tenantId, ownerSid: await sid(b), stores: b.stores },
     c: { tenantId: c.tenantId, ownerSid: await sid(c), stores: c.stores },
+    d: { tenantId: dEnv.tenantId, ownerSid: await sid(dEnv), stores: dEnv.stores },
     operator: { opSid },
   };
 }

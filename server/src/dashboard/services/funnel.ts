@@ -3,6 +3,7 @@ import { D } from '../../shared/decimal.js';
 import { queryOpts, type DashboardContext, type DashboardDeps } from '../access.js';
 import { orderConv, payConv, refundRate } from '../ratios.js';
 import { productDailyTotals, refundOrderCounts } from '../repo/funnel.repo.js';
+import { platformLabelOf } from '../platform-labels.js';
 
 /**
  * 商品漏斗与利润同表（006 US6、T054、data-model C8、research R10）：访客 → 下单 → 支付 → 退款。
@@ -20,6 +21,7 @@ export async function getFunnelView(deps: DashboardDeps, ctx: DashboardContext) 
   ]);
   const profitRows = [...p.items, ...p.costMissingItems];
   const names = new Map(ctx.scope.stores.map((s) => [s.id, s.name]));
+  const platformLabels = new Map(ctx.scope.stores.map((s) => [s.id, platformLabelOf(s)]));
   const keys = new Set([...profitRows.map((p) => `${p.storeId}|${p.productId}`), ...daily.keys()]);
   const profitByKey = new Map(profitRows.map((p) => [`${p.storeId}|${p.productId}`, p]));
 
@@ -32,6 +34,7 @@ export async function getFunnelView(deps: DashboardDeps, ctx: DashboardContext) 
     return {
       storeId,
       storeName: names.get(storeId) ?? '',
+      platformLabel: platformLabels.get(storeId) ?? '',
       productId,
       productName: p?.productName ?? null,
       visitors: d?.visitors ?? null,

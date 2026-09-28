@@ -44,6 +44,8 @@ export async function getActiveRunId(db: Db, scope: TenantScope, storeId: string
 export interface SaveItem {
   result: OrderProfitResult;
   orderNo: string;
+  /** 子订单号（009，冗余到 OrderProfit 供查询和订单追溯）；拼多多为空字符串 */
+  lineNo: string;
   productId: string;
   skuId: string;
   merchantCode: string | null;
@@ -187,6 +189,7 @@ export async function saveResults(db: Db, scope: TenantScope, storeId: string, r
         runId,
         orderId: r.orderId,
         orderNo: item.orderNo,
+        lineNo: item.lineNo,
         productId: item.productId,
         skuId: item.skuId,
         merchantCode: item.merchantCode,

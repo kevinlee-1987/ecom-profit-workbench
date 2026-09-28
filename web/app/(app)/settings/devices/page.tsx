@@ -65,7 +65,7 @@ export default function DevicesPage() {
               <tr>
                 <td colSpan={4} className="px-3 py-10 text-center text-gray-600">
                   <p className="font-medium text-gray-800">还没有连接插件</p>
-                  <p className="mt-1">插件在你登录的拼多多商家后台里自动下载报表并上传，看板的数据都来自它。</p>
+                  <p className="mt-1">插件在你登录的平台商家后台里自动下载报表并上传，看板的数据都来自它。</p>
                   <a href="/extension/connect" className="mt-3 inline-block rounded bg-gray-900 px-3 py-1.5 text-white">
                     安装并连接插件
                   </a>

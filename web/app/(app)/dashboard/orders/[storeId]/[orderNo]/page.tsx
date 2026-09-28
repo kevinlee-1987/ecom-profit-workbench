@@ -13,6 +13,8 @@ const time = (iso: string) => new Date(iso).toLocaleString('zh-CN', { timeZone: 
 
 interface Component {
   feeKind: string;
+  /** 009：按店铺的平台和店铺类型给出的费用项名称 */
+  feeLabel?: string;
   basis: string;
   amount: string;
   source: string;
@@ -45,36 +47,19 @@ function Basis({ name, c }: { name: string; c: Component | undefined }) {
   );
 }
 
-/** 订单追溯（006 US4、FR-024）：成交收入、每项费用（预估与实际并排、来源和参数）、利润状态和状态变化时间线；用平台订单号便于与拼多多后台核对 */
-export default async function OrderTracePage({ params, searchParams }: { params: Promise<{ storeId: string; orderNo: string }>; searchParams: Promise<SearchParams> }) {
-  const { storeId, orderNo } = await params;
-  const no = decodeURIComponent(orderNo);
-  const pc = await getDashboardContext('detail', await searchParams, `/dashboard/orders/${storeId}/${orderNo}`, { stores: storeId });
-  if (pc.state !== 'ok') return <PageState pc={pc} />;
-  let t;
-  try {
-    t = await getOrderTrace(profitDeps(), pc.ctx, storeId, no);
-  } catch (e) {
-    if (e instanceof HttpError && e.status === 404) return <EmptyState title="订单不存在或无权查看" />;
-    throw e;
-  }
-  const p = t.profit;
+type Trace = Awaited<ReturnType<typeof getOrderTrace>>;
+type Line = Trace['lines'][number];
 
+/** 一行订单（子订单）：成交收入、利润、费用明细、状态变化 */
+function LineSection({ line, many }: { line: Line; many: boolean }) {
+  const p = line.profit;
   return (
-    <div className="space-y-4">
-      <p className="text-sm">
-        <a href={`/dashboard/products/${storeId}/${encodeURIComponent(t.order.productId)}`} className="text-blue-700 hover:underline">
-          ← 返回 {t.order.productName ?? t.order.productId}
-        </a>
-      </p>
-      <div>
-        <h1 className="text-xl font-semibold">订单 {t.order.orderNo}</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          {t.order.productName ?? t.order.productId} · {t.order.skuSpec ?? t.order.skuId}
-          {t.order.merchantCode && ` · 商家编码 ${t.order.merchantCode}`}
-          {p && ` · 下单日 ${p.orderBizDate}${p.settlementBizDate ? `，结算日 ${p.settlementBizDate}` : ''}`}
-        </p>
-      </div>
+    <section className="space-y-4" data-testid="order-line">
+      {many && (
+        <h2 className="text-base font-semibold">
+          子订单 {line.lineNo} · {line.order.productName ?? line.order.productId} · {line.order.skuSpec ?? line.order.skuId}
+        </h2>
+      )}
       {p ? (
         <>
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -111,7 +96,7 @@ export default async function OrderTracePage({ params, searchParams }: { params:
                 <tbody>
                   {byFeeKind(p.components).map(([kind, r]) => (
                     <tr key={kind} className="border-t border-gray-100 align-top">
-                      <td className={`${td} font-medium`}>{label(FEE_KIND_LABEL, kind)}</td>
+                      <td className={`${td} font-medium`}>{r.estimated?.feeLabel ?? r.actual?.feeLabel ?? label(FEE_KIND_LABEL, kind)}</td>
                       <td className={tdNum}>
                         <SignedMoney v={r.estimated?.amount} />
                       </td>
@@ -144,7 +129,7 @@ export default async function OrderTracePage({ params, searchParams }: { params:
       )}
       <Card title="状态变化">
         <ol className="relative space-y-3 border-l border-gray-200 pl-5 text-sm">
-          {t.events.map((e, i) => (
+          {line.events.map((e, i) => (
             <li key={i} className="relative">
               <span className="absolute -left-[25px] top-1.5 h-2 w-2 rounded-full bg-gray-400 ring-4 ring-white" aria-hidden />
               <p>
@@ -157,6 +142,50 @@ export default async function OrderTracePage({ params, searchParams }: { params:
           ))}
         </ol>
       </Card>
+    </section>
+  );
+}
+
+/**
+ * 订单追溯（006 US4、FR-024）：成交收入、每项费用（预估与实际并排、来源和参数）、利润状态和状态变化时间线；用平台订单号便于与平台后台核对。
+ * 009：一笔订单有多行（子订单）时逐行显示；费用项名称按店铺的平台和店铺类型显示。
+ */
+export default async function OrderTracePage({ params, searchParams }: { params: Promise<{ storeId: string; orderNo: string }>; searchParams: Promise<SearchParams> }) {
+  const { storeId, orderNo } = await params;
+  const no = decodeURIComponent(orderNo);
+  const pc = await getDashboardContext('detail', await searchParams, `/dashboard/orders/${storeId}/${orderNo}`, { stores: storeId });
+  if (pc.state !== 'ok') return <PageState pc={pc} />;
+  let t: Trace;
+  try {
+    t = await getOrderTrace(profitDeps(), pc.ctx, storeId, no);
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 404) return <EmptyState title="订单不存在或无权查看" />;
+    throw e;
+  }
+  const p = t.profit;
+  const many = t.lines.length > 1;
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm">
+        <a href={`/dashboard/products/${storeId}/${encodeURIComponent(t.order.productId)}`} className="text-blue-700 hover:underline">
+          ← 返回 {t.order.productName ?? t.order.productId}
+        </a>
+      </p>
+      <div>
+        <h1 className="text-xl font-semibold">
+          订单 {t.order.orderNo}
+          {t.platformLabel && <span className="ml-2 rounded bg-gray-100 px-1.5 py-0.5 text-xs font-normal text-gray-600">{t.platformLabel}</span>}
+        </h1>
+        <p className="mt-1 text-sm text-gray-500">
+          {many ? `共 ${t.lines.length} 个商品` : `${t.order.productName ?? t.order.productId} · ${t.order.skuSpec ?? t.order.skuId}`}
+          {!many && t.order.merchantCode && ` · 商家编码 ${t.order.merchantCode}`}
+          {p && ` · 下单日 ${p.orderBizDate}${p.settlementBizDate ? `，结算日 ${p.settlementBizDate}` : ''}`}
+        </p>
+      </div>
+      {t.lines.map((line) => (
+        <LineSection key={line.lineNo} line={line} many={many} />
+      ))}
     </div>
   );
 }

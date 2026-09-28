@@ -78,7 +78,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                 <tbody>
                   {Object.entries(t.byFeeKind).map(([k, x]) => (
                     <tr key={k} className="border-t border-gray-100">
-                      <td className={td}>{label(FEE_KIND_LABEL, k)}</td>
+                      <td className={td}>{v.feeLabels[k] ?? label(FEE_KIND_LABEL, k)}</td>
                       <td className={`${tdNum} ${wide}`}>
                         <SignedMoney v={x.estimated} />
                       </td>

@@ -1,6 +1,7 @@
 import { storesOverview } from '../../profit/services/profit-query.service.js';
 import { D } from '../../shared/decimal.js';
 import { queryOpts, type DashboardContext, type DashboardDeps } from '../access.js';
+import { platformLabelOf } from '../platform-labels.js';
 import { evaluateAlerts } from '../alerts.js';
 import { syncStatusByStore } from '../repo/sync.repo.js';
 
@@ -37,6 +38,10 @@ export async function getStoresOverview(deps: DashboardDeps, ctx: DashboardConte
     ...rowsById.get(id),
     storeId: id,
     storeName: byId.get(id)?.name ?? '',
+    platformLabel: (() => {
+      const s = byId.get(id);
+      return s ? platformLabelOf(s) : '';
+    })(),
     syncPaused: st.get(id)?.syncPaused ?? false,
     syncStale: (st.get(id)?.syncStale.length ?? 0) > 0,
     firstSyncPending: st.get(id)?.firstSyncPending ?? false,

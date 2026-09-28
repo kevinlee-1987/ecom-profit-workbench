@@ -8,7 +8,7 @@ export function NoStore() {
         <a href="/extension/connect" className="text-blue-700 underline">
           安装并连接插件
         </a>
-        ，在拼多多商家后台登录后即可绑定。
+        ，在平台的商家后台（拼多多、淘宝、天猫）登录后即可绑定。
       </p>
     </div>
   );

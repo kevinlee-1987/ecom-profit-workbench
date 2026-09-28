@@ -4,6 +4,7 @@ import { D, type Dec } from '../../shared/decimal.js';
 import { HttpError, notFoundError } from '../../shared/http-error.js';
 import type { TenantScope } from '../../shared/tenant/scope.js';
 import type { VisibleRange } from '../../shared/visible-range.js';
+import { commonFeeLabel, displayLabel, platform as platformOf } from '../../platforms/index.js';
 import type { ProfitDeps } from '../deps.js';
 
 /**
@@ -420,6 +421,17 @@ export async function productSkus(deps: Deps, scope: TenantScope, query: z.input
   };
 }
 
+/**
+ * 费用项名称按店铺的「平台 + 店铺类型」显示（009 FR-027）；店铺查不到时用通用名称。
+ * 同时返回店铺的平台显示名（拼多多 / 淘宝 / 天猫）。
+ */
+async function storeLabels(deps: Pick<Deps, 'db'>, scope: TenantScope, storeId: string): Promise<{ platformLabel: string; feeLabel: (feeKind: string) => string }> {
+  const s = await deps.db.store.findFirst({ where: { tenantId: scope.tenantId, id: storeId }, select: { platform: true, shopType: true } });
+  if (!s) return { platformLabel: '', feeLabel: commonFeeLabel };
+  const d = platformOf(s.platform);
+  return { platformLabel: displayLabel(s.platform, s.shopType), feeLabel: (k) => d.feeLabel(k, s.shopType) };
+}
+
 const ordersQuery = z.object({
   storeId: z.string().min(1),
   from: date,
@@ -439,6 +451,7 @@ export async function orders(deps: Deps, scope: TenantScope, query: z.input<type
   const [run] = await resolveRuns(deps, scope, [q.storeId], opts.runs);
   const head = { visibleFrom: range.visibleFrom, clampedFrom: range.clampedFrom, from: range.from, to: range.to, rebuilding: run?.rebuilding ?? false };
   if (!run) return { ...head, total: 0, items: [] };
+  const labels = await storeLabels(deps, scope, run.storeId);
   const where: Prisma.OrderProfitWhereInput = {
     tenantId: scope.tenantId,
     runId: run.runId,
@@ -459,6 +472,7 @@ export async function orders(deps: Deps, scope: TenantScope, query: z.input<type
     items: list.map((o) => ({
       orderId: o.orderId,
       orderNo: o.orderNo,
+      lineNo: o.lineNo,
       productId: o.productId,
       skuId: o.skuId,
       orderBizDate: ymd(o.orderBizDate),
@@ -472,7 +486,7 @@ export async function orders(deps: Deps, scope: TenantScope, query: z.input<type
       platformSettlementNet: o.platformSettlementNet?.toFixed(4) ?? null,
       calcVersion: o.calcVersion,
       components: o.components
-        .map((c) => ({ feeKind: c.feeKind, basis: c.basis, amount: c.amount.toFixed(4), source: c.source, params: c.params }))
+        .map((c) => ({ feeKind: c.feeKind, feeLabel: labels.feeLabel(c.feeKind), basis: c.basis, amount: c.amount.toFixed(4), source: c.source, params: c.params }))
         .sort((a, b) => (`${a.basis}|${a.feeKind}` < `${b.basis}|${b.feeKind}` ? -1 : 1)),
     })),
   };
@@ -483,22 +497,42 @@ const orderTraceQuery = z.object({ storeId: z.string().min(1), orderNo: z.string
 /**
  * GET /api/profit/orders/:orderNo/events：一张订单的利润追溯——成交收入、每项费用（来源与参数）和状态变化历史（FR-008、FR-018）。
  * 按 (storeId, 平台订单号) 查询；店铺不属于本租户或订单不存在一律 404。
+ * 009：一笔订单可能有多行（子订单），`lines[]` 按子订单号列出每一行；顶层的 order、profit、events 为第一行（拼多多只有一行）。
  */
 export async function orderTrace(deps: Deps, scope: TenantScope, query: z.input<typeof orderTraceQuery>, opts: QueryOptions = {}) {
   const q = validate(orderTraceQuery, query);
   const [run] = await resolveRuns(deps, scope, [q.storeId], opts.runs);
-  const order = await deps.db.order.findFirst({ where: { tenantId: scope.tenantId, storeId: q.storeId, orderNo: q.orderNo }, select: { id: true, bizDate: true, orderNo: true, productId: true, productName: true, skuId: true, skuSpec: true, merchantCode: true } });
-  if (!order) throw notFoundError('订单');
+  const orders = await deps.db.order.findMany({
+    where: { tenantId: scope.tenantId, storeId: q.storeId, orderNo: q.orderNo },
+    orderBy: { lineNo: 'asc' },
+    select: { id: true, bizDate: true, orderNo: true, lineNo: true, productId: true, productName: true, skuId: true, skuSpec: true, merchantCode: true },
+  });
+  const [head] = orders;
+  if (!head) throw notFoundError('订单');
   // 超出套餐可查看范围的订单按不存在处理（001 FR-023、006 SC-006），否则免费版可以逐笔查到 7 天以前的利润明细
   const visible = opts.visible ?? (await deps.visible.get(scope));
-  if (visible.visibleFrom !== null && order.bizDate < day(visible.visibleFrom)) throw notFoundError('订单');
-  const profit = run
-    ? await deps.db.orderProfit.findFirst({ where: { tenantId: scope.tenantId, runId: run.runId, storeId: q.storeId, orderId: order.id }, include: { components: true } })
-    : null;
+  if (visible.visibleFrom !== null && head.bizDate < day(visible.visibleFrom)) throw notFoundError('订单');
+  const labels = await storeLabels(deps, scope, q.storeId);
+  const first = await traceLine(deps, scope, q.storeId, run?.runId ?? null, head, labels.feeLabel);
+  const lines = [first];
+  for (const order of orders.slice(1)) lines.push(await traceLine(deps, scope, q.storeId, run?.runId ?? null, order, labels.feeLabel));
+  return { rebuilding: run?.rebuilding ?? false, platformLabel: labels.platformLabel, order: first.order, profit: first.profit, events: first.events, lines };
+}
+
+/** 订单追溯的一行：订单信息、这一行的利润明细和状态变化历史 */
+async function traceLine(
+  deps: Deps,
+  scope: TenantScope,
+  storeId: string,
+  runId: string | null,
+  order: { id: string; bizDate: Date; orderNo: string; lineNo: string; productId: string; productName: string | null; skuId: string; skuSpec: string | null; merchantCode: string | null },
+  feeLabel: (feeKind: string) => string,
+) {
+  const profit = runId ? await deps.db.orderProfit.findFirst({ where: { tenantId: scope.tenantId, runId, storeId, orderId: order.id }, include: { components: true } }) : null;
   const { items } = await orderEvents(deps, scope, order.id);
-  const { id: _id, bizDate: _bizDate, ...info } = order;
+  const { id: _id, bizDate: _bizDate, lineNo, ...info } = order;
   return {
-    rebuilding: run?.rebuilding ?? false,
+    lineNo,
     order: info,
     profit: profit && {
       status: profit.status,
@@ -510,7 +544,7 @@ export async function orderTrace(deps: Deps, scope: TenantScope, query: z.input<
       estimatedProfit: m4(D(profit.estimatedProfit.toString())),
       actualProfit: profit.actualProfit?.toFixed(4) ?? null,
       components: profit.components
-        .map((c) => ({ feeKind: c.feeKind, basis: c.basis, amount: c.amount.toFixed(4), source: c.source, params: c.params }))
+        .map((c) => ({ feeKind: c.feeKind, feeLabel: feeLabel(c.feeKind), basis: c.basis, amount: c.amount.toFixed(4), source: c.source, params: c.params }))
         .sort((a, b) => (`${a.basis}|${a.feeKind}` < `${b.basis}|${b.feeKind}` ? -1 : 1)),
     },
     events: items,

@@ -176,7 +176,11 @@ export async function seedSellerFee(env: DashEnv, storeId: string): Promise<void
 
 export interface OrderTraceSeed {
   storeId: string;
+  /** 009：默认拼多多 */
+  platform?: string;
   orderNo: string;
+  /** 009：子订单号，默认空字符串 */
+  lineNo?: string;
   date: string;
   productId: string;
   productName: string;
@@ -199,7 +203,7 @@ export async function seedOrderTrace(env: DashEnv, rows: OrderTraceSeed[]): Prom
   for (const r of rows) {
     const order = await db.order.create({
       data: {
-        tenantId: env.tenantId, storeId: r.storeId, platform: 'PDD', orderNo: r.orderNo, orderedAt: new Date(`${r.date}T04:00:00Z`), paidAt: new Date(`${r.date}T04:00:00Z`),
+        tenantId: env.tenantId, storeId: r.storeId, platform: r.platform ?? 'PDD', orderNo: r.orderNo, lineNo: r.lineNo ?? '', orderedAt: new Date(`${r.date}T04:00:00Z`), paidAt: new Date(`${r.date}T04:00:00Z`),
         productId: r.productId, productName: r.productName, skuId: r.skuId, skuSpec: r.skuSpec, merchantCode: r.merchantCode ?? null, quantity: 1, sellerIncome: r.income,
         province: '浙江省', rawStatus: r.status === 'ACTUAL' ? '已签收' : '已发货', bizDate: day(r.date), sourceBatchId: 'seed', sourceExportedAt: new Date(), ruleVersion: 'seed',
       },
@@ -208,7 +212,7 @@ export async function seedOrderTrace(env: DashEnv, rows: OrderTraceSeed[]): Prom
     const actual = r.status === 'ACTUAL' ? sumOf(r, 'ACTUAL') : null;
     const profit = await db.orderProfit.create({
       data: {
-        tenantId: env.tenantId, storeId: r.storeId, runId: env.runs[r.storeId] as string, orderId: order.id, orderNo: r.orderNo, productId: r.productId, skuId: r.skuId, merchantCode: r.merchantCode ?? null,
+        tenantId: env.tenantId, storeId: r.storeId, runId: env.runs[r.storeId] as string, orderId: order.id, orderNo: r.orderNo, lineNo: r.lineNo ?? '', productId: r.productId, skuId: r.skuId, merchantCode: r.merchantCode ?? null,
         status: r.status, costMissing: r.costMissing ?? false, promoPending: false, orderBizDate: day(r.date), settlementBizDate: r.settlementDate ? day(r.settlementDate) : null,
         income: r.income, estimatedProfit: estimated, actualProfit: actual, prePromoProfit: estimated, lastJobId: 'seed',
       },

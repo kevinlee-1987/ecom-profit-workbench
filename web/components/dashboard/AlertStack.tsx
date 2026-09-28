@@ -68,7 +68,7 @@ export function AlertStack({ alerts, clampedFrom, visibleDays }: { alerts: Alert
           </ul>
         }
       >
-        {names(stale)} 有数据超过 24 小时未同步。请检查插件是否在运行、拼多多后台是否仍在登录状态。
+        {names(stale)} 有数据超过 24 小时未同步。请检查插件是否在运行、平台后台是否仍在登录状态。
         <a href="/extension/connect" className="ml-2">
           插件使用说明
         </a>

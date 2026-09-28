@@ -9,6 +9,7 @@ import {
   type DatePreset,
   type WindowDays,
 } from './types.js';
+import { isPlatform } from '../platforms/index.js';
 
 /**
  * 看板筛选条件（006 T006，data-model C2、D）：URL 参数 → 上次选择（Cookie）→ 默认值。
@@ -104,6 +105,13 @@ export function parseFilter(params: Params, ctx: FilterContext): ParsedFilter {
   };
 
   const stores = parseStores(get(params, 'stores')) ?? prefs.stores ?? 'all';
+  // 平台（009）：ALL 或平台注册表中的平台；与店铺取交集在鉴权时完成
+  const rawPlatform = get(params, 'platform');
+  let platform = rawPlatform === undefined || rawPlatform === '' ? (prefs.platform ?? 'ALL') : rawPlatform;
+  if (platform !== 'ALL' && !isPlatform(platform)) {
+    if (rawPlatform) errors.push('platform 参数不正确');
+    platform = 'ALL';
+  }
 
   // 日期：显式的 from/to（custom）优先，其次预设，再次上次选择的预设
   const rawPreset = get(params, 'preset');
@@ -173,13 +181,14 @@ export function parseFilter(params: Params, ctx: FilterContext): ParsedFilter {
     clampedFrom = true;
     if (to < from) to = from;
   }
-  return { filter: { stores, preset, from, to, granularity, basis, window, sort, order, page, pageSize, q }, clampedFrom, errors };
+  return { filter: { stores, platform, preset, from, to, granularity, basis, window, sort, order, page, pageSize, q }, clampedFrom, errors };
 }
 
 /** 筛选条件 → URL 参数（筛选栏、导出按钮、页面之间的链接用） */
 export function filterToParams(f: Pick<DashboardFilter, 'stores' | 'preset' | 'from' | 'to'> & Partial<DashboardFilter>): URLSearchParams {
   const p = new URLSearchParams();
   p.set('stores', f.stores === 'all' ? 'all' : f.stores.join(','));
+  if (f.platform && f.platform !== 'ALL') p.set('platform', f.platform);
   if (f.preset === 'custom') {
     p.set('from', f.from);
     p.set('to', f.to);

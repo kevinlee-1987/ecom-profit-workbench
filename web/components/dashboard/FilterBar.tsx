@@ -7,12 +7,14 @@ import { mergePrefs, PREF_COOKIE, prefCookieAttrs } from '../../lib/dashboard/pr
 
 /**
  * 看板筛选栏（006 T021、contracts/pages.md 第 2 节）：店铺（全部 / 多选）、日期预设与自定义、按页面显示粒度 / 日期口径 / 统计期。
+ * 009：绑定了不止一个平台的店时显示平台选择（与店铺取交集）；店铺选择器里标出每家店的平台。
  * 修改后更新 URL（刷新、分享链接都能还原），并把选择写入 Cookie dash_pref（同一浏览器按租户记住）。
  */
 export interface FilterBarProps {
   tenantId: string;
-  stores: Array<{ id: string; name: string }>;
-  filter: Pick<DashboardFilter, 'stores' | 'preset' | 'from' | 'to' | 'granularity' | 'basis' | 'window' | 'sort' | 'order' | 'q'>;
+  /** platformName：平台名（拼多多、淘宝）；platformLabel：店铺的显示名（拼多多、淘宝、天猫） */
+  stores: Array<{ id: string; name: string; platform: string; platformName: string; platformLabel: string }>;
+  filter: Pick<DashboardFilter, 'stores' | 'platform' | 'preset' | 'from' | 'to' | 'granularity' | 'basis' | 'window' | 'sort' | 'order' | 'q'>;
   show: { granularity?: boolean; basis?: boolean; window?: boolean; dates?: boolean };
   /** 超出套餐的统计期置灰 */
   visibleDays: number | null;
@@ -43,7 +45,7 @@ export function FilterBar({ tenantId, stores, filter, show, visibleDays }: Filte
 
   const apply = (next: typeof f) => {
     setF(next);
-    const prefs: DashboardPrefs = { stores: next.stores, granularity: next.granularity, basis: next.basis, window: next.window, ...(next.preset !== 'custom' ? { preset: next.preset } : {}) };
+    const prefs: DashboardPrefs = { stores: next.stores, platform: next.platform, granularity: next.granularity, basis: next.basis, window: next.window, ...(next.preset !== 'custom' ? { preset: next.preset } : {}) };
     document.cookie = `${PREF_COOKIE}=${mergePrefs(readCookie(), tenantId, prefs)}; ${prefCookieAttrs}`;
     const p = filterToParams(next);
     if (next.sort) p.set('sort', next.sort);
@@ -58,6 +60,8 @@ export function FilterBar({ tenantId, stores, filter, show, visibleDays }: Filte
     if (ids.length === 0) return;
     apply({ ...f, stores: ids.length === stores.length ? 'all' : ids });
   };
+  // 各平台（按店铺出现的顺序），只有一个平台时不显示平台选择
+  const platforms = [...new Map(stores.map((s) => [s.platform, s.platformName])).entries()];
   const storeLabel = f.stores === 'all' ? '全部店铺' : selected.length === 1 ? (stores.find((s) => s.id === selected[0])?.name ?? '1 家店') : `${selected.length} 家店`;
 
   return (
@@ -69,6 +73,16 @@ export function FilterBar({ tenantId, stores, filter, show, visibleDays }: Filte
         <span className="text-blue-700">{expanded ? '收起' : '筛选'}</span>
       </button>
       <div className={`${expanded ? 'mt-2 flex' : 'hidden'} flex-wrap items-center gap-2 md:mt-0 md:flex`}>
+        {platforms.length > 1 && (
+          <select className={sel} aria-label="平台" value={f.platform} onChange={(e) => apply({ ...f, platform: e.target.value })}>
+            <option value="ALL">全部平台</option>
+            {platforms.map(([value, name]) => (
+              <option key={value} value={value}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
         {stores.length > 1 && (
           <div className="relative">
             <button className={sel} onClick={() => setOpen(!open)}>
@@ -83,6 +97,7 @@ export function FilterBar({ tenantId, stores, filter, show, visibleDays }: Filte
                   <label key={s.id} className="flex items-center gap-2 py-0.5">
                     <input type="checkbox" checked={selected.includes(s.id)} onChange={(e) => toggleStore(s.id, e.target.checked)} />
                     <span className="truncate">{s.name}</span>
+                    {platforms.length > 1 && <span className="shrink-0 rounded bg-gray-100 px-1 text-xs text-gray-600">{s.platformLabel}</span>}
                   </label>
                 ))}
               </div>

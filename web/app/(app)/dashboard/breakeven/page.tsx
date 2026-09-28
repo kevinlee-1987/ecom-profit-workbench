@@ -7,7 +7,7 @@ import { LossBadge, Money, Pct, Roi } from '../../../../components/dashboard/Num
 import { PageState } from '../../../../components/dashboard/PageState.js';
 import { Card, EmptyState, Kpi, TableWrap, td, tdNum, th, wide } from '../../../../components/dashboard/States.js';
 import { profitDeps } from '../../../../lib/deps.js';
-import { label, PLAN_TYPE_LABEL, PRODUCT_FLAG_LABEL, VERDICT_LABEL } from '../../../../lib/dashboard/labels.js';
+import { label, PRODUCT_FLAG_LABEL, VERDICT_LABEL } from '../../../../lib/dashboard/labels.js';
 import { getDashboardContext, type SearchParams } from '../../../../lib/dashboard/page-context.js';
 
 export const dynamic = 'force-dynamic';
@@ -23,6 +23,8 @@ export default async function BreakevenPage({ searchParams }: { searchParams: Pr
   const deps = profitDeps();
   const [v, alerts] = await Promise.all([getBreakevenView(deps, ctx), collectAlerts(deps, ctx)]);
   const multi = ctx.scope.storeIds.length > 1;
+  // 所选店铺来自不止一个平台（或店铺类型）时，店铺名后面标出平台（009）
+  const multiPlatform = new Set(v.plans.map((p) => p.platformLabel)).size > 1;
   const sortLink = (sort: string) => {
     const p = new URLSearchParams(Object.entries(keepParams(ctx.filter)));
     p.set('sort', sort);
@@ -68,7 +70,7 @@ export default async function BreakevenPage({ searchParams }: { searchParams: Pr
         ) : (
           <div className="grid gap-3 md:grid-cols-2">
             {v.lossPlans.map((p) => (
-              <LossPlanCard key={`${p.storeId}-${p.planId}`} p={p} multi={multi} />
+              <LossPlanCard key={`${p.storeId}-${p.planId}`} p={p} multi={multi} multiPlatform={multiPlatform} />
             ))}
           </div>
         )}
@@ -99,7 +101,7 @@ export default async function BreakevenPage({ searchParams }: { searchParams: Pr
                       <PlanProducts detail={p.productDetail} />
                     </details>
                   </td>
-                  <td className={`${td} ${wide}`}>{label(PLAN_TYPE_LABEL, p.planType)}</td>
+                  <td className={`${td} ${wide}`}>{p.planTypeLabel}</td>
                   <td className={`${tdNum} ${wide}`}>
                     <Money v={p.spend} />
                   </td>
@@ -158,11 +160,11 @@ export default async function BreakevenPage({ searchParams }: { searchParams: Pr
 }
 
 /** 当前筛选条件 → URL 参数（排序链接用） */
-function keepParams(f: { stores: 'all' | string[]; window: number }): Record<string, string> {
-  return { stores: f.stores === 'all' ? 'all' : f.stores.join(','), window: String(f.window) };
+function keepParams(f: { stores: 'all' | string[]; platform: string; window: number }): Record<string, string> {
+  return { stores: f.stores === 'all' ? 'all' : f.stores.join(','), ...(f.platform !== 'ALL' ? { platform: f.platform } : {}), window: String(f.window) };
 }
 
-function LossPlanCard({ p, multi }: { p: Plan; multi: boolean }) {
+function LossPlanCard({ p, multi, multiPlatform }: { p: Plan; multi: boolean; multiPlatform: boolean }) {
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50/40 p-3 text-sm">
       <div className="flex items-start justify-between gap-2">
@@ -172,8 +174,8 @@ function LossPlanCard({ p, multi }: { p: Plan; multi: boolean }) {
             <LossBadge />
           </p>
           <p className="text-xs text-gray-500">
-            {multi && `${p.storeName} · `}
-            {label(PLAN_TYPE_LABEL, p.planType)}
+            {multi && `${p.storeName}${multiPlatform ? `（${p.platformLabel}）` : ''} · `}
+            {p.planTypeLabel}
           </p>
         </div>
         <div className="text-right">

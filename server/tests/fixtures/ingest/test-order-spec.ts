@@ -74,6 +74,8 @@ export const TEST_ORDER_SPEC: ReportSpec<OrderRow> = {
     { field: 'refundAmount', aliases: ['退款金额'] },
     { field: 'refundedAt', aliases: ['退款时间'] },
     { field: 'goodsReturned', aliases: ['是否退货'] },
+    // 009：报表规格可以提供子订单号列（淘宝一笔订单多个商品），没有时为空字符串
+    { field: 'lineNo', aliases: ['子订单编号'], isId: true },
   ],
   exportedAt: (preamble) => {
     for (const row of preamble) {
@@ -85,6 +87,7 @@ export const TEST_ORDER_SPEC: ReportSpec<OrderRow> = {
   rowSchema: z
     .object({
       orderNo: z.string().min(1, '订单编号不能为空'),
+      lineNo: opt,
       orderedAt: ts,
       paidAt: optTs,
       shippedAt: optTs,
@@ -111,6 +114,7 @@ export const TEST_ORDER_SPEC: ReportSpec<OrderRow> = {
       const received = resolveReceivedAt(r.receivedAt, status.stage, null);
       return {
         orderNo: r.orderNo,
+        lineNo: r.lineNo ?? '',
         orderedAt: r.orderedAt,
         paidAt: r.paidAt,
         shippedAt: r.shippedAt,

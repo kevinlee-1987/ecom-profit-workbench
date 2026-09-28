@@ -5,6 +5,7 @@ import { HttpError } from '../../shared/http-error.js';
 import { queryOpts, type DashboardContext, type DashboardDeps } from '../access.js';
 import { getBreakevenView } from './breakeven-view.js';
 import { getOverviewView } from './overview-view.js';
+import { platformLabelOf } from '../platform-labels.js';
 
 /**
  * 看板导出 Excel（006 T020、research R11）：与页面同一套筛选条件和查询服务，同步生成、直接下载，不落盘。
@@ -78,6 +79,7 @@ export const EXPORT_VIEWS: Record<string, ExportView> = {
           name: '亏钱计划',
           columns: [
             { header: '店铺', key: 'storeName', kind: 'text' },
+            { header: '平台', key: 'platformLabel', kind: 'text' },
             { header: '计划名称', key: 'planName', kind: 'text' },
             { header: '类型', key: 'planType', kind: 'text' },
             { header: '花费', key: 'spend', kind: 'money' },
@@ -133,9 +135,10 @@ export const EXPORT_VIEWS: Record<string, ExportView> = {
       const f = ctx.filter;
       const sort = f.sort === 'margin' ? 'margin' : f.sort === 'income' ? 'income' : 'combinedProfit';
       const names = new Map(ctx.scope.stores.map((s) => [s.id, s.name]));
+      const platformLabels = new Map(ctx.scope.stores.map((s) => [s.id, platformLabelOf(s)]));
       const r = await products(deps, ctx.tenantScope, { storeIds: ctx.scope.storeIds, from: f.from, to: f.to, dateBasis: f.basis, sort, order: f.order, ...(f.q ? { q: f.q } : {}) }, queryOpts(ctx), 'all');
       const rows: SheetSpec['rows'] = [...r.items, ...r.costMissingItems].map((x) => ({
-        storeName: names.get(x.storeId) ?? '', productId: x.productId, productName: x.productName, income: x.income, combinedProfit: x.combinedProfit,
+        storeName: names.get(x.storeId) ?? '', platformLabel: platformLabels.get(x.storeId) ?? '', productId: x.productId, productName: x.productName, income: x.income, combinedProfit: x.combinedProfit,
         estimatedProfit: x.estimatedProfit, actualProfit: x.actualProfit, margin: x.margin, isLoss: x.isLoss, costMissing: x.costMissing,
       }));
       return [
@@ -143,6 +146,7 @@ export const EXPORT_VIEWS: Record<string, ExportView> = {
           name: 'SKU利润排行',
           columns: [
             { header: '店铺', key: 'storeName', kind: 'text' },
+            { header: '平台', key: 'platformLabel', kind: 'text' },
             { header: '商品ID', key: 'productId', kind: 'text' },
             { header: '商品名称', key: 'productName', kind: 'text' },
             { header: '销售额', key: 'income', kind: 'money' },

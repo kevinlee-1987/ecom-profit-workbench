@@ -75,6 +75,8 @@ export interface OrderSeed {
   storeId?: string;
   /** 009：默认拼多多 */
   platform?: string;
+  /** 009：子订单号，默认空字符串 */
+  lineNo?: string;
 }
 
 /** 下单时间取当天上午 10 点（北京时间） */
@@ -87,6 +89,7 @@ export async function seedOrders(env: ProfitEnv, list: OrderSeed[]): Promise<voi
       storeId: o.storeId ?? env.stores[0],
       platform: o.platform ?? 'PDD',
       orderNo: o.orderNo,
+      lineNo: o.lineNo ?? '',
       orderedAt: at(o.date),
       paidAt: at(o.date),
       receivedAt: o.received ? at(o.date) : null,

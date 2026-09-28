@@ -8,6 +8,9 @@ import type { TenantScope } from '../../shared/tenant/scope.js';
 export interface DashboardStore {
   id: string;
   name: string;
+  /** 009：平台和店铺类型（平台筛选、平台标识、费用项名称用） */
+  platform: string;
+  shopType: string | null;
   syncEnabled: boolean;
   boundAt: Date;
 }
@@ -15,7 +18,7 @@ export interface DashboardStore {
 export async function listDashboardStores(db: Db, scope: TenantScope): Promise<DashboardStore[]> {
   return db.store.findMany({
     where: { tenantId: scope.tenantId, status: 'ACTIVE', purgedAt: null },
-    select: { id: true, name: true, syncEnabled: true, boundAt: true },
+    select: { id: true, name: true, platform: true, shopType: true, syncEnabled: true, boundAt: true },
     orderBy: [{ boundAt: 'asc' }, { id: 'asc' }],
   });
 }

@@ -3,7 +3,7 @@ import { processBatch } from '../../../src/ingest/jobs/process.js';
 import { handleUpload } from '../../../src/ingest/services/upload.service.js';
 import { orderWriter } from '../../../src/ingest/writers.js';
 import { tenantScope } from '../../../src/shared/tenant/scope.js';
-import { orderCsv, orderLine, TEST_ORDER_SPEC } from '../../fixtures/ingest/test-order-spec.js';
+import { ORDER_HEADER, orderCsv, orderLine, TEST_ORDER_SPEC } from '../../fixtures/ingest/test-order-spec.js';
 import { closeShared, fields, file, makeEnv, type TestEnv } from './helpers.js';
 
 afterAll(closeShared);
@@ -25,8 +25,8 @@ async function ingest(env: TestEnv, content: Buffer): Promise<string> {
 const orders = (env: TestEnv) =>
   env.deps.db.order.findMany({
     where: { tenantId: env.tenantId, storeId: env.storeId },
-    orderBy: { orderNo: 'asc' },
-    select: { orderNo: true, rawStatus: true, refundType: true, refundAmount: true, sellerIncome: true, refundStatusUnrecognized: true, sourceBatchId: true, bizDate: true },
+    orderBy: [{ orderNo: 'asc' }, { lineNo: 'asc' }],
+    select: { orderNo: true, lineNo: true, rawStatus: true, refundType: true, refundAmount: true, sellerIncome: true, refundStatusUnrecognized: true, sourceBatchId: true, bizDate: true },
   });
 
 describe('订单报表入库（003 US1）', () => {
@@ -98,6 +98,20 @@ describe('订单报表入库（003 US1）', () => {
     const env = await orderEnv();
     await ingest(env, orderCsv('2026-09-20 08:00:00', [orderLine({ no: 'O1', refund: '某种新状态' })]));
     expect((await orders(env))[0]).toMatchObject({ refundType: null, refundStatusUnrecognized: true });
+  });
+
+  it('009：报表带子订单号时，同一订单号的多行各存一条；重复上传不重复', async () => {
+    const env = await orderEnv();
+    const body = Buffer.from(
+      ['导出时间：2026-09-20 08:00:00', `${ORDER_HEADER},子订单编号`, `${orderLine({ no: 'T1', income: '30' })},1`, `${orderLine({ no: 'T1', income: '20' })},2`].join('\n'),
+      'utf8',
+    );
+    await ingest(env, body);
+    await ingest(env, body);
+    expect((await orders(env)).map((o) => [o.orderNo, o.lineNo, o.sellerIncome.toFixed(2)])).toEqual([
+      ['T1', '1', '30.00'],
+      ['T1', '2', '20.00'],
+    ]);
   });
 
   it('009：上传带平台时必须与绑定的平台一致（409 PLATFORM_MISMATCH）；不带时按绑定的平台（兼容旧版插件）', async () => {

@@ -19,7 +19,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
   const [v, alerts] = await Promise.all([getStoresOverview(deps, ctx), collectAlerts(deps, ctx)]);
   const f = ctx.filter;
   const range: Record<string, string> = f.preset === 'custom' ? { from: f.from, to: f.to } : { preset: f.preset };
-  const sortLink = (key: string) => `?${new URLSearchParams({ ...(typeof sp.stores === 'string' ? { stores: sp.stores } : {}), ...range, basis: f.basis, sort: key, order: f.sort === key && f.order === 'desc' ? 'asc' : 'desc' }).toString()}`;
+  const sortLink = (key: string) => `?${new URLSearchParams({ ...(typeof sp.stores === 'string' ? { stores: sp.stores } : {}), ...(f.platform !== 'ALL' ? { platform: f.platform } : {}), ...range, basis: f.basis, sort: key, order: f.sort === key && f.order === 'desc' ? 'asc' : 'desc' }).toString()}`;
   const head = (key: string, text: string) => (
     <a href={sortLink(key)} className={f.sort === key ? 'font-medium text-gray-900' : 'text-blue-700'}>
       {text}
@@ -28,6 +28,9 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
   );
   const status = (r: (typeof v.rows)[number]) =>
     r.syncPaused ? <span className="text-amber-700">⏸ 已暂停</span> : r.syncStale ? <span className="text-red-600">⚠ 超过 24 小时</span> : r.firstSyncPending ? <span className="text-gray-500">⏳ 首次同步中</span> : <span className="text-green-700">✓ 正常</span>;
+
+  // 店铺来自不止一个平台（或店铺类型）时标出平台（009）
+  const multiPlatform = new Set(v.rows.map((r) => r.platformLabel)).size > 1;
 
   return (
     <DashboardShell ctx={ctx} active="stores" alerts={alerts} show={{ basis: true }}>
@@ -51,6 +54,7 @@ export default async function StoresPage({ searchParams }: { searchParams: Promi
                     <a className="text-blue-700 underline" href={`/dashboard/overview?${new URLSearchParams({ stores: r.storeId, ...range }).toString()}`}>
                       {r.storeName}
                     </a>
+                    {multiPlatform && <span className="ml-1 rounded bg-gray-100 px-1 text-xs text-gray-600">{r.platformLabel}</span>}
                   </td>
                   <td className={tdNum}>
                     <Money v={r.income} />

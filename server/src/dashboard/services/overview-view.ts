@@ -1,6 +1,7 @@
 import { summary, variance } from '../../profit/services/profit-query.service.js';
 import { D } from '../../shared/decimal.js';
 import { queryOpts, type DashboardContext, type DashboardDeps } from '../access.js';
+import { feeLabelsFor, platformLabelOf } from '../platform-labels.js';
 
 /**
  * 利润总览（006 US2、T030、data-model C5）：按日 / 周 / 月的销售额与利润，综合利润是主数字；
@@ -18,6 +19,8 @@ export async function getOverviewView(deps: DashboardDeps, ctx: DashboardContext
     costCoverage: s.costCoverage,
     missingCostProducts: s.missingCostProducts,
     storeLevel: { unmatchedBillTotal: s.unmatchedBillTotal, unallocatedPromoTotal: s.unallocatedPromoTotal },
+    /** 费用项名称：所选店铺的平台和店铺类型相同时按它的叫法，否则用通用名称（009） */
+    feeLabels: feeLabelsFor(selectedStores(ctx)),
   };
 }
 
@@ -29,5 +32,14 @@ export async function getVarianceView(deps: DashboardDeps, ctx: DashboardContext
   const per = await Promise.all(ctx.scope.storeIds.map((storeId) => variance(deps, ctx.tenantScope, { storeId, from: f.from, to: f.to, limit }, queryOpts(ctx)).then((v) => ({ storeId, v }))));
   const orders = per.flatMap(({ storeId, v }) => v.orders.map((o) => ({ ...o, storeId })));
   orders.sort((a, b) => D(b.diff).abs().comparedTo(D(a.diff).abs()) || (a.orderNo < b.orderNo ? -1 : 1));
-  return { orders: orders.slice(0, limit), byStore: per.map(({ storeId, v }) => ({ storeId, byFeeKind: v.byFeeKind })) };
+  const byId = new Map(ctx.scope.stores.map((s) => [s.id, s]));
+  return {
+    orders: orders.slice(0, limit),
+    byStore: per.map(({ storeId, v }) => {
+      const s = byId.get(storeId);
+      return { storeId, platformLabel: s ? platformLabelOf(s) : '', feeLabels: feeLabelsFor(s ? [s] : []), byFeeKind: v.byFeeKind };
+    }),
+  };
 }
+
+const selectedStores = (ctx: DashboardContext) => ctx.scope.stores.filter((s) => ctx.scope.storeIds.includes(s.id));

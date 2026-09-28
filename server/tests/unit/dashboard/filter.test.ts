@@ -20,7 +20,7 @@ describe('看板筛选条件（006 T005）', () => {
   it('默认：全部店铺、近 7 天、按日、按下单日、统计期 7 天', () => {
     const r = parseFilter({}, { ...ctx, now: new Date('2026-09-27T04:00:00Z') });
     expect(r).toEqual({
-      filter: { stores: 'all', preset: 'last7', from: '2026-09-21', to: '2026-09-27', granularity: 'day', basis: 'ORDER_DATE', window: 7, sort: 'bucket', order: 'asc', page: 1, pageSize: 50, q: null },
+      filter: { stores: 'all', platform: 'ALL', preset: 'last7', from: '2026-09-21', to: '2026-09-27', granularity: 'day', basis: 'ORDER_DATE', window: 7, sort: 'bucket', order: 'asc', page: 1, pageSize: 50, q: null },
       clampedFrom: false,
       errors: [],
     });

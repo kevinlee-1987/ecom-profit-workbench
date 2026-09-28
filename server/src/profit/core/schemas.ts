@@ -23,6 +23,8 @@ export const orderSchema = z.object({
   storeId: id,
   platform: id,
   orderNo: id,
+  /** 009：子订单号；拼多多为空字符串 */
+  lineNo: z.string().optional(),
   orderedAt: date,
   paidAt: date.nullable(),
   shippedAt: date.nullable().optional(),
@@ -49,6 +51,8 @@ export const billFlowSchema = z.object({
   platform: id,
   flowNo: id,
   orderNo: z.string().nullable().optional(),
+  /** 009：流水能对上的子订单号【M0：淘宝账单是否带子订单号】；没有时按订单号分摊到各行 */
+  lineNo: z.string().nullable().optional(),
   rawType: id,
   feeKind: z.enum(FEE_KINDS),
   amount: moneyStr,

@@ -26,7 +26,7 @@ export interface DashboardScope {
   userId: string;
   role: Role;
   /** 本租户全部 ACTIVE 店铺（选择器用） */
-  stores: Array<{ id: string; name: string; syncEnabled: boolean; boundAt: Date }>;
+  stores: Array<{ id: string; name: string; platform: string; shopType: string | null; syncEnabled: boolean; boundAt: Date }>;
   /** 本次请求选中的店铺 */
   storeIds: string[];
   visibleFrom: string | null;
@@ -37,6 +37,8 @@ export interface DashboardScope {
 /** C2：从 URL 解析出的筛选条件 */
 export interface DashboardFilter {
   stores: 'all' | string[];
+  /** 009：平台筛选（ALL 或平台注册表中的平台），与 stores 取交集 */
+  platform: string;
   preset: DatePreset;
   from: string;
   to: string;
@@ -53,6 +55,7 @@ export interface DashboardFilter {
 /** 浏览器 Cookie 中保存的上次选择（research R8） */
 export interface DashboardPrefs {
   stores?: 'all' | string[];
+  platform?: string;
   preset?: DatePreset;
   granularity?: Granularity;
   basis?: DateBasis;

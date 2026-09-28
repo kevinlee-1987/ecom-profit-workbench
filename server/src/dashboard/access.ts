@@ -25,6 +25,7 @@ export async function requireDashboardScope(
   requested: 'all' | readonly string[],
   visible?: VisibleRange,
   preloaded?: DashboardStore[],
+  platform = 'ALL',
 ): Promise<DashboardScope> {
   if (!roleCan(who.role, 'dashboard.read')) throw new HttpError(403, 'FORBIDDEN_ROLE', '当前角色没有查看看板的权限');
   const stores = preloaded ?? (await listDashboardStores(deps.db, who.scope));
@@ -36,7 +37,8 @@ export async function requireDashboardScope(
     userId: who.userId,
     role: who.role,
     stores,
-    storeIds: requested === 'all' ? stores.map((s) => s.id) : [...new Set(requested)],
+    // 009：平台筛选与店铺取交集；交集为空时返回空的店铺列表，查询结果为空，不报错
+    storeIds: (requested === 'all' ? stores.map((s) => s.id) : [...new Set(requested)]).filter((id) => platform === 'ALL' || stores.find((s) => s.id === id)?.platform === platform),
     visibleFrom: v.visibleFrom,
     visibleDays: v.visibleDays,
     canWrite: { cost: roleCan(who.role, 'cost.write'), sellerFee: roleCan(who.role, 'sellerFee.write'), plan: roleCan(who.role, 'store.syncSelection') },
@@ -74,7 +76,7 @@ export async function openDashboard(
   if (prefs && Array.isArray(prefs.stores) && prefs.stores.length === 0) prefs.stores = 'all';
   const fctx: FilterContext = { view: opts.view, visibleFrom: visible.visibleFrom, visibleDays: visible.visibleDays, now, ...(prefs ? { prefs } : {}) };
   const parsed = parseFilter(params, fctx);
-  const scope = await requireDashboardScope(deps, who, parsed.filter.stores, visible, stores);
+  const scope = await requireDashboardScope(deps, who, parsed.filter.stores, visible, stores, parsed.filter.platform);
   const runs = await loadDashboardSnapshot(deps.db, who.scope, scope.storeIds);
   return { ...parsed, scope, tenantScope: who.scope, runs, visible, now };
 }

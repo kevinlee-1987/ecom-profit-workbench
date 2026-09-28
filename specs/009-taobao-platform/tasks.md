@@ -234,40 +234,45 @@ description: "Task list for 009-taobao-platform"
 
 **Independent Test**：quickstart §1 第 7、8、9 条。
 
-- [ ] T025 [P] [US4] 编写利润引擎的订单行测试 `server/tests/unit/profit/order-lines.test.ts`：
+- [X] T025 [P] [US4] 编写利润引擎的订单行测试 `server/tests/unit/profit/order-lines.test.ts`：
   - 一笔两行的订单：账单流水按两行的成交收入比例分摊（最大余数法），两行利润之和等于整单
   - 流水能按子订单号对上时直接对应，不分摊
   - 只有一行的订单（拼多多）结果与改动前完全一致
   - 同一个商家编码同时出现在拼多多店和淘宝店的订单中，两边都匹配到这条成本，按生效日期取值（FR-025）；补在 `server/tests/unit/profit/match-cost.test.ts`
-- [ ] T026 [US4] 订单行（research R5），依赖 T003、T025：
+- [X] T026 [US4] 订单行（research R5），依赖 T003、T025：
   - `server/src/ingest/writers.ts`、`server/src/ingest/repo/order.sql.ts`：`lineNo` 写入与去重
   - `ReportSpec` 可以提供子订单号列，没有时为空字符串
   - `server/src/profit/core/reconcile.ts` 与 `server/src/profit/repo/inputs.repo.ts`：按订单号把流水分摊到行
   - `OrderProfit` 冗余 `lineNo`
   - `server/src/profit/services/profit-query.service.ts` 的 `orderTrace`：返回 `lines[]`
-- [ ] T027 [P] [US4] 编写 `server/tests/integration/dashboard/platform-filter.test.ts`：
+  - 流水分摊为纯函数 profit/core/order-lines.ts（流水带子订单号时直接对应，BillFlow 暂不加列，等 M0）；订单追溯顶层字段保持第一行，另返回 lines[]；另补集成测试 profit/order-lines.test.ts 和入库的多行测试
+- [X] T027 [P] [US4] 编写 `server/tests/integration/dashboard/platform-filter.test.ts`：
   - 拼多多店、淘宝店、天猫店各一家（测试平台 + 固定的日汇总数据）
   - `platform=TAOBAO` 只统计淘宝平台的两家店；与 `stores` 取交集；交集为空时返回空结果
   - 按店拆分的行带 `platformLabel`
   - 费用项带 `feeLabel`，淘宝店和天猫店可以不同
   - 多店汇总等于各店之和
-- [ ] T028 [US4] 服务端看板支持平台（contracts/api-changes.md §3），依赖 T027：
+  - 测试平台 TESTDASH（店铺类型甲、乙，技术服务费叫法不同）
+- [X] T028 [US4] 服务端看板支持平台（contracts/api-changes.md §3），依赖 T027：
   - `web/lib/dashboard/route.ts`、`server/src/dashboard/filter.ts`：解析 `platform` 参数，与 `stores` 取交集
   - `server/src/dashboard/services/*`：按店拆分的行加 `platformLabel`
   - 费用明细加 `feeLabel`：来自注册表，按店铺的平台和店铺类型
   - `server/src/dashboard/services/export.ts`：导出的 Excel 加「平台」列
-- [ ] T029 [US4] 看板页面：
+  - platform 与 stores 取交集在看板鉴权时完成；费用项名称：所选店铺平台和店铺类型相同时用它的叫法，否则通用名称；订单列表和订单追溯的费用项带 feeLabel；保本 ROI 的计划类型名称来自注册表（planTypeLabel）
+- [X] T029 [US4] 看板页面：
   - `web/components/dashboard/FilterBar.tsx`：平台选择（全部 / 拼多多 / 淘宝），店铺选择器标出平台
   - `web/lib/dashboard/labels.ts`：费用项和计划类型的名称改为用接口返回的显示名
   - `web/app/(app)/dashboard/orders/[storeId]/[orderNo]/page.tsx`：显示多行
   - 以下页面的文案不再写死拼多多：`web/components/NoStore.tsx`、`web/components/dashboard/AlertStack.tsx`、`web/app/(app)/settings/devices/page.tsx`
-- [ ] T030 [US4] web e2e：
+  - 平台选择只在绑定了不止一个平台时显示；店铺来自不止一个平台时才标出平台，单平台租户页面不变
+- [X] T030 [US4] web e2e：
   - 在 `server/tests/fixtures/dashboard/seed.ts` 中新增混合平台租户：拼多多、淘宝、天猫各一家店，有日汇总数据
   - 编写 `web/tests/e2e/dashboard/platform.spec.ts`：
     - 平台筛选后数字正确
     - 店铺选择器有平台标识
     - 订单追溯显示两行订单
     - 平台筛选切换后 2 秒内显示结果（SC-006，门槛做法与现有看板首屏用例相同）
+  - web e2e 21 个全部通过；平台切换 309ms（next dev，预算 6 秒，与首屏用例相同做法）
 
 **Checkpoint**：一个租户在同一个看板里看两个平台的店。
 

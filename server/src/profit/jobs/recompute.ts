@@ -80,11 +80,12 @@ export async function recomputeDays(db: Db, redis: Redis, scope: TenantScope, st
   for (const o of ok) {
     const synced = inputs.promoSynced.has(o.orderBizDate);
     const result = compute(inputs, o, synced ? (shares.get(o.input.id) ?? new D(0)) : null);
-    const flows = inputs.billFlows.get(o.orderNo) ?? [];
+    const flows = inputs.flowsFor(o);
     const last = flows.reduce<Date | null>((m, f) => (!m || f.occurredAt > m ? f.occurredAt : m), null);
     items.push({
       result,
       orderNo: o.orderNo,
+      lineNo: o.lineNo,
       productId: o.productId,
       skuId: o.skuId,
       merchantCode: o.merchantCode,
@@ -109,7 +110,7 @@ export async function recomputeDays(db: Db, redis: Redis, scope: TenantScope, st
 }
 
 function compute(inputs: DayInputs, o: DayOrder, promoShare: Dec | null): OrderProfitResult {
-  return computeOrder({ ...inputs.contextFor(o), order: o.input, promoShare, billFlows: inputs.billFlows.get(o.orderNo) ?? [] });
+  return computeOrder({ ...inputs.contextFor(o), order: o.input, promoShare, billFlows: inputs.flowsFor(o) });
 }
 
 /** 未分摊推广费（data-model C7）：按天整体替换 */

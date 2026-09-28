@@ -1,5 +1,6 @@
 import type { DashboardContext } from '@pdd-profit/server/dashboard/access.js';
 import type { AlertSet } from '@pdd-profit/server/dashboard/types.js';
+import { displayLabel } from '@pdd-profit/server/platforms/index.js';
 import type { ReactNode } from 'react';
 import { AlertStack } from './AlertStack.js';
 import { DashboardExtras } from './DashboardExtras.js';
@@ -31,7 +32,11 @@ export function DashboardShell({
   children: ReactNode;
 }) {
   const f = ctx.filter;
-  const keep = new URLSearchParams({ stores: f.stores === 'all' ? 'all' : f.stores.join(','), ...(f.preset === 'custom' ? { from: f.from, to: f.to } : { preset: f.preset }) }).toString();
+  const keep = new URLSearchParams({
+    stores: f.stores === 'all' ? 'all' : f.stores.join(','),
+    ...(f.platform !== 'ALL' ? { platform: f.platform } : {}),
+    ...(f.preset === 'custom' ? { from: f.from, to: f.to } : { preset: f.preset }),
+  }).toString();
   const tabs = TABS.filter(([k]) => k !== 'stores' || ctx.scope.stores.length > 1);
   return (
     <div className="space-y-4">
@@ -42,7 +47,13 @@ export function DashboardShell({
           </a>
         ))}
       </nav>
-      <FilterBar tenantId={ctx.scope.tenantId} stores={ctx.scope.stores.map((s) => ({ id: s.id, name: s.name }))} filter={f} show={show} visibleDays={ctx.visible.visibleDays} />
+      <FilterBar
+        tenantId={ctx.scope.tenantId}
+        stores={ctx.scope.stores.map((s) => ({ id: s.id, name: s.name, platform: s.platform, platformName: displayLabel(s.platform, null), platformLabel: displayLabel(s.platform, s.shopType) }))}
+        filter={f}
+        show={show}
+        visibleDays={ctx.visible.visibleDays}
+      />
       {alerts && <AlertStack alerts={alerts} clampedFrom={ctx.clampedFrom} visibleDays={ctx.visible.visibleDays} />}
       {ctx.scope.stores.length === 0 ? (
         <div className="rounded-lg border border-dashed border-gray-300 bg-white px-6 py-10 text-center text-sm text-gray-600">

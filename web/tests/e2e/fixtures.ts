@@ -8,10 +8,12 @@ export interface Seed {
   a: { tenantId: string; ownerSid: string; viewerSid: string; stores: string[] };
   b: { tenantId: string; ownerSid: string; stores: string[] };
   c: { tenantId: string; ownerSid: string; stores: string[] };
+  /** 009：拼多多、淘宝、天猫各一家店 */
+  d: { tenantId: string; ownerSid: string; stores: string[] };
   operator: { opSid: string };
 }
 
-export type Role = 'ownerA' | 'viewerA' | 'ownerB' | 'ownerC' | 'operator';
+export type Role = 'ownerA' | 'viewerA' | 'ownerB' | 'ownerC' | 'ownerD' | 'operator';
 export const authState = (role: Role) => join(AUTH_DIR, `${role}.json`);
 
 export const test = base.extend<{ seed: Seed }>({

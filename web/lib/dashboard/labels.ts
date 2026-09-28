@@ -29,6 +29,7 @@ export const SOURCE_LABEL = {
   REFUND: '退款冲回',
 } satisfies Record<(typeof SOURCES)[number], string>;
 
+/** 费用项的通用名称：接口按店铺的平台返回了 feeLabel / feeLabels 时以接口为准（009），这里只做兜底和排序 */
 export const FEE_KIND_LABEL = {
   INCOME: '成交收入',
   GOODS_COST: '商品成本',
@@ -57,8 +58,6 @@ export const REPORT_KIND_LABEL = {
   PRODUCT: '商品',
 } satisfies Record<(typeof REPORT_KINDS)[number], string>;
 
-/** 推广计划类型（003 的 subKind），未知类型原样显示 */
-export const PLAN_TYPE_LABEL: Record<string, string> = { FULL_SITE: '全站推广', SEARCH: '搜索推广', SCENE: '场景推广' };
 
 export const DATE_BASIS_LABEL = { ORDER_DATE: '按下单日', SETTLEMENT_DATE: '按结算日' } as const;
 
