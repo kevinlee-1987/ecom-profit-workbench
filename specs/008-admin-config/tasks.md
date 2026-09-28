@@ -56,26 +56,26 @@ description: "Task list for 008-admin-config"
 
 ### Tests for User Story 1 ⚠️
 
-- [ ] T009 [P] [US1] 编写 `server/tests/integration/admin-config/llm-providers.test.ts`：
+- [X] T009 [P] [US1] 编写 `server/tests/integration/admin-config/llm-providers.test.ts`：
   - 新增、修改（不带 apiKey 保留原密钥；带则替换）、删除、排序；名称重复 409 `NAME_TAKEN`；`expectedVersion` 过期 409 `CONFIG_CONFLICT`
   - 操作后没有启用的模型且未带 `confirmNoProvider` → 409 `NEEDS_CONFIRM`，带上则成功
   - 数据库中只有密文与脱敏值，列表接口返回的对象没有 `apiKeyEnc` 字段
   - 每个写操作写一条 `platform.llm.update` 审计，`tenantId` 为空、`reason` 为请求中的原因；换密钥时 after 为 `apiKey: "已更换"`
-- [ ] T010 [P] [US1] 编写 `server/tests/integration/admin-config/llm-source.test.ts`：
+- [X] T010 [P] [US1] 编写 `server/tests/integration/admin-config/llm-source.test.ts`：
   - `PlatformConfig('llm')` 不存在 → 返回环境变量配置的 Provider；存在 → 只返回启用项、按 position 排序；存在但全部停用或删除 → 空列表（不退回环境变量）
   - 某个模型的密文被篡改 → 跳过它、告警 `LLM_KEY_UNREADABLE`，其他模型正常
   - 用 `PlatformLlmSource`（注入 FakeLlm 工厂）跑一次 `runDiagnosis`：保存配置前后各发起一次，分别用旧、新模型；体检进行中修改配置不影响本次
-- [ ] T011 [P] [US1] 编写 `server/tests/integration/admin-config/test-connection.test.ts`：已保存模型用库中密钥；草稿带 id 且无 apiKey 时用原密钥；各类 LlmError 映射为 contracts 中的中文提示；返回耗时；每位运营方每分钟第 11 次返回 429 `RATE_LIMITED`；发送内容是固定测试文本（断言 Fake 收到的 system / user）
-- [ ] T012 [P] [US1] 编写 `server/tests/integration/admin-config/secret-leak.test.ts`（SC-003）：用一个显眼的测试密钥完成新增、修改、测试连接（成功与各类失败）、删除，并触发一次解密失败；收集期间的日志输出、告警、全部接口响应和审计记录，断言都不包含密钥明文，也不包含密文
+- [X] T011 [P] [US1] 编写 `server/tests/integration/admin-config/test-connection.test.ts`：已保存模型用库中密钥；草稿带 id 且无 apiKey 时用原密钥；各类 LlmError 映射为 contracts 中的中文提示；返回耗时；每位运营方每分钟第 11 次返回 429 `RATE_LIMITED`；发送内容是固定测试文本（断言 Fake 收到的 system / user）
+- [X] T012 [P] [US1] 编写 `server/tests/integration/admin-config/secret-leak.test.ts`（SC-003）：用一个显眼的测试密钥完成新增、修改、测试连接（成功与各类失败）、删除，并触发一次解密失败；收集期间的日志输出、告警、全部接口响应和审计记录，断言都不包含密钥明文，也不包含密文
 
 ### Implementation for User Story 1
 
-- [ ] T013 [US1] 实现 `server/src/admin-config/llm-providers.service.ts`：`list`（返回 source、version、脱敏后的模型、环境变量中的模型摘要）、`create`、`update`、`remove`、`reorder`（ids 必须恰好是全部模型），全部在事务内调用 `bumpVersion`、校验地址（`parseProviderUrl`）、加密密钥（`SecretBox` + `platformSecretKey`）、检查「没有启用的模型」确认（research R8）、写审计（research R9）；让 T009 通过
-- [ ] T014 [US1] 实现 `server/src/admin-config/llm-source.ts` 的 `PlatformLlmSource`（research R1），并在 `server/src/diagnosis/factory.ts` 中组装（web 与 worker 都用它）；让 T010 通过
-- [ ] T015 [US1] 在 `llm-providers.service.ts` 中实现 `testConnection`（research R5）：固定测试内容、25 秒超时、错误分类到中文提示、Redis 限流 10 次/分钟/运营方；让 T011 通过
-- [ ] T016 [US1] 实现接口 `web/app/api/admin/llm-providers/route.ts`（GET、POST）、`[id]/route.ts`（PUT、DELETE）、`order/route.ts`（PUT）、`test/route.ts`（POST），全部 `withOperator`，按 contracts/admin-api.md 第 1 节
-- [ ] T017 [US1] 实现 `web/app/(admin)/admin/LlmProvidersTab.tsx` 并在 `page.tsx` 增加「模型配置」标签：来源提示（部署配置 / 后台配置）、列表（名称、地址、模型名、脱敏密钥、启用、上下移动）、新增与编辑表单（密钥输入框留空表示不修改）、测试连接结果、每次保存要求填写原因、收到 `NEEDS_CONFIRM` 时弹出确认后重发、收到 `CONFIG_CONFLICT` 时提示刷新
-- [ ] T018 [US1] 让 T012 泄露扫描通过；检查 `web` 与 `server` 中所有记录错误的位置不会输出请求体
+- [X] T013 [US1] 实现 `server/src/admin-config/llm-providers.service.ts`：`list`（返回 source、version、脱敏后的模型、环境变量中的模型摘要）、`create`、`update`、`remove`、`reorder`（ids 必须恰好是全部模型），全部在事务内调用 `bumpVersion`、校验地址（`parseProviderUrl`）、加密密钥（`SecretBox` + `platformSecretKey`）、检查「没有启用的模型」确认（research R8）、写审计（research R9）；让 T009 通过
+- [X] T014 [US1] 实现 `server/src/admin-config/llm-source.ts` 的 `PlatformLlmSource`（research R1），并在 `server/src/diagnosis/factory.ts` 中组装（web 与 worker 都用它）；让 T010 通过
+- [X] T015 [US1] 在 `llm-providers.service.ts` 中实现 `testConnection`（research R5）：固定测试内容、25 秒超时、错误分类到中文提示、Redis 限流 10 次/分钟/运营方；让 T011 通过
+- [X] T016 [US1] 实现接口 `web/app/api/admin/llm-providers/route.ts`（GET、POST）、`[id]/route.ts`（PUT、DELETE）、`order/route.ts`（PUT）、`test/route.ts`（POST），全部 `withOperator`，按 contracts/admin-api.md 第 1 节
+- [X] T017 [US1] 实现 `web/app/(admin)/admin/LlmProvidersTab.tsx` 并在 `page.tsx` 增加「模型配置」标签：来源提示（部署配置 / 后台配置）、列表（名称、地址、模型名、脱敏密钥、启用、上下移动）、新增与编辑表单（密钥输入框留空表示不修改）、测试连接结果、每次保存要求填写原因、收到 `NEEDS_CONFIRM` 时弹出确认后重发、收到 `CONFIG_CONFLICT` 时提示刷新
+- [X] T018 [US1] 让 T012 泄露扫描通过；检查 `web` 与 `server` 中所有记录错误的位置不会输出请求体
 
 **Checkpoint**: US1 独立可用——运营后台切换模型，下一次体检立即使用
 

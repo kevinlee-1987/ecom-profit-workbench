@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api, postJson } from '../../../lib/client.js';
+import { LlmProvidersTab } from './LlmProvidersTab.js';
 
 type Tenant = { id: string; name: string; status: string; createdAt: string; ownerUserId: string; ownerPhone: string | null; ownerStatus: string | null; planCode: string | null; storeCount: number };
 type Audit = { id: string; tenantId: string | null; actorType: string; actorId: string; action: string; targetType: string; targetId: string; reason: string | null; at: string };
@@ -11,6 +12,7 @@ const TABS = [
   ['tenants', '租户'],
   ['links', '登录链接'],
   ['transfers', '店铺转移'],
+  ['llm', '模型配置'],
   ['audit', '审计日志'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
@@ -55,6 +57,7 @@ export default function AdminPage() {
       {tab === 'tenants' && <Tenants run={run} />}
       {tab === 'links' && <Links run={run} />}
       {tab === 'transfers' && <Transfers run={run} />}
+      {tab === 'llm' && <LlmProvidersTab run={run} />}
       {tab === 'audit' && <AuditLogs />}
     </main>
   );

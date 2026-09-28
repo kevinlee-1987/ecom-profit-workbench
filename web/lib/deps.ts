@@ -11,6 +11,8 @@ import type { ProfitDeps } from '@pdd-profit/server/profit/deps.js';
 import { createProfitDeps, profitMissingCostProvider } from '@pdd-profit/server/profit/factory.js';
 import type { DiagnosisDeps } from '@pdd-profit/server/diagnosis/deps.js';
 import { createDiagnosisDeps } from '@pdd-profit/server/diagnosis/factory.js';
+import { envProviderSummary, type AdminConfigDeps } from '@pdd-profit/server/admin-config/deps.js';
+import { loadDiagnosisPushConfig } from '@pdd-profit/server/shared/config/diagnosis-push.js';
 import type { PushDeps } from '@pdd-profit/server/push/deps.js';
 import { createPushDeps } from '@pdd-profit/server/push/factory.js';
 
@@ -118,4 +120,20 @@ export function pushDeps(): PushDeps {
 /** 仅供测试 */
 export function setPushDepsForTest(d: PushDeps | null): void {
   push = d;
+}
+
+/** 008 运营后台配置（模型与套餐）的依赖 */
+let adminConfig: AdminConfigDeps | null = null;
+
+export function adminConfigDeps(): AdminConfigDeps {
+  if (!adminConfig) {
+    const base = ingestDeps();
+    adminConfig = { db: base.db, redis: base.redis, secretKey: loadDiagnosisPushConfig().platformSecretKey, envSummary: envProviderSummary() };
+  }
+  return adminConfig;
+}
+
+/** 仅供测试：替换依赖（例如注入假的模型工厂） */
+export function setAdminConfigDepsForTest(d: AdminConfigDeps | null): void {
+  adminConfig = d;
 }
