@@ -337,18 +337,21 @@ description: "Task list for 009-taobao-platform"
 - [X] T041 [P] 编写淘宝版 M0 实测清单 `m0-validation/taobao-checklist.md`（research R12 的待确认项），格式与现有 `m0-validation/checklist.md` 相同：
   - 每一项写明现在的假设，以及确认后要改的文件
   - 待确认项：域名、导出方式、能否后台请求、列名、子订单与账单的对应、订单级优惠、费率与账单类型、推广工具与 ROI 口径、生意参谋可读页面、阿里妈妈是否独立登录、打码形式
-  - 另记：打码手机号目前不被服务端识别（G2），淘宝版 M0 确认打码形式后决定是否加规则
-- [ ] T042 同步修改各功能的文档：
+  - 另记（代码审查）：多商品订单在看板上的订单数会多算，记在清单 C11，淘宝适配时再改
+- [X] T042 同步修改各功能的文档：
   - 001 `data-model.md`（Store.shopType）、`contracts/http-api.md`、`contracts/events.md`
   - 002 `contracts/platform-adapter.md`、`contracts/server-api.md`、`contracts/pdd-rules.md`（改为指向 platform-rules）、`data-model.md`
   - 003 `contracts/report-spec.md`、`data-model.md`（Order.lineNo、IngestBatch.shopType、ExtensionErrorReport.platform）
   - 005 `data-model.md`（FeeRule.shopType、按平台的口径）
   - 006 与 007 的相关章节
   - `server/src/ingest/README.md`、`server/src/profit/README.md`、`extension/README.md`
+  - 001、002、003、005、006、007 的 data-model 与契约文档，以及 ingest / profit / extension 三个 README，共 22 个文件；002、003 的 plan、research、tasks 等历史记录里的 pdd-rules 说法未改
 - [X] T043 PRD 同步（本地与线上，改动先经用户确认）：「数据采集方案」和「利润口径」补充淘宝平台与店铺类型；路线图中淘宝适配的状态。
   - 用户 2026-09-29 确认；本地版与线上版（rev 35）同步：路线图、数据采集方案 3 条、利润口径 2 条、待验证说明淘宝口径未校准
-- [ ] T044 按 quickstart §1 逐项验证，结果记录到本文件末尾。
-- [ ] T045 运行 `/code-review high` 和安全审查（涉及多租户、平台隔离、买家信息、插件权限），修复发现的问题；审查按次计费，先经用户确认。
+- [X] T044 按 quickstart §1 逐项验证，结果记录到本文件末尾。
+  - 见文末验证记录
+- [X] T045 运行 `/code-review high` 和安全审查（涉及多租户、平台隔离、买家信息、插件权限），修复发现的问题；审查按次计费，先经用户确认。
+  - /code-review high（5d50206..d125da7）报 10 条，已全部修复：按单收取的费用按行分摊；看板记住平台选择；打码姓名只认常见姓氏（RULES_VERSION 升 2026-09.1）；其他租户名下的店转移时用本次识别的店铺类型；多行订单的表格 key；重新解析沿用店铺类型；平台名不算泄露；面板和运营后台的平台名来自适配器与注册表；插件平台清单用 RULE_PLATFORMS；报告与订单追溯去掉重复查询。另接上了 registerPlatformReports
 
 ---
 
@@ -391,3 +394,22 @@ T016 模拟淘宝后台 | T017 淘宝测试适配器 | T018 多平台单元测�
    - US5：体检推送文案
 3. **淘宝版 M0 之后**：US3，接入真实淘宝店，用金样本校准口径。
 4. **全程守住拼多多**：每个阶段结束都跑一遍拼多多的全部测试，拼多多的利润结果必须逐单不变。
+
+## 验证记录（T044，2026-09-29）
+
+按 quickstart §1 逐项验证，全部用自动化测试覆盖，在最终代码上运行：server 单元 + 金样本 + 集成 593（6 跳过）、web 单元 36、web e2e 21、插件单元 79、插件 e2e 22、platform-rules 18，全部通过。
+
+| # | 项 | 结果 | 对应测试 |
+|---|---|---|---|
+| 1 | 拼多多不受影响 | 通过：001–008 的现有测试全部照过；拼多多金样本与利润集成测试结果不变 | server golden / integration，web e2e，插件 e2e（002 原有用例） |
+| 2 | 绑定淘宝店、天猫店 | 通过：平台 TAOBAO、店铺类型 TAOBAO / TMALL，显示名「淘宝」「天猫」，套餐店铺数合计 | `tenancy/bind-platform.test.ts`、插件 e2e `multi-platform.spec.ts` 用例 1 |
+| 3 | 同一个浏览器同时同步 | 通过：两家店各有批次、互不串店；淘宝卖家中心过期只提醒淘宝；阿里妈妈过期只跳过推广 | 插件单元 `multi-platform.test.ts`、插件 e2e 用例 1–3 |
+| 4 | 远程停用 | 通过：TAOBAO/PROMO 只停淘宝推广，PROMO 两个平台都停；环境变量格式校验 | 插件单元 `multi-platform.test.ts`、`ingest/extension-endpoints.test.ts` |
+| 5 | 风控 | 通过：这一类暂停，面板提示去后台验证，服务端收到 RISK_CONTROL 上报；点「重试」恢复 | 插件单元、插件 e2e 用例 4、`extension-endpoints.test.ts` |
+| 6 | 报表规格按平台 | 通过 | `ingest/registry-platform.test.ts`、`unit/platforms/registry.test.ts` |
+| 7 | 订单行 | 通过：流水按两行成交收入分摊，两行结算净额之和等于整单；按单收取的面单也按行分摊；订单追溯列出两行 | `unit/profit/order-lines.test.ts`、`integration/profit/order-lines.test.ts`、web e2e `dashboard/platform.spec.ts` |
+| 8 | 费率覆盖 | 通过：拼多多覆盖不影响其他平台；店铺类型覆盖只影响这个类型 | `integration/profit/fee-override-platform.test.ts` |
+| 9 | 看板 | 通过：platform 与店铺取交集、合计等于各店之和、店铺选择器和表格标出平台、费用项按平台和店铺类型显示；平台切换 320 ms（next dev） | `integration/dashboard/platform-filter.test.ts`、web e2e `dashboard/platform.spec.ts` |
+| 10 | 体检与推送 | 通过：报告的店铺带平台标识（报告按问题分条，没有按店分节，店铺列表带 platformLabel）；发给模型的内容里店铺是代号、平台名保留；推送文案不写死拼多多 | `integration/diagnosis/us1-run.test.ts`、`unit/diagnosis/render.test.ts`、`unit/push/templates.test.ts` |
+
+已知限制：多商品订单在看板上的订单数按商品行计，店铺合计会多算（拼多多一单一个商品不受影响），记在 `m0-validation/taobao-checklist.md` C11，淘宝适配时改。

@@ -14,10 +14,11 @@
 | **shopType** | string? | 淘宝平台必填：`TAOBAO`（淘宝店）\| `TMALL`（天猫店）；拼多多为空。由插件识别，绑定后不可修改 |
 
 - 唯一约束不变：`(platform, platformStoreId)` 在 status = ACTIVE 时唯一（部分唯一索引 `Store_active_unique`，迁移中手写，不由 Prisma 管理）。
-- 重新绑定（同一平台店铺 ID 已有有效绑定）和转移时，如果本次识别的 `shopType` 与已有绑定不同，拒绝并返回 409 `SHOP_TYPE_CHANGED`：
+- 这家店已在**当前租户**有有效绑定、但本次识别的 `shopType` 不同时（重新绑定或转移），拒绝并返回 409 `SHOP_TYPE_CHANGED`：
   - 提示卖家先在网页上解绑原来的店，再重新绑定
   - 解绑后原店保留历史数据；重新绑定生成新的店铺记录，带新的店铺类型，按新店回填
   - 不在原记录上直接改类型：历史订单的费用口径要保持当时的类型
+- 这家店在**其他租户**名下时，转移照常进行：新租户新建的店铺记录用本次识别到的 `shopType`，原租户的记录和历史数据不变（实现时的代码审查修正：当前租户没法解绑别人的店，原来的规则会让转移永远失败）。运营方批准的转移沿用原记录的 `shopType`。
 
 ### A2. Order（003）——新增 lineNo
 
@@ -94,8 +95,8 @@ PlatformDescriptor {
 |---|---|
 | StoreBinding | `platform: 'PDD' \| 'TAOBAO'`；新增 `shopType?`；缓存保留所有已支持平台的店铺；按 `(platform, platformStoreId)` 查找 |
 | SyncJob | 新增 `platform`；`step()` 按它取适配器 |
-| SchedulerState.platformLogin | 从单个值改为 `Record<platform, Record<loginScope, {state, loginUrl, checkedAt}>>` |
-| SchedulerState.pendingRound | 不变（按 storeId） |
+| SchedulerState.platformLogin | 改为 `platformLogins: Record<'{platform}/{loginScope}', {state, loginUrl, checkedAt}>`；旧版本的单值读取时升级为 `'PDD/default'` |
+| SchedulerState.pendingRound | 改为 `pendingRounds: Record<storeId, {platform, purpose}>`（多个平台的店可能同时在排队）；旧版本的单值读取时升级 |
 | pausedKinds | 键不变（`{storeId}\|{targetKey}`）；暂停信息里的 `rulesVersion` 取该平台的规则版本 |
 | StoreLock | 不变（按 storeId）；两个平台的店可以同时同步 |
 

@@ -15,20 +15,24 @@ interface TargetInfo {
   transport: Transport;
   allowPageFallback: boolean;
   maxRangeDays: number;              // 【M0】
-  /** 这一类用到哪个后台的登录；拼多多只有 'default'，淘宝为 'seller' | 'alimama'【M0】 */
-  loginScope: string;
+  /** 这一类用到哪个后台的登录；不填为适配器的主登录范围（拼多多只有 'default'，淘宝为 'seller' | 'alimama'【M0】） */
+  loginScope?: string;
 }
 
 interface PlatformAdapter {
-  platform: Platform;
+  platform: Platform;                // 与 platform-rules 的 RULE_PLATFORMS 是同一份清单
+  label: string;                     // 平台显示名
+  shopTypeLabels?: Record<string, string>;  // 店铺类型的显示名，例如 TMALL → 天猫
   adapterVersion: string;
-  /** 各登录范围的登录入口 */
-  loginUrls: Record<string, string>;
+  loginUrl: string;                  // 主登录范围的登录入口
+  primaryLoginScope?: string;        // 主登录范围（识别店铺用的后台），不填为 'default'
+  /** 主登录范围以外的登录范围：显示名和登录入口 */
+  loginScopes?: Record<string, { label: string; loginUrl: string }>;
   detectStore(): Promise<DetectedStore | null>;
-  /** 分范围检查登录 */
-  checkLogin(scope: string): Promise<{ state: 'OK' } | { state: 'EXPIRED'; loginUrl: string }>;
+  /** 分范围检查登录；不传为主登录范围 */
+  checkLogin(scope?: string): Promise<{ state: 'OK' } | { state: 'EXPIRED'; loginUrl: string }>;
   targets(): TargetInfo[];
-  stripRule(t: ReportTarget, shopType?: string): StripRule | undefined;
+  stripRule(t: ReportTarget): StripRule | undefined;   // 淘宝店、天猫店格式不同时【M0】再加店铺类型参数
   requestExport(…); pollExport(…); download(…);   // 不变
   fetchRealtimePromo(): Promise<RealtimePromo | null>;
 }

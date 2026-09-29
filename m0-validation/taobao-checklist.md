@@ -72,12 +72,13 @@
 | C2 | 每类报表的完整列名，找出 005 data-model 第 A 节每个字段对应哪一列 | **全部留空**（不能猜） | | `packages/platform-rules/src/rules/taobao.ts` 的 `COLUMNS`（009 T034）；`server/src/adapters/taobao/reports/*.ts`（T036） |
 | C3 | 淘宝店和天猫店的同一类报表，列名是否相同 | 默认相同，两类店铺共用淘宝平台的规则 | | 不同时：`rules/taobao.ts` 的 `byShopType`；报表规格按店铺类型注册（009 FR-017） |
 | C4 | **子订单**：订单报表是一个商品一行，还是一个订单一行？子订单号在哪一列 | 一笔订单可以有多行，唯一键 (店铺, 订单号, 子订单号)；报表规格提供子订单号列 | | 订单报表规格的子订单号字段（`OrderRow.lineNo`，009 research R5） |
-| C5 | 订单级的优惠（店铺优惠券、满减）和运费，报表里是否已经按子订单拆好 | 未定；没拆好时按各行的成交收入比例分摊 | | 订单报表规格；需要分摊时在 `server/src/profit/core/` 增加订单级费用的分摊（与 `order-lines.ts` 同一个比例） |
+| C5 | 订单级的优惠（店铺优惠券、满减）和运费，报表里是否已经按子订单拆好 | 未定；没拆好时按各行的成交收入比例分摊。按单收取的费用（面单、每单固定的平台费）已按这个比例分到行（`shareOfOrder`） | | 订单报表规格；需要分摊时在 `server/src/profit/core/` 增加订单级费用的分摊（与 `order-lines.ts` 同一个比例） |
 | C6 | 报表中有没有店铺 ID 或店铺名（用来核对是不是绑定的那家店） | 未定 | | 报表规格的 `storeIdColumn`（003 FR-005） |
 | C7 | 导出时间在文件的什么位置 | 未定；取不到时用插件上报的下载时间 | | 报表规格的 `exportedAt` |
 | C8 | 订单状态、退款状态的全部取值，各对应哪种退款类型 | 淘宝没有映射（未注册报表规格） | | `server/src/adapters/taobao/` 的状态与退款映射（009 T035） |
 | C9 | 金额写法（千分位、负数、是否带「元」） | 与拼多多相同的 parseMoney | | 一般不用改 |
 | C10 | 商品数据报表是否只含本店数据（不含行业、竞品对比列） | 只允许本店自有数据 | | 适配器只导出本店报表；报表规格遇到行业对比列时忽略，不入库 |
+| C11 | 看板的订单数口径：一笔订单有多个商品时怎么数 | 看板按「日 × 商品」汇总，一个多商品订单在每个商品下各算一单，店铺合计会多算（009 代码审查发现，拼多多一单一个商品不受影响） | | `server/src/profit/jobs/aggregate-daily.ts` 与 `ProfitDaily`：淘宝适配时改为店铺层面按订单去重计数 |
 
 ---
 
@@ -88,7 +89,7 @@
 | D1 | 资金账单有几种（淘宝结算、支付宝账单…），各自是什么粒度；哪一种能对到订单 | 未定；淘宝平台的报表子类为空 | | `server/src/platforms/taobao.ts` 的 `subKinds.BILL`；账单报表规格 |
 | D2 | **账单流水能不能对到子订单**（是否带子订单号） | 流水只按订单号对应，一笔订单多行时按各行成交收入比例分摊（最大余数法）；流水带子订单号时直接对应（`BillFlowInput.lineNo`，数据库还没有这一列） | | 带子订单号时：`BillFlow` 加可空的 `lineNo`（`prisma migrate dev`），账单报表规格写入；`server/src/profit/core/order-lines.ts` 已支持 |
 | D3 | 账单类型的全部取值，各对应哪个费用项（成交收入、技术服务费 / 佣金、支付手续费、花呗分期手续费、运费险、年费返还、退款…） | **全部归入「未匹配流水」**（`mapBillType` 返回 unmapped），结算后利润只算平台结算净额 | | `server/src/platforms/taobao.ts` 的 `profit().mapBillType`（009 T035） |
-| D4 | 淘宝店的默认费率：有哪些平台费、各按什么计算 | **没有默认费率**（预估利润不扣平台费，界面标「默认值，待校准」） | | `server/src/platforms/taobao.ts` 的 `profit('TAOBAO').feeDefaults` |
+| D4 | 淘宝店的默认费率：有哪些平台费、各按什么计算 | **没有默认费率**（预估利润不扣平台费；淘宝店的利润只供参考，不得表述为已校准） | | `server/src/platforms/taobao.ts` 的 `profit('TAOBAO').feeDefaults` |
 | D5 | 天猫店的默认费率：按类目的技术服务费（佣金）费率、年费及返还规则 | 同 D4；天猫店与淘宝店可以不同（`profit(shopType)`） | | `profit('TMALL').feeDefaults`；按类目的费率用费率规则的 `categoryId` |
 | D6 | 退款时哪些平台费会退还 | 不退还任何平台费（`refundableFeeKinds` 为空） | | `profit().refundableFeeKinds` |
 | D7 | 费用项在淘宝 / 天猫的叫法（例如天猫叫「佣金」还是「技术服务费」） | 用通用名称 | | `server/src/platforms/taobao.ts` 的 `feeLabel(feeKind, shopType)`（009 FR-027） |
@@ -121,7 +122,7 @@
 | # | 确认什么 | 代码现在的假设 | 结果 | 确认后改哪里 |
 |---|---|---|---|---|
 | G1 | 每类报表中所有含买家信息的列名（收货人、手机、地址、买家会员名、买家留言、备注…） | 插件本地去除的列**留空** | | `packages/platform-rules/src/rules/taobao.ts` 的 `STRIP`（009 T034） |
-| G2 | 打码的形式：姓名（「张*」「欧阳**」）、手机号（「139****5678」）、地址 | 服务端已能识别打码姓名（`maskedName` 规则）；打码手机号目前**不识别**（手机号规则只认 11 位完整号码） | | `packages/platform-rules/src/pii.ts`；需要时加打码手机号规则，同时升级 `RULES_VERSION` |
+| G2 | 打码的形式：姓名（「张*」「欧阳**」）、手机号（「139****5678」）、地址 | 服务端能识别打码手机号（`maskedPhone`，形如 139****5678）和打码姓名（`maskedName`，首字只认常见姓氏）；其他打码形式不识别 | | `packages/platform-rules/src/pii.ts`；形式不同时调整规则，同时升级两个平台的 `RULES_VERSION` |
 | G3 | 用样本测打码姓名规则的误报率（例如商品名里的「张*」样式） | 未测 | | 009 T037，结果记在本目录 |
 | G4 | 收货地址列能否取出省份 | 与拼多多相同的省份提取 | | 一般不用改 |
 

@@ -14,7 +14,8 @@
 - `shopType`：
   - 淘宝平台必填，拼多多不能带。
   - 不是该平台允许的取值时返回 400 `VALIDATION`。
-- 这家店已有有效绑定、但类型不同时，返回 409 `SHOP_TYPE_CHANGED`，message 为「店铺类型已变化，请先在网页上解绑原来的店，再重新绑定」（data-model A1）。解绑后可以正常绑定。
+- 这家店已在当前租户有有效绑定、但类型不同时，返回 409 `SHOP_TYPE_CHANGED`，message 为「店铺类型已变化，请先在网页上解绑原来的店，再重新绑定」（data-model A1）。解绑后可以正常绑定。
+- 这家店在其他租户名下时，转移照常进行，新店铺记录用本次的 `shopType`（data-model A1）。
 - 其他响应不变：200、409 `BOUND_TO_OTHER_TENANT`、409 `TRANSFER_COOLDOWN`、403 `PLAN_LIMIT`、429、403 `DEVICE_REQUIRED`。
 
 `POST /api/stores/transfer`、运营后台 `POST /api/admin/store-transfers`：`platform` 放宽同上；转移时带上 `shopType`。
@@ -27,7 +28,9 @@
 
 `platformLabel` 是显示名：拼多多店为「拼多多」，淘宝平台的店按店铺类型显示「淘宝」或「天猫」。
 
-事件 `store.transferred`、`store.bound`：payload 新增 `platform`、`shopType`。
+事件 `store.transferred`：payload 新增 `shopType`（`platform` 原来就有）。没有 `store.bound` 事件；绑定的审计记录 `store.bind` 的 `after` 带 `platform`、`shopType`。
+
+运营后台新增 `GET /api/admin/store-transfers`：返回转移店铺时可选的平台（来自平台注册表）。
 
 ## 2. 上传与插件接口（003）
 
@@ -53,11 +56,13 @@
 
 ## 3. 看板（006）
 
-所有看板和利润查询接口新增可选参数 `platform=ALL|PDD|TAOBAO`（默认 `ALL`）：
+看板接口（多店）新增可选参数 `platform=ALL|PDD|TAOBAO`（默认 `ALL`）：
 - 与 `stores` 取交集。
 - 取交集后为空时，返回空结果和提示，不报错。
+- 只针对单店的接口（订单列表、订单追溯、SKU、差异）以 `storeId` 为准，忽略 `platform`。
 
-响应中凡是按店铺拆分的行，新增 `platformLabel`。费用项新增 `feeLabel`：按订单所在店铺的「平台 + 店铺类型」显示。
+响应中凡是按店铺拆分的行，新增 `platformLabel`。订单列表和订单追溯的费用项新增 `feeLabel`：按订单所在店铺的「平台 + 店铺类型」显示。
+看板页面的利润总览另有 `feeLabels`（所选店铺的平台和店铺类型相同时用它的叫法，否则用通用名称），差异面板的 `byStore` 带 `platformLabel`、`feeLabels`；`/api/profit/summary`、`/api/profit/variance` 本身不返回这两项。
 
 订单追溯 `GET /api/profit/orders/:storeId/:orderNo`：返回这笔订单的所有行（`lines[]`，每行一个 lineNo），拼多多只有一行。
 
