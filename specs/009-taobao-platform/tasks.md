@@ -345,7 +345,8 @@ description: "Task list for 009-taobao-platform"
   - 005 `data-model.md`（FeeRule.shopType、按平台的口径）
   - 006 与 007 的相关章节
   - `server/src/ingest/README.md`、`server/src/profit/README.md`、`extension/README.md`
-- [ ] T043 PRD 同步（本地与线上，改动先经用户确认）：「数据采集方案」和「利润口径」补充淘宝平台与店铺类型；路线图中淘宝适配的状态。
+- [X] T043 PRD 同步（本地与线上，改动先经用户确认）：「数据采集方案」和「利润口径」补充淘宝平台与店铺类型；路线图中淘宝适配的状态。
+  - 用户 2026-09-29 确认；本地版与线上版（rev 35）同步：路线图、数据采集方案 3 条、利润口径 2 条、待验证说明淘宝口径未校准
 - [ ] T044 按 quickstart §1 逐项验证，结果记录到本文件末尾。
 - [ ] T045 运行 `/code-review high` 和安全审查（涉及多租户、平台隔离、买家信息、插件权限），修复发现的问题；审查按次计费，先经用户确认。
 
