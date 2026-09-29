@@ -11,6 +11,7 @@ import { DbStoreBindingLookup } from '../tenancy/store-lookup.js';
 import type { IngestDeps } from './deps.js';
 import { INGEST_QUEUE } from './jobs/queue.js';
 import { ReportRegistry } from './registry.js';
+import { registerPlatformReports } from '../platforms/index.js';
 import { registerWriters } from './writers.js';
 
 /**
@@ -26,6 +27,8 @@ export function createIngestDeps(
   const db = createDb(env['DATABASE_URL']);
   const registry = overrides.registry ?? new ReportRegistry();
   registerWriters(registry);
+  // 报表规格由各平台注册（009）
+  registerPlatformReports(registry);
   return {
     db,
     redis,

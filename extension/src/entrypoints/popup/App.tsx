@@ -89,7 +89,7 @@ function PlatformCard({ p, busy, readOnly, confirmTransfer, act, cancelTransfer 
           <div className="store">
             <strong>{p.detected.storeName}</strong>
             <span className="muted">
-              {shopTypeLabel(p)} · 店铺 ID {p.detected.platformStoreId}
+              {p.storeLabel} · 店铺 ID {p.detected.platformStoreId}
             </span>
           </div>
           {p.binding ? (
@@ -140,9 +140,6 @@ function PlatformCard({ p, busy, readOnly, confirmTransfer, act, cancelTransfer 
     </div>
   );
 }
-
-/** 店铺类型的显示名：淘宝平台分淘宝店、天猫店 */
-const shopTypeLabel = (p: PlatformPanel): string => (p.detected?.shopType === 'TMALL' ? '天猫' : p.label);
 
 /** 所有平台的提醒合在一起显示；同时显示几个平台时在前面标上平台 */
 function alertsOf(state: PopupState, shown: PlatformPanel[]): Array<StatusAlert & { key: string; platform: PopupState['platforms'][number]['platform'] }> {

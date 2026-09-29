@@ -13,4 +13,10 @@ describe('看板偏好 Cookie（006 T019）', () => {
     expect(readPrefs('%E0%A4%A', 'tA')).toEqual({});
     expect(readPrefs('not-json', 'tA')).toEqual({});
   });
+
+  it('009：记住平台选择；格式不对的平台丢弃', () => {
+    expect(readPrefs(mergePrefs(null, 'tA', { stores: 'all', platform: 'TAOBAO' }), 'tA')).toEqual({ stores: 'all', platform: 'TAOBAO' });
+    const dirty = encodeURIComponent(JSON.stringify({ tA: { platform: 'taobao<script>' } }));
+    expect(readPrefs(dirty, 'tA')).toEqual({});
+  });
 });

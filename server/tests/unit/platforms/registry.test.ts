@@ -57,3 +57,16 @@ describe('平台注册表', () => {
     expect(platforms().map((p) => p.platform)).toEqual(expect.arrayContaining(['PDD', 'TAOBAO', 'TESTPF']));
   });
 });
+
+/** 009 代码审查：各平台的报表规格由入库模块组装依赖时注册 */
+describe('registerPlatformReports', () => {
+  it('每个已注册的平台都把自己的报表规格注册进来', async () => {
+    const { ReportRegistry } = await import('../../../src/ingest/registry.js');
+    const { TEST_SPEC } = await import('../../fixtures/ingest/test-spec.js');
+    const { registerPlatformReports } = await import('../../../src/platforms/index.js');
+    registerTestPlatform({ ...platform('PDD'), platform: 'TESTREG', label: '注册测试平台', registerReports: (r) => r.registerSpec({ ...TEST_SPEC, platform: 'TESTREG', ruleVersion: 'testreg@1' }) });
+    const registry = new ReportRegistry();
+    registerPlatformReports(registry);
+    expect(registry.spec('TESTREG', 'ORDER', null)?.ruleVersion).toBe('testreg@1');
+  });
+});

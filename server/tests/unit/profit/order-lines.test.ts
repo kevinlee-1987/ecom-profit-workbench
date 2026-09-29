@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PDD_FEE_DEFAULTS } from '../../../src/adapters/pdd/fee-defaults.js';
 import { computeOrder, type ComputeOrderInput } from '../../../src/profit/core/compute-order.js';
-import { allocateFlowsToLines } from '../../../src/profit/core/order-lines.js';
+import { allocateFlowsToLines, shareOfOrder } from '../../../src/profit/core/order-lines.js';
 import type { BillFlowInput } from '../../../src/profit/core/schemas.js';
 import { D, money, sum } from '../../../src/shared/decimal.js';
 import { billFlow, cost, order, sellerFee } from '../../fixtures/profit/builders.js';
@@ -24,6 +24,17 @@ const input = (o: ReturnType<typeof order>, billFlows: readonly BillFlowInput[])
   refundStats: { productRate: new D('0'), productSample: 40, storeRate: new D('0') },
   promoShare: money('0'),
   billFlows,
+});
+
+describe('按单收取的金额分到行', () => {
+  it('按各行成交收入比例分摊，各行之和等于原金额；只有一行或没有位置信息时原样返回', () => {
+    const weights = [new D('300'), new D('200'), new D('0.01')];
+    const parts = [0, 1, 2].map((index) => shareOfOrder(new D('-2.0001'), { weights, index }));
+    expect(sum(parts).toFixed(4)).toBe('-2.0001');
+    expect(parts.map((p) => p.toFixed(4))).toEqual(['-1.2000', '-0.8000', '-0.0001']);
+    expect(shareOfOrder(new D('2'), undefined).toFixed(4)).toBe('2.0000');
+    expect(shareOfOrder(new D('2'), { weights: [new D('5')], index: 0 }).toFixed(4)).toBe('2.0000');
+  });
 });
 
 /** 009 T025：一笔订单多行（子订单，research R5） */

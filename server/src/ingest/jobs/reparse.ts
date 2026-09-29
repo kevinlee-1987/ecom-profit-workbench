@@ -96,6 +96,7 @@ async function reparseOne(
   const child = await batches.create(deps.db, scope, {
     storeId: parent.storeId,
     platform: parent.platform,
+    shopType: parent.shopType,
     kind: parent.kind,
     subKind: parent.subKind,
     status: 'PARSING',

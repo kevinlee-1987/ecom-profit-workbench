@@ -11,10 +11,6 @@ import { displayLabel } from '../../platforms/index.js';
  */
 const ymd = (d: Date) => d.toISOString().slice(0, 10);
 
-async function storeNames(db: Db, scope: TenantScope, ids: readonly string[]): Promise<Map<string, string>> {
-  return new Map([...(await storeInfo(db, scope, ids))].map(([id, s]) => [id, s.name]));
-}
-
 /** 报告的店铺小节：店铺名和平台显示名（009） */
 async function storeInfo(db: Db, scope: TenantScope, ids: readonly string[]): Promise<Map<string, { name: string; platformLabel: string }>> {
   if (ids.length === 0) return new Map();
@@ -49,8 +45,8 @@ export async function getRunView(db: Db, scope: TenantScope, runId: string) {
   const base = { runId: run.id, trigger: run.trigger, status: run.status, createdAt: run.createdAt.toISOString(), startedAt: run.startedAt?.toISOString() ?? null };
   if (run.status === 'FAILED') return { ...base, message: '体检失败，请稍后重试（不扣次数）' };
   if (run.status !== 'DONE') return base;
-  const names = await storeNames(db, scope, [...run.storeIds, ...run.rebuildingStoreIds]);
-  const info = await storeInfo(db, scope, run.storeIds);
+  const info = await storeInfo(db, scope, [...run.storeIds, ...run.rebuildingStoreIds]);
+  const names = new Map([...info].map(([id, s]) => [id, s.name]));
   const findings = (run.findings as unknown as Finding[]).map((f) => ({
     checkId: f.checkId,
     category: f.category,

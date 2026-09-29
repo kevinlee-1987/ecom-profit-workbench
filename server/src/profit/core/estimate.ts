@@ -2,6 +2,7 @@ import { D, sum, type Dec } from '../../shared/decimal.js';
 import { ProfitInputError } from './errors.js';
 import { resolveFeeRules } from './fee-rules.js';
 import { matchCost } from './match-cost.js';
+import { shareOfOrder, type LineShare } from './order-lines.js';
 import { pickRefundRate } from './refund-rate.js';
 import { component, round4, str, withTotals } from './result.js';
 import type { CostRecordInput, FeeRuleInput, OrderInput, SellerFeeInput } from './schemas.js';
@@ -18,6 +19,8 @@ export interface EstimateContext {
   refundableFeeKinds?: readonly FeeKind[];
   /** 009：店铺类型（按店铺类型的费率覆盖只对同类型的店生效） */
   shopType?: string | null;
+  /** 009：一笔订单有多行时这一行的位置；按单收取的费用按各行成交收入比例分到行。只有一行时不传 */
+  line?: LineShare;
 }
 
 const DEFAULT_REFUNDABLE: readonly FeeKind[] = ['TECH_SERVICE', 'COMMISSION'];
@@ -58,7 +61,8 @@ export function estimateOrder(o: OrderInput, ctx: EstimateContext): OrderProfitR
   for (const kind of PLATFORM_FEE_KINDS) {
     const rule = rules.get(kind);
     if (!rule) continue;
-    const amount = rule.method === 'RATE_OF_INCOME' ? income.times(rule.value) : rule.value;
+    // 每单固定的费用按行分摊，按成交额比例的费用本来就只算这一行的收入
+    const amount = rule.method === 'RATE_OF_INCOME' ? income.times(rule.value) : rule.method === 'FIXED_PER_ORDER' ? shareOfOrder(rule.value, ctx.line) : rule.value;
     components.push(
       component(kind, amount.negated(), 'FEE_RULE', {
         feeRuleId: rule.id,
@@ -78,7 +82,7 @@ export function estimateOrder(o: OrderInput, ctx: EstimateContext): OrderProfitR
     configured: String(sf.configured),
   });
   components.push(
-    component('WAYBILL', sf.waybillPerOrder.value.negated(), 'SELLER_CONFIG', {
+    component('WAYBILL', shareOfOrder(sf.waybillPerOrder.value, ctx.line).negated(), 'SELLER_CONFIG', {
       ...sfParams(sf.waybillPerOrder),
       waybillPerOrder: str(sf.waybillPerOrder.value),
     }),

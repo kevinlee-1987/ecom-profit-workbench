@@ -512,24 +512,36 @@ export async function orderTrace(deps: Deps, scope: TenantScope, query: z.input<
   // 超出套餐可查看范围的订单按不存在处理（001 FR-023、006 SC-006），否则免费版可以逐笔查到 7 天以前的利润明细
   const visible = opts.visible ?? (await deps.visible.get(scope));
   if (visible.visibleFrom !== null && head.bizDate < day(visible.visibleFrom)) throw notFoundError('订单');
-  const labels = await storeLabels(deps, scope, q.storeId);
-  const first = await traceLine(deps, scope, q.storeId, run?.runId ?? null, head, labels.feeLabel);
-  const lines = [first];
-  for (const order of orders.slice(1)) lines.push(await traceLine(deps, scope, q.storeId, run?.runId ?? null, order, labels.feeLabel));
+  // 各行的利润和状态变化历史一次查出（多行订单不逐行查询）
+  const ids = orders.map((o) => o.id);
+  const [labels, profits, events] = await Promise.all([
+    storeLabels(deps, scope, q.storeId),
+    run ? deps.db.orderProfit.findMany({ where: { tenantId: scope.tenantId, runId: run.runId, storeId: q.storeId, orderId: { in: ids } }, include: { components: true } }) : Promise.resolve([]),
+    deps.db.orderProfitEvent.findMany({ where: { tenantId: scope.tenantId, orderId: { in: ids } }, orderBy: { at: 'asc' } }),
+  ]);
+  const line = (o: (typeof orders)[number]) =>
+    traceLine(
+      o,
+      profits.find((p) => p.orderId === o.id) ?? null,
+      events.filter((e) => e.orderId === o.id),
+      labels.feeLabel,
+    );
+  const first = line(head);
+  const lines = [first, ...orders.slice(1).map(line)];
   return { rebuilding: run?.rebuilding ?? false, platformLabel: labels.platformLabel, order: first.order, profit: first.profit, events: first.events, lines };
 }
 
+type TraceProfit = Prisma.OrderProfitGetPayload<{ include: { components: true } }>;
+type TraceEvent = Prisma.OrderProfitEventGetPayload<object>;
+
 /** 订单追溯的一行：订单信息、这一行的利润明细和状态变化历史 */
-async function traceLine(
-  deps: Deps,
-  scope: TenantScope,
-  storeId: string,
-  runId: string | null,
+function traceLine(
   order: { id: string; bizDate: Date; orderNo: string; lineNo: string; productId: string; productName: string | null; skuId: string; skuSpec: string | null; merchantCode: string | null },
+  profit: TraceProfit | null,
+  events: readonly TraceEvent[],
   feeLabel: (feeKind: string) => string,
 ) {
-  const profit = runId ? await deps.db.orderProfit.findFirst({ where: { tenantId: scope.tenantId, runId, storeId, orderId: order.id }, include: { components: true } }) : null;
-  const { items } = await orderEvents(deps, scope, order.id);
+  const items = events.map(eventView);
   const { id: _id, bizDate: _bizDate, lineNo, ...info } = order;
   return {
     lineNo,
@@ -556,8 +568,10 @@ export async function orderEvents(deps: Pick<Deps, 'db'>, scope: TenantScope, or
   const order = await deps.db.order.findFirst({ where: { tenantId: scope.tenantId, id: orderId }, select: { id: true } });
   if (!order) throw notFoundError('订单');
   const events = await deps.db.orderProfitEvent.findMany({ where: { tenantId: scope.tenantId, orderId }, orderBy: { at: 'asc' } });
-  return { items: events.map((e) => ({ fromStatus: e.fromStatus, toStatus: e.toStatus, reason: e.reason, before: e.before, after: e.after, at: e.at.toISOString() })) };
+  return { items: events.map(eventView) };
 }
+
+const eventView = (e: TraceEvent) => ({ fromStatus: e.fromStatus, toStatus: e.toStatus, reason: e.reason, before: e.before, after: e.after, at: e.at.toISOString() });
 
 const varianceQuery = z.object({ storeId: z.string().min(1), from: date, to: date, limit: z.coerce.number().int().min(1).max(200).default(20) });
 

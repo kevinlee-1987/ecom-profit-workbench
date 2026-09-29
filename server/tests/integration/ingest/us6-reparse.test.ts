@@ -56,6 +56,8 @@ describe('从原始文件重新解析（003 US6）', () => {
     const publishedBefore = env.published.length;
 
     env.deps.registry.registerSpec(SPEC_V2);
+    // 009：子批次沿用原批次的店铺类型（这里直接给原批次标一个类型，规格查找会回落到不带店铺类型的那份）
+    await env.deps.db.ingestBatch.updateMany({ where: { tenantId: env.tenantId }, data: { shopType: 'X' } });
     const r = await reparse(env.deps, payload(env));
     expect(r.batches).toBe(3);
 
@@ -85,7 +87,7 @@ describe('从原始文件重新解析（003 US6）', () => {
       ['SUCCEEDED', 'test.order-full@2'],
       ['SUCCEEDED', 'test.order-full@2'],
     ]);
-    expect(children.every((c) => c.parentBatchId !== null && c.eventEmittedAt === null)).toBe(true);
+    expect(children.every((c) => c.parentBatchId !== null && c.eventEmittedAt === null && c.shopType === 'X')).toBe(true);
     expect(await env.deps.redis.exists(reparsingKey(env.storeId, 'ORDER'))).toBe(0);
 
     // 再次重新解析只选插件批次，不会把子批次也重放一遍

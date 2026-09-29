@@ -19,7 +19,7 @@ test.describe('一键 AI 体检（007 US1）', () => {
     await expect(page.getByText('3 家店（店铺1、店铺2、店铺3）未设置面单、包材，利润偏高')).toHaveCount(1);
     await expect(page.getByText('搜索-保温杯主推').first()).toBeVisible();
     await expect(page.getByText('建议：').first()).toBeVisible();
-    await expect(page.getByText('建议仅供参考，系统不会修改你在拼多多后台的任何设置。')).toBeVisible();
+    await expect(page.getByText('建议仅供参考，系统不会修改你在平台后台的任何设置。')).toBeVisible();
 
     const chip = page.locator('button.ring-blue-200').first();
     await expect(chip).toBeVisible();

@@ -23,7 +23,8 @@ async function panelOf(a: PlatformAdapter): Promise<PlatformPanel> {
   const detected = login?.state === 'OK' ? await a.detectStore().catch(() => null) : null;
   const binding = detected ? await bindingFor(a.platform, detected.platformStoreId) : null;
   const hasBindings = (await getLocal('bindings')).some((b) => b.platform === a.platform);
-  return { platform: a.platform, label: a.label, login, detected, binding, hasBindings, status: await buildStatus(a, binding?.storeId ?? null) };
+  const storeLabel = (detected?.shopType && a.shopTypeLabels?.[detected.shopType]) || a.label;
+  return { platform: a.platform, label: a.label, login, detected, storeLabel, binding, hasBindings, status: await buildStatus(a, binding?.storeId ?? null) };
 }
 
 export async function buildState(): Promise<PopupState> {

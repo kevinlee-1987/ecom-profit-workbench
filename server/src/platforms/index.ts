@@ -1,5 +1,6 @@
 import { PDD } from './pdd.js';
 import { TAOBAO } from './taobao.js';
+import type { ReportRegistry } from '../ingest/registry.js';
 import type { PlatformDescriptor } from './types.js';
 
 export type { Labeled, PlatformDescriptor, ProfitPlatform } from './types.js';
@@ -39,6 +40,11 @@ export function validShopType(p: string, shopType: string | null | undefined): b
   const d = platform(p);
   if (d.shopTypes.length === 0) return shopType === null || shopType === undefined;
   return !!shopType && d.shopTypes.some((t) => t.value === shopType);
+}
+
+/** 各平台把自己的报表规格注册到入库的报表注册表（003 组装依赖时调用；M0 前两个平台都还没有规格） */
+export function registerPlatformReports(registry: ReportRegistry): void {
+  for (const d of REGISTRY.values()) d.registerReports(registry);
 }
 
 /** 仅供测试：注册测试平台 */

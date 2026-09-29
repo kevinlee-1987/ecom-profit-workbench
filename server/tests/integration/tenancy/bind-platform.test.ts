@@ -98,25 +98,28 @@ describe('按平台绑定店铺', () => {
     await expect(bindStore(deps(env), a, { platform: 'TAOBAO', shopType: 'TMALL', platformStoreId: pid(), storeName: '天猫店' })).rejects.toMatchObject({ status: 403, code: 'PLAN_LIMIT' });
   });
 
-  it('转移：带店铺类型，沿用冷却期；类型变了 409 SHOP_TYPE_CHANGED；store.transferred 带平台和店铺类型', async () => {
+  it('转移：带店铺类型，沿用冷却期；新店用这次识别到的类型（原账号的记录不变）；store.transferred 带平台和店铺类型', async () => {
     const env = await makeAuthEnv();
     const a = await owner(env);
     const b = await owner(env);
     const x = pid();
     await bindStore(deps(env), a, { platform: 'TAOBAO', shopType: 'TMALL', platformStoreId: x, storeName: '天猫店' });
     await expect(bindStore(deps(env), b, { platform: 'TAOBAO', shopType: 'TMALL', platformStoreId: x, storeName: '天猫店' })).rejects.toMatchObject({ status: 409, code: 'BOUND_TO_OTHER_TENANT' });
-    await expect(transferStore(deps(env), b, { platform: 'TAOBAO', shopType: 'TAOBAO', platformStoreId: x, confirm: true })).rejects.toMatchObject({ status: 409, code: 'SHOP_TYPE_CHANGED' });
-
-    const { storeId } = await transferStore(deps(env), b, { platform: 'TAOBAO', shopType: 'TMALL', platformStoreId: x, confirm: true });
-    expect(await new DbStoreBindingLookup(env.deps.db).getBinding(b.scope, storeId)).toMatchObject({ platform: 'TAOBAO', shopType: 'TMALL', status: 'ACTIVE' });
+    // 店铺在别的账号下时，类型变了也能转移（当前账号没法去解绑别人的店）：新店用这次识别到的类型
+    const { storeId } = await transferStore(deps(env), b, { platform: 'TAOBAO', shopType: 'TAOBAO', platformStoreId: x, confirm: true });
+    const lookup = new DbStoreBindingLookup(env.deps.db);
+    expect(await lookup.getBinding(b.scope, storeId)).toMatchObject({ platform: 'TAOBAO', shopType: 'TAOBAO', status: 'ACTIVE' });
+    expect((await env.deps.db.store.findFirst({ where: { tenantId: a.scope.tenantId, platformStoreId: x } }))?.shopType).toBe('TMALL');
     const ev = await env.deps.db.outboxEvent.findFirst({ where: { tenantId: b.scope.tenantId, type: 'store.transferred' } });
-    expect(ev?.payload).toMatchObject({ platform: 'TAOBAO', shopType: 'TMALL', platformStoreId: x });
+    expect(ev?.payload).toMatchObject({ platform: 'TAOBAO', shopType: 'TAOBAO', platformStoreId: x });
+    // 已经在当前账号下、类型不同：409 SHOP_TYPE_CHANGED
+    await expect(transferStore(deps(env), b, { platform: 'TAOBAO', shopType: 'TMALL', platformStoreId: x, confirm: true })).rejects.toMatchObject({ status: 409, code: 'SHOP_TYPE_CHANGED' });
 
     // 冷却期
-    await expect(transferStore(deps(env), a, { platform: 'TAOBAO', shopType: 'TMALL', platformStoreId: x, confirm: true })).rejects.toMatchObject({ code: 'TRANSFER_COOLDOWN' });
+    await expect(transferStore(deps(env), a, { platform: 'TAOBAO', shopType: 'TAOBAO', platformStoreId: x, confirm: true })).rejects.toMatchObject({ code: 'TRANSFER_COOLDOWN' });
     // 运营方批准：沿用原店的店铺类型
     const r = await approveTransferByOperator(deps(env), 'op1', { platform: 'TAOBAO', platformStoreId: x, toTenantId: a.scope.tenantId, reason: '客服核实为本人' });
-    expect(await new DbStoreBindingLookup(env.deps.db).getBinding(a.scope, r.storeId)).toMatchObject({ shopType: 'TMALL' });
+    expect(await lookup.getBinding(a.scope, r.storeId)).toMatchObject({ shopType: 'TAOBAO' });
   });
 
   it('两个平台出现相同的店铺 ID 时各是各的店', async () => {

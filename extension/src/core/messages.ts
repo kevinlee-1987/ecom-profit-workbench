@@ -24,6 +24,8 @@ export interface PlatformPanel {
   /** 主登录范围的登录状态（识别店铺用的后台） */
   login: { state: 'OK' } | { state: 'EXPIRED'; loginUrl: string } | null;
   detected: DetectedStore | null;
+  /** 识别到的店铺的显示名：按店铺类型（淘宝 / 天猫），没有店铺类型时为平台名 */
+  storeLabel: string;
   binding: StoreBinding | null;
   /** 这个平台绑定过店铺（当前登录的不一定是那家） */
   hasBindings: boolean;

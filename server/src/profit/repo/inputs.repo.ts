@@ -3,7 +3,7 @@ import type { Db, Tx } from '../../shared/db.js';
 import { D, type Dec } from '../../shared/decimal.js';
 import type { TenantScope } from '../../shared/tenant/scope.js';
 import { ProfitInputError } from '../core/errors.js';
-import { allocateFlowsToLines } from '../core/order-lines.js';
+import { allocateFlowsToLines, type LineShare } from '../core/order-lines.js';
 import type { EstimateContext } from '../core/estimate.js';
 import { refundRateStats } from '../core/refund-rate.js';
 import {
@@ -153,11 +153,16 @@ export async function loadDayInputs(db: DbLike, scope: TenantScope, storeId: str
     }
   }
 
-  // 一笔订单有多行时，流水按各行的成交收入分到行（只有一行时原样给这一行）
+  // 一笔订单有多行时，流水按各行的成交收入分到行（只有一行时原样给这一行）；按单收取的费用也按同一比例分到行
   const lineFlows = new Map<string, BillFlowInput[]>();
+  const lineShares = new Map<string, LineShare>();
   const linesOf = new Map<string, DayOrder[]>();
   for (const o of orders) linesOf.set(o.orderNo, [...(linesOf.get(o.orderNo) ?? []), o]);
   for (const [orderNo, lines] of linesOf) {
+    if (lines.length > 1) {
+      const weights = lines.map((l) => l.input.sellerIncome);
+      lines.forEach((l, index) => lineShares.set(l.input.id, { weights, index }));
+    }
     const flows = billFlows.get(orderNo);
     if (!flows) continue;
     const split = allocateFlowsToLines(
@@ -184,7 +189,7 @@ export async function loadDayInputs(db: DbLike, scope: TenantScope, storeId: str
     unmappedBillFlows,
     promoSpend,
     promoSynced,
-    contextFor: (o) => ({ costs, feeRules, sellerFee, refundStats: refundStats(o.productId, o.orderBizDate), refundableFeeKinds: platform.refundableFeeKinds, shopType: store.shopType }),
+    contextFor: (o) => ({ costs, feeRules, sellerFee, refundStats: refundStats(o.productId, o.orderBizDate), refundableFeeKinds: platform.refundableFeeKinds, shopType: store.shopType, ...(lineShares.has(o.input.id) ? { line: lineShares.get(o.input.id) } : {}) }),
   };
 }
 

@@ -78,7 +78,7 @@ export default async function ProductDetailPage({ params, searchParams }: { para
             </thead>
             <tbody>
               {d.orders.items.map((o) => (
-                <tr key={o.orderNo} className="border-t border-gray-100">
+                <tr key={o.orderId} className="border-t border-gray-100">
                   <td className={td}>
                     <a className="text-blue-700 underline" href={`/dashboard/orders/${storeId}/${encodeURIComponent(o.orderNo)}`}>
                       {o.orderNo}

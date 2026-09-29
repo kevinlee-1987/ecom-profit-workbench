@@ -4,7 +4,7 @@ import { runChecks } from '../../../src/diagnosis/checks/index.js';
 import { renderLlmReport } from '../../../src/diagnosis/report/render.js';
 import { CHECK_SUGGESTIONS, renderTemplateReport } from '../../../src/diagnosis/report/template.js';
 import { SYSTEM_PROMPT } from '../../../src/diagnosis/llm/prompt.js';
-import { toAliased } from '../../../src/diagnosis/alias.js';
+import { scanForLeaks, toAliased } from '../../../src/diagnosis/alias.js';
 import { validateLlmOutput } from '../../../src/diagnosis/report/validate.js';
 import { input, problemInput, store } from '../../fixtures/diagnosis/check-input.js';
 
@@ -31,6 +31,13 @@ describe('009 T031：报告和提示词不写死平台', () => {
     expect(aliased.length).toBeGreaterThan(0);
     for (const f of aliased) expect(f).toMatchObject({ store: '店铺1', platform: '天猫' });
     expect(JSON.stringify(aliased)).not.toContain('旗舰店');
+  });
+
+  it('名称恰好与平台名相同（例如店铺名就叫「天猫」）时不算泄露；其他真实名称照样拦住', () => {
+    const map = buildAliasMap(findings, [{ id: 's1', name: '天猫', platformLabel: '天猫' }]);
+    const payload = JSON.stringify(toAliased(findings, map));
+    expect(scanForLeaks(payload, map)).toEqual([]);
+    expect(scanForLeaks(`${payload} 天猫旗舰店`, buildAliasMap(findings, [{ id: 's1', name: '天猫旗舰店', platformLabel: '天猫' }]))).toEqual(['天猫旗舰店']);
   });
 });
 

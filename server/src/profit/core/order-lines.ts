@@ -1,6 +1,27 @@
 import { D, largestRemainder, type Dec } from '../../shared/decimal.js';
 import type { BillFlowInput } from './schemas.js';
 
+/**
+ * 这一行在整笔订单中的位置（009 代码审查）：按单收取的费用（面单、每单固定的平台费）按各行成交收入比例分到行，
+ * 不能每行都收一整份。只有一行的订单不需要。
+ */
+export interface LineShare {
+  /** 各行的分摊权重（成交收入） */
+  weights: readonly Dec[];
+  /** 这一行在 weights 中的位置 */
+  index: number;
+}
+
+/** 按单收取的金额分给这一行：最大余数法，各行之和严格等于原金额；没有 LineShare 时原样返回 */
+export function shareOfOrder(amount: Dec, line: LineShare | undefined): Dec {
+  if (!line || line.weights.length <= 1) return amount;
+  const positive = line.weights.map((w) => D.max(w, 0));
+  const weights = positive.some((w) => !w.isZero()) ? positive : line.weights.map(() => new D(1));
+  const { parts, unallocated } = largestRemainder(amount.abs(), weights);
+  const part = (parts[line.index] ?? new D(0)).plus(line.index === 0 ? unallocated : 0);
+  return amount.isNegative() ? part.negated() : part;
+}
+
 /** 一笔订单的一行（子订单）：利润按行计算，id 为订单记录的 id */
 export interface OrderLine {
   id: string;

@@ -122,7 +122,7 @@ export default async function OverviewPage({ searchParams }: { searchParams: Pro
                   </thead>
                   <tbody>
                     {variance.orders.map((o) => (
-                      <tr key={`${o.storeId}-${o.orderNo}`} className="border-t border-gray-100">
+                      <tr key={o.orderId} className="border-t border-gray-100">
                         <td className={td}>
                           <a className="text-blue-700 underline" href={`/dashboard/orders/${o.storeId}/${encodeURIComponent(o.orderNo)}`}>
                             {o.orderNo}

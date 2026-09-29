@@ -1,3 +1,4 @@
+import { RULE_PLATFORMS, type RulePlatform } from '@pdd-profit/platform-rules';
 import type { StripRule } from './strip';
 
 /**
@@ -5,9 +6,9 @@ import type { StripRule } from './strip';
  * 新增平台 = 新增适配器 + 注册，不在引擎里写平台 if-else。
  */
 export type ReportKind = 'ORDER' | 'BILL' | 'PROMO' | 'PRODUCT';
-/** 已支持的平台（009：天猫店属于淘宝平台，用店铺类型区分） */
-export const PLATFORMS = ['PDD', 'TAOBAO'] as const;
-export type Platform = (typeof PLATFORMS)[number];
+/** 已支持的平台：与共享规则包的平台清单是同一份（009：天猫店属于淘宝平台，用店铺类型区分） */
+export const PLATFORMS = RULE_PLATFORMS;
+export type Platform = RulePlatform;
 export const isPlatform = (p: string): p is Platform => (PLATFORMS as readonly string[]).includes(p);
 export interface ReportTarget {
   kind: ReportKind;
@@ -49,6 +50,8 @@ export interface PlatformAdapter {
   platform: Platform;
   /** 平台显示名（面板和提醒里用） */
   label: string;
+  /** 店铺类型的显示名（例如 TMALL → 天猫）；没有店铺类型的平台不填，显示 label */
+  shopTypeLabels?: Readonly<Record<string, string>>;
   /** 采集逻辑有变化时升级；错误上报中会带上 */
   adapterVersion: string;
   /** 登录页（登录过期提醒里的跳转地址） */

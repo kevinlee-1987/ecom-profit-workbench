@@ -117,6 +117,7 @@ export function createMockTaobaoAdapter(deps: MockTaobaoDeps = defaultDeps): Pla
   return {
     platform: 'TAOBAO',
     label: '淘宝',
+    shopTypeLabels: { TAOBAO: '淘宝', TMALL: '天猫' },
     adapterVersion: 'mock-taobao-1',
     loginUrl: LOGIN_SCOPES.seller.loginUrl,
     primaryLoginScope: 'seller',

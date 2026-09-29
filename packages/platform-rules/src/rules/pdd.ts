@@ -10,7 +10,7 @@ const empty = (): ColumnSet => ({ required: {}, optional: {}, idFields: [] });
  * 【M0 确认】COLUMNS、STRIP 全部留空：列名必须从 M0 卖家的真实报表中确认后填写（宪章原则 VI），不能凭猜测。
  */
 export const PDD_RULES: PlatformRules = {
-  RULES_VERSION: '2026-09.0',
+  RULES_VERSION: '2026-09.1', // 2026-09.1：打码姓名规则只认常见姓氏（009 代码审查）
   COLUMNS: {
     ORDER: empty(),
     BILL_FUND_DETAIL: empty(),

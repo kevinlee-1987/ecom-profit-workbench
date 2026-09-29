@@ -34,6 +34,10 @@ describe('订单行', () => {
       ['O2', '', 'ACTUAL', '100.0000'],
     ]);
 
+    // 按单收取的面单（每单 2 元）按两行的成交收入分到行，整单只收一份（代码审查）
+    const waybill = (r: (typeof rows)[number]) => r.components.find((c) => c.feeKind === 'WAYBILL' && c.basis === 'ESTIMATED')?.amount.toFixed(4);
+    expect(rows.map(waybill)).toEqual(['-1.2000', '-0.8000', '-2.0000']);
+
     const t = await orderTrace(env.deps, env.scope, { storeId: env.stores[0], orderNo: 'O1' });
     expect(t.lines.map((l) => [l.lineNo, l.order.skuId, l.profit?.components.find((c) => c.basis === 'ACTUAL' && c.feeKind === 'INCOME')?.amount])).toEqual([
       ['1', 'K1', '300.0000'],

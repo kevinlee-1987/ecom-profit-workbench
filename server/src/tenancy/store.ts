@@ -158,7 +158,19 @@ export async function bindStore(deps: StoreDeps, actor: UserContext, body: unkno
 /** 转移的共同部分：原记录 TRANSFERRED_OUT，新租户新建一条 ACTIVE；写转移记录、审计、通知原租户、发出 store.transferred */
 async function doTransfer(
   tx: Tx,
-  p: { from: { id: string; tenantId: string }; toTenantId: string; platform: string; platformStoreId: string; name: string; actorUserId: string | null; operatorId: string | null; reason: string; now: Date },
+  p: {
+    from: { id: string; tenantId: string };
+    toTenantId: string;
+    platform: string;
+    platformStoreId: string;
+    /** 新店铺记录的店铺类型；不传时沿用原店（运营方批准的转移） */
+    shopType?: string | null;
+    name: string;
+    actorUserId: string | null;
+    operatorId: string | null;
+    reason: string;
+    now: Date;
+  },
 ): Promise<string> {
   const old = await tx.store.findFirst({ where: { tenantId: p.from.tenantId, id: p.from.id } });
   if (!old || old.status !== 'ACTIVE') throw new HttpError(409, 'CONFLICT', '店铺状态已变化，请重试');
@@ -166,7 +178,7 @@ async function doTransfer(
   // 先让出唯一索引，再建新记录
   await tx.store.updateMany({ where: { tenantId: old.tenantId, id: old.id }, data: { status: 'TRANSFERRED_OUT', syncEnabled: false } });
   const fresh = await tx.store.create({
-    data: { tenantId: p.toTenantId, platform: p.platform, shopType: old.shopType, platformStoreId: p.platformStoreId, name: p.name, status: 'ACTIVE', boundBy: p.actorUserId ?? p.operatorId ?? 'operator', boundAt: p.now },
+    data: { tenantId: p.toTenantId, platform: p.platform, shopType: p.shopType === undefined ? old.shopType : p.shopType, platformStoreId: p.platformStoreId, name: p.name, status: 'ACTIVE', boundBy: p.actorUserId ?? p.operatorId ?? 'operator', boundAt: p.now },
   });
   await tx.store.updateMany({ where: { tenantId: old.tenantId, id: old.id }, data: { transferredToStoreId: fresh.id } });
   await tx.storeTransferAudit.create({
@@ -184,7 +196,7 @@ async function doTransfer(
     },
   });
   const actor = p.operatorId ? { actorType: 'OPERATOR' as const, actorId: p.operatorId } : { actorType: 'USER' as const, actorId: p.actorUserId ?? '' };
-  const detail = { platform: p.platform, shopType: old.shopType, platformStoreId: p.platformStoreId, fromStoreId: old.id, toStoreId: fresh.id };
+  const detail = { platform: p.platform, shopType: fresh.shopType, platformStoreId: p.platformStoreId, fromStoreId: old.id, toStoreId: fresh.id };
   await writeAudit(tx, { tenantId: old.tenantId, ...actor, action: 'store.transfer', targetType: 'Store', targetId: old.id, before: { status: 'ACTIVE' }, after: { status: 'TRANSFERRED_OUT', ...detail }, reason: p.reason });
   await writeAudit(tx, { tenantId: p.toTenantId, ...actor, action: 'store.transfer', targetType: 'Store', targetId: fresh.id, after: { status: 'ACTIVE', ...detail }, reason: p.reason });
   await notify(tx, tenantScope(old.tenantId), { type: 'STORE_TRANSFERRED_OUT', payload: { storeName: old.name, platform: p.platform, at: p.now.toISOString() } });
@@ -194,7 +206,7 @@ async function doTransfer(
     toTenantId: p.toTenantId,
     toStoreId: fresh.id,
     platform: p.platform,
-    shopType: old.shopType,
+    shopType: fresh.shopType,
     platformStoreId: p.platformStoreId,
     at: p.now.toISOString(),
   });
@@ -210,14 +222,18 @@ export async function transferStore(deps: StoreDeps, actor: UserContext, body: u
   if (!p.success) throw new HttpError(400, 'VALIDATION', '需要确认转移（confirm: true），并且平台和店铺类型要对');
   const bound = await activeBinding(deps.db, p.data.platform, p.data.platformStoreId);
   if (!bound) throw notFoundError('店铺绑定');
-  assertSameShopType(bound, p.data.shopType ?? null);
-  if (bound.tenantId === actor.scope.tenantId) return { storeId: bound.id };
+  // 转移到当前账号时新建一条店铺记录，带这次识别到的店铺类型（原账号的历史数据留在原记录上，009 代码审查）；
+  // 只有已经在当前账号下时才要求类型一致，类型变了要先解绑再绑定
+  if (bound.tenantId === actor.scope.tenantId) {
+    assertSameShopType(bound, p.data.shopType ?? null);
+    return { storeId: bound.id };
+  }
   const left = cooldownRemainingSec(await lastTransferAt(deps.db, p.data.platform, p.data.platformStoreId), now);
   if (left > 0) throw new HttpError(409, 'TRANSFER_COOLDOWN', '这家店铺 7 天内已经转移过，请联系客服处理', { retryAfter: left });
   const storeId = await deps.db.$transaction(async (tx) => {
     await assertUnderPlanLimit(tx, actor.scope);
     const name = p.data.storeName ?? (await tx.store.findFirst({ where: { tenantId: bound.tenantId, id: bound.id }, select: { name: true } }))?.name ?? p.data.platformStoreId;
-    return doTransfer(tx, { from: bound, toTenantId: actor.scope.tenantId, platform: p.data.platform, platformStoreId: p.data.platformStoreId, name, actorUserId: actor.userId, operatorId: null, reason: 'seller_confirmed', now });
+    return doTransfer(tx, { from: bound, toTenantId: actor.scope.tenantId, platform: p.data.platform, platformStoreId: p.data.platformStoreId, shopType: p.data.shopType ?? null, name, actorUserId: actor.userId, operatorId: null, reason: 'seller_confirmed', now });
   });
   return { storeId };
 }

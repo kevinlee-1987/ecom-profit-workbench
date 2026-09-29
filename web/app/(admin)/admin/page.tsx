@@ -176,14 +176,18 @@ function Links({ run }: { run: Run }) {
   );
 }
 
-/** 转移店铺可选的平台（与服务端平台注册表一致；天猫店属于淘宝平台） */
-const TRANSFER_PLATFORMS = [
-  { value: 'PDD', label: '拼多多' },
-  { value: 'TAOBAO', label: '淘宝 / 天猫' },
-];
-
 function Transfers({ run }: { run: Run }) {
-  const [platform, setPlatform] = useState('PDD');
+  // 平台选项来自服务端的平台注册表（009），不在页面里写死
+  const [options, setOptions] = useState<Array<{ value: string; label: string }>>([]);
+  const [platform, setPlatform] = useState('');
+  useEffect(() => {
+    api<{ platforms: Array<{ value: string; label: string }> }>('/api/admin/store-transfers')
+      .then((r) => {
+        setOptions(r.platforms);
+        setPlatform((cur) => cur || (r.platforms[0]?.value ?? ''));
+      })
+      .catch(() => undefined);
+  }, []);
   const [platformStoreId, setStoreId] = useState('');
   const [toTenantId, setTo] = useState('');
   const [reason, setReason] = useState('');
@@ -193,7 +197,7 @@ function Transfers({ run }: { run: Run }) {
     <section className="max-w-lg space-y-3">
       <p className="text-sm text-gray-600">冷却期内的店铺转移需要运营方核实后批准（店铺归属以卖家在平台后台的登录为准）。</p>
       <select className={`${input} w-full`} aria-label="平台" value={platform} onChange={(e) => setPlatform(e.target.value)}>
-        {TRANSFER_PLATFORMS.map((p) => (
+        {options.map((p) => (
           <option key={p.value} value={p.value}>
             {p.label}
           </option>
@@ -202,7 +206,7 @@ function Transfers({ run }: { run: Run }) {
       <input className={`${input} w-full`} placeholder="平台店铺 ID" value={platformStoreId} onChange={(e) => setStoreId(e.target.value)} />
       <input className={`${input} w-full`} placeholder="转入的租户 ID" value={toTenantId} onChange={(e) => setTo(e.target.value)} />
       <input className={`${input} w-full`} placeholder="原因（必填）" value={reason} onChange={(e) => setReason(e.target.value)} />
-      <button className={btn} disabled={!platformStoreId || !toTenantId || !reason} onClick={submit}>
+      <button className={btn} disabled={!platform || !platformStoreId || !toTenantId || !reason} onClick={submit}>
         批准转移
       </button>
     </section>

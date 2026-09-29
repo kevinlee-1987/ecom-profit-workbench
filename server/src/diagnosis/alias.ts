@@ -110,7 +110,9 @@ export function scanForLeaks(text: string, map: AliasMap): string[] {
     secrets.add(v.name);
     secrets.add(v.id);
   }
-  return [...secrets].filter((s) => s.length >= 2 && !/^(店铺\d+|商品[A-Z]+|计划\d+)$/.test(s) && text.includes(s));
+  // 平台名（拼多多、淘宝、天猫）本来就发给模型（009），名称恰好与平台名相同时不算泄露
+  const platformLabels = new Set(Object.values(map.stores).flatMap((v) => (v.platformLabel ? [v.platformLabel] : [])));
+  return [...secrets].filter((s) => s.length >= 2 && !/^(店铺\d+|商品[A-Z]+|计划\d+)$/.test(s) && !platformLabels.has(s) && text.includes(s));
 }
 
 /** 代号 → 真实名称；遇到代号表之外的代号时报错 */
