@@ -16,6 +16,9 @@
 - 每个响应带 `"rebuildingStoreIds": [...]`（research R4）和 `"visibleFrom": "YYYY-MM-DD" | null`
 - 错误格式沿用 005：`{ "error": { "code": "...", "message": "..." } }`，code 新增 `EXPORT_TOO_LARGE`
 - 所有接口只读，**不提供任何会写入平台后台的接口**
+- （009）所有看板接口新增可选参数 `platform=ALL|PDD|TAOBAO`（默认 `ALL`，也会记进 Cookie `dash_pref`；取值不在平台注册表中时 `400 VALIDATION`）：
+  - 与 `stores` / `storeIds` 取交集；交集为空时返回空结果，不报错
+  - 按单店查询的接口（orders、variance、skus、订单追溯）以 `storeId` 为准，平台参数不改变查询的店铺
 
 ## 2. 对 005 读接口的扩充
 
@@ -29,6 +32,17 @@
 | `GET /api/profit/orders/:orderId/events` | `:orderId` 为平台订单号（orderNo），必须同时带 `storeId`；按 (storeId, orderNo) 查询 |
 
 `variance` 按 005 原样实现。
+
+（009）平台相关的返回字段：
+
+| 接口 | 新增 |
+|---|---|
+| `GET /api/profit/products` | `rows[]`、`costMissing[]` 每行增加 `platformLabel`（「拼多多」「淘宝」「天猫」） |
+| `GET /api/profit/breakeven` | `plans[]` 每行增加 `platformLabel`、`planTypeLabel`（计划类型的中文名，来自店铺所在平台的注册表，不认识的类型原样显示）；`products[]` 每行增加 `platformLabel` |
+| `GET /api/profit/orders` | 每条增加 `lineNo`；`components[]` 每项增加 `feeLabel`（按店铺的「平台 + 店铺类型」显示的费用项名称） |
+| `GET /api/profit/orders/:orderId/events` | 增加 `platformLabel` 和 `lines[]`：这笔订单的所有行，每行 `{lineNo, order, profit, events}`，按 lineNo 排序；顶层 `order`、`profit`、`events` 为第一行（拼多多只有一行）；费用项带 `feeLabel` |
+| `GET /api/dashboard/stores-overview` | 每店一行增加 `platformLabel` |
+| `GET /api/dashboard/funnel` | 每行增加 `platformLabel` |
 
 ## 3. 新增接口
 
@@ -57,8 +71,8 @@ Query：`view=overview|products|loss-plans`，其余参数与对应看板相同�
 | view | 工作表与列 |
 |---|---|
 | overview | 「明细」：日期桶、销售额、综合利润、预估利润、实际利润、已结算占比；「合计」：各费用项的预估 / 实际 / 综合 |
-| products | 店铺、商品 ID、商品名称、销售额、综合利润、预估利润、实际利润、利润率、是否亏损、是否成本缺失 |
-| loss-plans | 店铺、计划名称、类型、花费、成交额、实际 ROI、保本 ROI、估算亏损、每 100 元亏损、建议最低目标 ROI、标记 |
+| products | 店铺、平台（009）、商品 ID、商品名称、销售额、综合利润、预估利润、实际利润、利润率、是否亏损、是否成本缺失 |
+| loss-plans | 店铺、平台（009）、计划名称、类型、花费、成交额、实际 ROI、保本 ROI、估算亏损、每 100 元亏损、建议最低目标 ROI、标记 |
 
 ## 4. 负向测试清单（SC-005）
 
@@ -79,4 +93,6 @@ Query：`view=overview|products|loss-plans`，其余参数与对应看板相同�
 - 日期口径参数 `dateBasis` 与 `basis` 同义
 - `GET /api/profit/products` 返回 `{total, summary, page, pageSize, rows[], costMissing[]}`：`rows` 为参与排序的商品（按店铺 + 商品分行，带 storeName），`costMissing` 为全部订单都缺成本的商品
 - 利润率分母为计入利润的成交额（data-model C6）
-- 订单追溯响应：`{order, profit: {status, components[], ...} | null, events[]}`
+- 订单追溯响应：`{order, profit: {status, components[], ...} | null, events[]}`；（009）另有 `platformLabel` 和 `lines[]`，见第 2 节
+- （009）利润总览页（`getOverviewView`，页面直接调用，不经 HTTP）带 `feeLabels: {feeKind: 名称}`：所选店铺的平台和店铺类型都相同时用它的叫法，否则用通用名称；
+  「预估—实际差异」（`getVarianceView`）的 `byStore[]` 每项带 `platformLabel`、`feeLabels`。`/api/profit/summary`、`/api/profit/variance` 的响应不含这两个字段

@@ -24,11 +24,12 @@ runId 属于其他租户 → 404，与不存在的 runId 响应相同。写接�
 
 ### `GET /api/diagnosis/runs?page=`
 权限 `aiDiagnosis.read`。返回本租户的体检历史，按时间倒序：`{runId, trigger, storeNames[], period, status, generator, createdAt}`。
+（009）每项另有 `stores[{name, platformLabel}]`（店铺名和平台显示名：拼多多 / 淘宝 / 天猫；已删除的店铺为 `{name: "已删除的店铺", platformLabel: ""}`）。页面在所列店铺来自不止一个平台时写成「店铺名（平台）」。
 
 ### `GET /api/diagnosis/runs/:runId`
 权限 `aiDiagnosis.read`。
 - 进行中：`{ status, startedAt }`
-- 完成：`{ status: "DONE", report, findings（含 Fact 的 text，不含 raw 以外的内部字段）, generator, templateReason?, rebuildingStoreNames[], period }`
+- 完成：`{ status: "DONE", report, findings（含 Fact 的 text，不含 raw 以外的内部字段）, generator, templateReason?, rebuildingStoreNames[], period }`；（009）另有 `storeNames[]` 和 `stores[{name, platformLabel}]`（报告的店铺小节按它标出平台）
 - 失败：`{ status: "FAILED", message }`
 - **不返回** aliasMap、validationLog、provider 的 token 用量
 

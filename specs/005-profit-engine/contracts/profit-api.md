@@ -35,6 +35,9 @@ Query: `storeId`、`from`、`to`、`status?`、`costMissing?`、`page`。
 ### `GET /api/profit/orders/:orderId/events`
 返回订单利润状态变化的历史（FR-018）。
 
+> （009）订单列表的每条和订单追溯的费用项都带 `feeLabel`（按店铺的「平台 + 店铺类型」显示的费用项名称）；订单列表每条带 `lineNo`。
+> 订单追溯（`:orderId` 为平台订单号，`?storeId=`）返回这笔订单的所有行 `lines[]`（每行 `{lineNo, order, profit, events}`，按 lineNo 排序），顶层的 `order`、`profit`、`events` 为第一行（拼多多只有一行），另有店铺的 `platformLabel`。以 006 contracts/dashboard-api.md 为准。
+
 ### `GET /api/profit/variance`
 Query: `storeId`、`from`、`to`、`limit`。
 返回预估与实际差异最大的订单和费用项（FR-019，US3 场景 3）。
@@ -59,7 +62,7 @@ Query: `storeIds`、`window=1|7|14|30`（默认 7）。
 
 | 方法 | 路径 | 说明 |
 |---|---|---|
-| GET/PUT | `/api/profit/config/fee-rules?storeId=` | GET 返回生效规则，并标明每条来自适配器默认值还是租户覆盖；PUT 只写覆盖值 |
+| GET/PUT | `/api/profit/config/fee-rules?storeId=` | GET 返回生效规则，并标明每条来自适配器默认值还是租户覆盖；PUT 只写覆盖值。（009）覆盖值按店铺所在平台读写；PUT 可带 `shopType`，只能与 `allStores: true` 一起用，且必须是这个平台的店铺类型，表示只对这种店铺类型生效，否则 400 `VALIDATION`；每条覆盖值带 `shopType` |
 | POST | `/api/profit/rebuild` | body `{storeId, from, to, reason}`；先校验配额，超额返回 `429`；已有重建在跑返回 `409` |
 
 ## 错误格式

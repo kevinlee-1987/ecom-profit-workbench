@@ -52,7 +52,7 @@
 | NOTICE_TRANSFER | 「店铺 {name} 已被转移到其他账号（{time}）。如非本人操作，请联系客服。」 |
 | NOTICE_QUOTA | 「本月{体检 / 同步}额度已使用 {used}/{limit}，{resetAt} 重置。」 |
 | NOTICE_SYNC_PAUSED | 「套餐变更后，{n} 家店已暂停同步：{names}。请在设置中选择保留的店铺或升级套餐。」 |
-| NOTICE_SYNC_STALE | 「{店铺} 的{报表}已超过 24 小时未同步（上次成功：{time}）。请检查插件和拼多多后台登录状态。」 |
+| NOTICE_SYNC_STALE | 「{店铺} 的{报表}已超过 24 小时未同步（上次成功：{time}）。请检查插件和{平台}后台登录状态。」（009：`noticeSyncStale(store, kindLabel, lastSuccessIso, platformLabel)` 多一个参数，{平台} 为店铺的平台显示名：拼多多 / 淘宝 / 天猫） |
 
 ### TEST
 「企业微信推送已连通。之后的体检报告、每日摘要和提醒会发到这个群。」

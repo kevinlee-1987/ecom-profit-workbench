@@ -23,7 +23,7 @@
 | provider? | string | 最终采用的模型名称 |
 | charged | boolean | 是否已扣手动体检次数（research R6） |
 | findings | JSON | Finding[]（§5），快照 |
-| aliasMap | JSON | `{stores: {店铺1: storeId}, products: {商品A: [storeId, productId]}, plans: {计划1: [storeId, planId]}}` |
+| aliasMap | JSON | `{stores: {店铺1: storeId}, products: {商品A: [storeId, productId]}, plans: {计划1: [storeId, planId]}}`；（009）店铺项另记 `platformLabel`（店铺所在平台的显示名），用于发给模型的 finding.platform |
 | report | JSON? | 已还原名称的报告（§6） |
 | validationLog | JSON | 每次模型输出的校验结果：`[{provider, attempt, passed, failures[]}]`（不含 prompt 正文） |
 | rebuildingStoreIds | string[] | 体检时正在重算的店铺，报告中注明（spec 边界情况） |

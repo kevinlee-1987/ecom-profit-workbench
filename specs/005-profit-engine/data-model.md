@@ -7,6 +7,8 @@
 - 所有表都有 `tenantId`（非空），并建立以 `tenantId` 开头的复合索引（宪章原则 II）。
 - 金额 `Money` 列类型为 `Decimal(18,4)`；比率和 ROI `Ratio` 列类型为 `Decimal(12,8)`；币种 `currency` 默认 `CNY`（预留多币种）。
 - `platform` 字段是平台枚举（MVP 只有 `PDD`），业务逻辑不按平台分支，平台差异由适配器负责映射。
+  （009）平台为 `PDD` 或 `TAOBAO`（天猫店属于淘宝平台，店铺类型 `TMALL`）。计算时平台和店铺类型一律取自店铺绑定（Store.platform、Store.shopType），不再从订单推断；
+  平台差异通过 `profitPlatform(platform, shopType)`（`server/src/profit/platforms.ts`，读服务端平台注册表 `server/src/platforms/`）取得：费率默认值、退款时可退还的平台费类型、账单原始类型 → FeeKind 的映射。
 - 时间统一存 UTC；「日」按 `Asia/Shanghai` 切分，存 `date` 类型的 `bizDate`。
 
 ---
@@ -19,7 +21,8 @@
 | 字段 | 类型 | 说明 |
 |---|---|---|
 | id, tenantId, storeId, platform | | |
-| orderNo | string | 店铺内唯一；与 storeId 组成唯一键（FR-022 去重） |
+| orderNo | string | 店铺内唯一；与 storeId 组成唯一键（FR-022 去重）。（009）唯一键改为 (storeId, orderNo, lineNo) |
+| lineNo | string | （009）子订单号：一笔订单多个商品时每个商品一行；拼多多一单一行，为空字符串。利润按行计算，每行一条 OrderProfit |
 | orderedAt, paidAt | timestamp | paidAt 为空的订单不计算利润 |
 | shippedAt, receivedAt | timestamp? | 用于判断是否待结算、退款类型 |
 | productId, skuId, merchantCode | string / string / string? | 商品、SKU 与商家编码 |
@@ -38,6 +41,7 @@
 | id, tenantId, storeId, platform | | |
 | flowNo | string | 与 storeId 组成唯一键 |
 | orderNo | string? | 为空或匹配不到订单时进入未匹配流水 |
+| lineNo | string? | （009）流水能对上的子订单号【M0：淘宝账单是否带子订单号】；引擎输入已支持，BillFlow 表暂无此列。一笔订单多行时的分摊见 I 节 |
 | rawType | string | 平台原始类型，通过 BillTypeMapping 转成 FeeKind |
 | amount | Money | 收入为正、扣费为负 |
 | occurredAt | timestamp | 用于结算日视图 |
@@ -45,7 +49,7 @@
 ### A3. PromoDaily（003）
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| tenantId, storeId, planId, planName, planType | | planType：`FULL_SITE` / `SEARCH` / `SCENE` |
+| tenantId, storeId, planId, planName, planType | | planType：`FULL_SITE` / `SEARCH` / `SCENE`（拼多多）。（009）取值由平台注册表的 `planTypes` 决定，淘宝在 M0 前为空 |
 | productId | string | |
 | bizDate | date | |
 | spend, gmv | Money | gmv 取推广报表的推广成交额 |
@@ -66,7 +70,8 @@
 ### B1. FeeRule — 平台费率规则（R9）
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| id, tenantId, platform | | 仅存租户覆盖；平台默认规则在适配器代码中（`adapters/pdd/fee-defaults.ts`，M0 校准），不入库 |
+| id, tenantId, platform | | 仅存租户覆盖；平台默认规则在适配器代码中（`adapters/pdd/fee-defaults.ts`，M0 校准），不入库。（009）默认值经平台注册表按「平台 + 店铺类型」取得；淘宝在 M0 前没有默认费率【M0 校准】 |
+| shopType? | | （009）为空表示这个平台的所有店铺类型；有值时只对该类型的店生效（例如只对天猫店）。只能与「对这个平台全部店铺生效」一起设置 |
 | storeId?, categoryId? | | 覆盖范围，匹配越具体的优先 |
 | feeKind | FeeKind | `TECH_SERVICE`、`COMMISSION`、`SHIPPING_INSURANCE` |
 | method | `RATE_OF_INCOME` \| `FIXED_PER_ORDER` | |
@@ -75,6 +80,10 @@
 | calibrated | boolean | 适配器默认值在 M0 校准前为 false；租户覆盖值为 true。费用项的 params 中带出这个标记，界面不得把未校准的值表述为已校准 |
 
 > 取值优先级：租户的店铺 + 类目覆盖 > 店铺覆盖 > 类目覆盖 > 租户通用覆盖 > 适配器默认值。默认值随代码版本管理，校准后改代码并补 fixture。
+>
+> （009）加入店铺类型后的优先级：店铺 + 类目 > 店铺 > 店铺类型 + 类目 > 店铺类型 > 类目 > 租户通用 > 默认值；同一级别取下单时刻已生效的最新一条。
+> 读取租户覆盖值时按店铺所在平台过滤，且只取店铺类型为空或与这家店相同的覆盖（修复了 009 前不按平台过滤、可能用到其他平台覆盖值的隐患）。
+> 索引：(tenantId, platform, shopType, feeKind)。
 
 ### B2. SellerFeeConfig — 卖家费用配置（FR-005，**由 004 维护**，schema 与读写见 004 data-model §4）
 | 字段 | 类型 | 说明 |
@@ -88,6 +97,7 @@
 
 ### B3. BillTypeMapping（R9，由适配器提供）
 `(platform, rawType) → feeKind`。未映射的 rawType 在对账时记为 `OTHER` 并告警（宪章原则 IV）。
+（009）映射按「平台 + 店铺类型」从平台注册表取得；淘宝在 M0 前没有映射，账单类型一律视为未映射【M0 校准】。
 
 ---
 
@@ -112,7 +122,8 @@
 ### C3. OrderProfit
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| id, tenantId, storeId, runId, orderId | | 唯一键 (runId, orderId) |
+| id, tenantId, storeId, runId, orderId | | 唯一键 (runId, orderId)；（009）orderId 指向订单的某一行，一笔多行订单有多条 OrderProfit |
+| lineNo | | （009）冗余自订单的子订单号；拼多多为空字符串 |
 | status | ProfitStatus | 见状态机 |
 | costMissing | boolean | 为 true 时不计入合计（FR-003） |
 | promoPending | boolean | 该订单下单日的推广报表尚未同步；该日推广报表同步完成后清除，即使商品当日没有推广记录 |
@@ -240,4 +251,14 @@ ESTIMATED ──确认收货──▶ PENDING_SETTLEMENT ──账单对账─�
 - **退款率**（F 节）：统计窗口为订单下单日之前 30 天 `[d-30, d)`，保证重算结果与重算时间无关。
 - **推广报表是否已同步**（C3 promoPending）：该店铺有成功入库的 PROMO 批次覆盖这一天（插件上报的日期范围或内容覆盖范围）。
 - **退款冲回的参数快照**：`returnRecoveryRatio` 只在退货退款时记录，改可回收比例时其他退款订单的结果（含快照）不变（FR-020）。
+
+## I. 平台通用化（009）
+
+- **平台和店铺类型**：来自店铺绑定；`profitPlatform(platform, shopType)` 返回该平台、该店铺类型的口径（费率默认值、可退还的平台费类型、账单类型映射）。拼多多口径不变；淘宝（淘宝店、天猫店）的口径全部是占位值【M0 校准】：没有默认费率、账单类型一律归入未匹配流水、退款时不退还任何平台费。占位值不得在卖家可见的界面上表述为已校准。
+- **一笔订单多行**（`server/src/profit/core/order-lines.ts` 的 `allocateFlowsToLines`）：
+  - 利润按行（子订单）计算，每行一条 OrderProfit。
+  - 账单流水带子订单号、并且能对上某一行时，直接给这一行，不分摊。
+  - 其余流水：只有一行时原样给这一行（拼多多，结果与 009 前完全一致）；有多行时按各行成交收入比例分摊（最大余数法，最小单位 0.0001，与推广费分摊相同），负数按绝对值分摊后再取负；各行收入都不大于 0 时按行数平分。每条流水分到各行的金额之和严格等于原金额。
+  - 按单收取的费用（`FIXED_PER_ORDER` 的费率规则、每单一票的面单）也按各行成交收入的同一比例分到行。
+- **费用项名称**：查询接口的费用项带 `feeLabel`，按店铺的「平台 + 店铺类型」显示（目前各平台都用通用名称）；详见 006 contracts/dashboard-api.md。
 

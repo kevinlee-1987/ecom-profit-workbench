@@ -66,7 +66,8 @@ User、OperatorAccount、Plan 这类全局身份和配置表没有 tenantId，�
 |---|---|
 | id | 系统内的 storeId，002–005 都用它 |
 | tenantId | |
-| platform | `PDD` |
+| platform | `PDD` \| `TAOBAO`（009：取值来自服务端平台注册表 `server/src/platforms/`；淘宝和天猫是同一个平台 `TAOBAO`） |
+| shopType? | （009）店铺类型：淘宝平台必填，`TAOBAO`（淘宝店）或 `TMALL`（天猫店）；拼多多为空。由插件识别，绑定后不改；类型变化时须先解绑再重新绑定，生成新的 Store 记录（见 contracts/http-api.md） |
 | platformStoreId, name | |
 | status | 见状态机 |
 | syncEnabled | 降级或待删除时为 false（FR-024） |
@@ -75,6 +76,8 @@ User、OperatorAccount、Plan 这类全局身份和配置表没有 tenantId，�
 | deleteAfter?, purgedAt? | |
 
 部分唯一索引：`status = 'ACTIVE'` 时 (platform, platformStoreId) 唯一（FR-012）。
+（009）店铺的显示名 `platformLabel` 不入库，由注册表的 `displayLabel(platform, shopType)` 得到：拼多多店为「拼多多」，淘宝平台的店按店铺类型为「淘宝」或「天猫」。
+同一租户重新绑定解绑过的店时，只恢复店铺类型相同的那条 UNBOUND 记录。
 
 ```text
             ┌──▶ TRANSFERRED_OUT（被其他租户转走；新租户新建一条 ACTIVE 记录）

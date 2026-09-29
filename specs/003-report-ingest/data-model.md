@@ -12,9 +12,10 @@
 ### IngestBatch
 | 字段 | 类型 | 说明 |
 |---|---|---|
-| id, tenantId, storeId, platform | | |
+| id, tenantId, storeId, platform | | （009）platform 去掉默认值，从店铺绑定复制（`PDD` \| `TAOBAO`） |
+| shopType | string? | （009）从店铺绑定复制的店铺类型（重新解析的批次沿用原批次）：淘宝平台为 `TAOBAO` / `TMALL`，拼多多为空；按它查找按店铺类型覆盖的 ReportSpec |
 | kind | `ORDER` \| `BILL` \| `PROMO` \| `PRODUCT` | 与 `ingest.completed.kind` 一致 |
-| subKind | string? | BILL：`FUND_DETAIL` / `RECONCILIATION`；PROMO：`FULL_SITE` / `SEARCH` / `SCENE` |
+| subKind | string? | BILL：`FUND_DETAIL` / `RECONCILIATION`；PROMO：`FULL_SITE` / `SEARCH` / `SCENE`（拼多多）。（009）合法取值按店铺所在平台的注册表 `subKinds` 校验 |
 | status | IngestStatus | 见状态机 |
 | triggeredBy | `PLUGIN` \| `REPARSE` | |
 | parentBatchId | string? | 重新解析时指向原批次；DUPLICATE 批次指向内容相同的已成功批次 |
@@ -69,7 +70,8 @@ RECEIVED ─▶ SCANNING ─┬─▶ REJECTED_PII
 ### Order（满足 005 A1）
 | 字段 | 说明 |
 |---|---|
-| tenantId, storeId, platform, orderNo | 唯一键 (storeId, orderNo) |
+| tenantId, storeId, platform, orderNo | 唯一键 (storeId, orderNo, lineNo)（009 前为 (storeId, orderNo)） |
+| lineNo | （009）子订单号，一笔订单多个商品时的行号，来自 ReportSpec 的子订单号列（OrderRow.lineNo）；拼多多一单一行，为空字符串（默认 `''`） |
 | orderedAt, paidAt, shippedAt?, receivedAt? | |
 | productId, skuId, merchantCode?, categoryId? | categoryId 供 005 FeeRule 按类目覆盖使用；报表中没有时为空（M0 确认） |
 | productName?, skuSpec? | 商品名称和规格，供 004 生成模板和 SkuCatalog（004 research R6）；报表中没有时为空 |
@@ -86,7 +88,7 @@ RECEIVED ─▶ SCANNING ─┬─▶ REJECTED_PII
 | 字段 | 说明 |
 |---|---|
 | tenantId, storeId, platform, flowNo | 唯一键 (storeId, flowNo) |
-| orderNo? | |
+| orderNo? | （009）一笔订单有多行时，005 按各行成交收入比例把流水分摊到行；BillFlow 暂无子订单号列【M0：淘宝账单是否带子订单号】 |
 | rawType, rawTypeUnrecognized | FeeKind 在 005 中映射（R8） |
 | amount | 收入为正、扣费为负 |
 | occurredAt, bizDate | bizDate 取 occurredAt 所在日 |
@@ -115,3 +117,12 @@ RECEIVED ─▶ SCANNING ─┬─▶ REJECTED_PII
 
 PromoRealtimeSnapshot、ExtensionErrorReport 和 SyncRoundSummary 的字段见 002 data-model §B，由本功能建表（tasks T065）。
 实时推广快照只供看板展示，不发 `ingest.completed`，不进入 005 的计算。
+
+（009）ExtensionErrorReport 新增 `platform`（默认 `PDD`，旧版插件不上报平台），唯一键改为 (tenantId, platform, kind, step, code, pluginVersion, windowStart)，合并计数按平台分开。
+PromoRealtimeSnapshot 的 `planType` 按店铺所在平台的推广计划类型校验。
+
+## 5. 平台通用化（009）
+
+- 迁移：`server/prisma/migrations/20260928120000_platform_generalize`。
+- 平台差异来自服务端平台注册表 `server/src/platforms/`（`platform()`、`isPlatform`、`displayLabel`、`validShopType`），入库不写平台 if-else。
+- 上传时的平台以店铺绑定为准；插件带上的 `platform` 与绑定不一致时拒收（409 `PLATFORM_MISMATCH`），不建批次。

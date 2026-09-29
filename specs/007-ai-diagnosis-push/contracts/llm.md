@@ -23,6 +23,7 @@ interface LlmProvider {
 - 店铺、商品、计划只用给出的代号称呼
 - 只给建议，不得声称已经执行或将要替卖家执行任何操作
 - 输出严格符合 JSON Schema；使用简体中文；每条建议具体、可执行
+- （009）不写死拼多多：每条结论的 `platform` 是店铺所在平台，给建议时按这个平台的后台来写。提示词版本 `PROMPT_VERSION = diagnosis-2026-09-28`
 
 **user**（JSON）：
 
@@ -36,6 +37,9 @@ interface LlmProvider {
 
 只包含代号、Fact 的 key/label/text；不包含商品 ID、商家编码、SKU 规格、真实名称（research R4）。
 发送前扫描 user 内容：出现任何真实店铺名、商品名、计划名 → 中止本次调用并告警 `LLM_ALIAS_LEAK`。
+
+（009）每条 finding 另带 `"platform": "拼多多" | "淘宝" | "天猫" | null`（店铺所在平台的显示名，没有店铺时为 null）；店铺仍只用代号。
+平台名不是隐私信息，本来就发给模型：泄露扫描时，与平台名相同的名称不算泄露。
 
 ## 3. 输出 JSON Schema
 

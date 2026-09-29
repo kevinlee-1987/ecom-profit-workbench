@@ -3,6 +3,11 @@
 位置：适配器在 `server/src/adapters/pdd/reports/`；引擎在 `server/src/ingest/core/`。
 引擎与平台无关，平台差异全部由 ReportSpec 声明（宪章原则 V）。
 
+（009）报表规格注册表（`server/src/ingest/registry.ts`）的键为 `平台:店铺类型:类别:子类`，店铺类型和子类可以为空。
+同一平台下不同店铺类型（淘宝店 / 天猫店）的报表格式不同时，可以用 `registerSpec(spec, shopType)` 按店铺类型注册覆盖规格；
+查找 `spec(platform, kind, subKind, shopType)` 时先带店铺类型、再不带。批次的平台和店铺类型来自店铺绑定。
+各平台的 ReportSpec 在各自的 M0 确认列名后注册（拼多多、淘宝目前都没有注册）。
+
 ```ts
 type ReportKind = 'ORDER' | 'BILL' | 'PROMO' | 'PRODUCT';
 
@@ -13,7 +18,7 @@ interface ColumnDef {
 }
 
 interface ReportSpec<Row> {
-  platform: 'PDD';
+  platform: string;                       // （009）平台注册表中的平台：'PDD' | 'TAOBAO'
   kind: ReportKind;
   subKind?: string;
   ruleVersion: string;                    // 规则变化时必须升级
@@ -24,8 +29,10 @@ interface ReportSpec<Row> {
   rowSchema: ZodType<Row>;                // 原始单元格 → 标准化行；金额用 shared/decimal 解析
   bizDateOf: (row: Row) => string;        // YYYY-MM-DD，按 Asia/Shanghai
 }
+// （009）订单报表的 ReportSpec 可以提供子订单号列：标准行 OrderRow.lineNo（一笔订单多个商品时的行号）；
+// 不提供时为空字符串，与拼多多一单一行的现状一致。
 
-interface PiiRules {                       // 放在共享规则包中：packages/pdd-rules/src/pii.ts（插件与服务端共用）
+interface PiiRules {                       // 放在共享规则包中：packages/platform-rules/src/pii.ts（009 由 pdd-rules 改名；插件与服务端共用，所有平台共用）
   bannedHeaders: string[];
   contentPatterns: { name: string; regex: RegExp }[];
 }
@@ -54,3 +61,4 @@ function parseMoney(raw: string): Decimal;   // 千分位、「元」、括号�
 3. `decide(1000, 10) = PARTIAL`，`decide(1000, 11) = FORMAT_MISMATCH`，`decide(0, 0) = SUCCEEDED`。
 4. `parseMoney("1,234.50元") = 1234.50`，`parseMoney("(12.30)") = -12.30`；解析失败时抛错，不会返回 0。
 5. 同一份文件用同一个 ruleVersion 解析两次，输出完全相同。
+6. （009）入库告警（缺列、格式不符、无法识别的枚举等）的 details 带上批次的 `platform` 和 `shopType`（有值时），报表改版时能看出是哪个平台。

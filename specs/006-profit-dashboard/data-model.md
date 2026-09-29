@@ -73,6 +73,7 @@
 | 字段 | 取值 | 默认 |
 |---|---|---|
 | stores | `all` 或 storeId 列表 | Cookie 中的上次选择，否则 `all` |
+| platform | （009）`ALL` 或平台注册表中的平台（`PDD`、`TAOBAO`）；与 stores 取交集，交集为空时结果为空、不报错 | Cookie 中的上次选择，否则 `ALL` |
 | preset | `today` `yesterday` `last7` `last30` `thisMonth` `lastMonth` `custom` | `last7` |
 | from, to | date（北京时间） | 由 preset 推出 |
 | granularity | `day` `week` `month` | `day` |
@@ -118,6 +119,11 @@ margin = combinedProfit ÷ **计入利润的成交额**（costedIncome，成本�
 ### C8. FunnelView（US6）
 `rows[]`：`{storeId, productId, productName, visitors?, orderBuyers?, paidBuyers?, paidUnits?, paidAmount?, refundOrders, orderConv?, payConv?, refundRate?, combinedProfit, margin?}`；
 商品日数据缺失时漏斗字段为 null（页面显示「暂无数据」），分母为 0 时比率为 null（显示「—」）。
+
+### （009）平台相关字段
+- C4 的计划行增加 `platformLabel`、`planTypeLabel`，商品行增加 `platformLabel`；C6、C7、C8 的每行增加 `platformLabel`（店铺的显示名：拼多多 / 淘宝 / 天猫）
+- C5 增加 `feeLabels{feeKind: 名称}`：所选店铺的平台和店铺类型都相同时用它的叫法，否则用通用名称；差异面板按店铺的 `byStore[]` 每项带 `platformLabel`、`feeLabels`
+- 导出的 products、loss-plans 增加「平台」列
 
 ---
 

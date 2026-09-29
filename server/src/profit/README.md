@@ -10,6 +10,8 @@
 | `core/` | 纯函数：`computeOrder`（唯一入口）、`estimateOrder`、`matchCost`、`resolveFeeRules`、`allocatePromo`、`applyRefund`、`reconcileOrder`、`productBreakeven`、`planVerdict`、状态机 | 不访问数据库、队列和系统时钟；金额只用 `shared/decimal`，禁止 number |
 | `repo/`、`jobs/`、`services/` | 持久化、队列编排、读接口（接入段，依赖 001/003/004 的表） | 第一个参数都是 `TenantScope` |
 | `../adapters/pdd/` | 拼多多特有的映射和默认值 | 业务核心只认 `FeeKind` / `RefundType` 枚举，不认平台原始字段 |
+| `platforms.ts`（009） | `profitPlatform(platform, shopType)`：从服务端平台注册表 `../platforms/` 按「平台 + 店铺类型」取费率默认值、可退还的平台费类型、账单类型映射 | 平台和店铺类型一律来自店铺绑定（`jobs/guard.ts`），不从订单推断；不写平台 if-else |
+| `core/order-lines.ts`（009） | `allocateFlowsToLines`、`shareOfOrder`：一笔订单多行（子订单）时，把账单流水和按单收取的费用分到各行 | 纯函数；各行之和严格等于原金额 |
 
 `computeOrder` 每次都从输入整体推导：预估 → 加推广份额 → 退款冲回 → 账单对账。结果与订单当前状态无关（research R15）。
 
@@ -22,6 +24,7 @@
 | `adapters/pdd/fee-defaults.ts` | 平台费用默认规则、退款时可退还的平台费类型 | 技术服务费 0.6%、类目扣点 0、运费险 0；可退还：技术服务费、类目扣点 |
 | `adapters/pdd/bill-type-map.ts` | 账单原始类型 → FeeKind | 交易收入、技术服务费、类目扣点、运费险等几个常见名称 |
 | `adapters/pdd/refund-type-map.ts` | 原始退款状态 → RefundType | 发货前退款、仅退款、退货退款、部分退款 |
+| `../platforms/taobao.ts`（009） | 淘宝平台（淘宝店、天猫店）的利润口径 | 没有默认费率；账单类型一律归入未匹配流水；退款时不退还任何平台费；费用项用通用名称 |
 
 校准完成后，把 `PDD_FEE_DEFAULTS_CALIBRATED` 改为 `true`。在此之前，费用项的 `params.calibrated` 为 `"false"`，界面不得把这些值表述为已校准（宪章 2.0.0 原则 VI）。
 
@@ -67,7 +70,8 @@
 
 **只有一条计算路径**：任何变化（订单、推广、账单、成本、配置、重建）都只负责找出受影响的**日期**，然后 `jobs/recompute.ts` 把这些天的全部订单整体重算：
 
-1. `repo/inputs.repo.ts` 读取这些天的订单和全部输入（成本、费率 = 平台默认值 + 租户覆盖、卖家费用、退款率、账单流水、推广日数据）
+1. `repo/inputs.repo.ts` 读取这些天的订单和全部输入（成本、费率 = 平台默认值 + 租户覆盖、卖家费用、退款率、账单流水、推广日数据）。
+   （009）租户覆盖只取这家店所在平台、且店铺类型为空或与这家店相同的；一笔订单有多行时，账单流水按各行成交收入比例分到行（流水带子订单号并能对上某一行时直接给这一行），按单收取的费用也按同一比例分到行
 2. 第 1 遍不带推广费计算，得到每笔订单当前口径的成交收入
 3. 推广报表已同步的日期（有成功的 PROMO 批次覆盖这一天）：按 (商品, 日) 把花费按收入比例分摊；没有订单的花费写入 UnallocatedPromo
 4. 第 2 遍带上推广份额计算；`repo/order-profit.repo.ts` 只写入结果有变化的订单（calcVersion 加 1），状态或利润变化时写 OrderProfitEvent
@@ -91,3 +95,5 @@
 - SETTLEMENT_DATE 口径只含已对账订单，按结算日（该订单账单流水最晚的发生日）归日
 - 全量重建总是重算该店铺的全部日期（请求的日期范围只记录在 run 上）：新 run 必须完整才能整体切换
 - 保本 ROI 每天 00:30 为所有店铺重算一次（统计期「截止到昨天」每天前移），另外每次重算任务结束时也会更新
+- （009）费率取值优先级：店铺 + 类目 > 店铺 > 店铺类型 + 类目 > 店铺类型 > 类目 > 租户通用 > 默认值（`core/fee-rules.ts`）；FeeRule 的 `shopType` 为空表示对这个平台的所有店铺类型生效
+- （009）利润按订单行计算：Order 与 OrderProfit 都带 `lineNo`（拼多多为空字符串，一单一行，结果与 009 前一致）；订单追溯返回 `lines[]`，顶层字段为第一行；订单列表和订单追溯的费用项带 `feeLabel`

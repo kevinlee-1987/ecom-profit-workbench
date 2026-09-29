@@ -12,7 +12,8 @@
 | `file` | ✓ | CSV 或 XLSX，≤ 50 MB |
 | `storeId` | ✓ | 系统内的店铺 ID |
 | `kind` | ✓ | `ORDER` / `BILL` / `PROMO` / `PRODUCT` |
-| `subKind` | | BILL：`FUND_DETAIL` / `RECONCILIATION`；PROMO：`FULL_SITE` / `SEARCH` / `SCENE` |
+| `platform` | | （009）`PDD` / `TAOBAO`；与店铺绑定的平台不一致时返回 409 `PLATFORM_MISMATCH`；不带时按绑定的平台处理（兼容旧版插件） |
+| `subKind` | | BILL：`FUND_DETAIL` / `RECONCILIATION`；PROMO：`FULL_SITE` / `SEARCH` / `SCENE`（拼多多）。（009）按店铺所在平台的注册表 `subKinds` 校验 |
 | `rangeFrom`, `rangeTo` | ✓ | 插件请求导出的日期范围（YYYY-MM-DD）；空报表时作为覆盖范围 |
 | `downloadedAt` | ✓ | ISO 时间；报表中没有导出时间时用它代替 |
 | `platformStoreId` | ✓ | 插件在后台识别到的平台店铺 ID |
@@ -26,6 +27,7 @@
 | `200` | `{ "batchId": "<已有批次>", "status": "DUPLICATE" }` | 内容与已成功的批次完全相同 |
 | `400` | `{ "error": { "code": "VALIDATION", ... } }` | 缺字段、kind 非法、文件类型不支持 |
 | `404` | `NOT_FOUND` | storeId 不属于当前租户 |
+| `409` | `PLATFORM_MISMATCH` | （009）上传带的 platform 与该店铺绑定的平台不一致 |
 | `409` | `STORE_BINDING_MISMATCH` | platformStoreId 与该店铺绑定的平台店铺不一致 |
 | `413` | `FILE_TOO_LARGE` | |
 | `429` | `QUOTA_EXCEEDED`，带 `retryAfterSec` | 配额不足 |
@@ -85,6 +87,8 @@ body：`{ "storeId", "kind", "from", "to", "reason" }`。请求里不带 tenantI
 
 `GET /api/extension/config`、`POST /api/ingest/promo-realtime`、`POST /api/extension/collect-errors`、`POST /api/extension/sync-rounds` 的完整定义见 002 contracts/server-api.md；
 由本功能实现（tasks Phase 10）。
+（009）collect-errors 接受可选 `platform`（缺省 `PDD`，带店铺时须与店铺平台一致），按平台合并计数；collect-errors 和 sync-rounds 的错误码新增 `RISK_CONTROL`；
+config 的 `disabledKinds` 支持 `PLATFORM/KIND[:SUB]`；promo-realtime 的 `planType` 按店铺所在平台校验。详见 002 contracts/server-api.md。
 
 ## 明确不提供
 

@@ -44,14 +44,21 @@
 
 | 方法 | 路径 | 角色 | 说明 |
 |---|---|---|---|
-| GET | `/api/stores` | 所有角色 | 当前租户的 ACTIVE、UNBOUND、PENDING_DELETE 店铺（带 syncEnabled）；插件可以用设备令牌调用 |
-| POST | `/api/stores/bind` | OWNER/ADMIN | 只接受插件的设备令牌（网页会话 → 403 `DEVICE_REQUIRED`）；行为同 002 contracts：200 / 409 `BOUND_TO_OTHER_TENANT` / 409 `TRANSFER_COOLDOWN` / 403 `PLAN_LIMIT` / 429 |
-| POST | `/api/stores/transfer` | OWNER/ADMIN | `{platform, platformStoreId, confirm: true}`；只接受插件的设备令牌（网页会话 → 403 `DEVICE_REQUIRED`） |
+| GET | `/api/stores` | 所有角色 | 当前租户的 ACTIVE、UNBOUND、PENDING_DELETE 店铺（带 syncEnabled）；插件可以用设备令牌调用。（009）每项新增 `shopType`（`TAOBAO` \| `TMALL` \| null）和 `platformLabel`（「拼多多」「淘宝」「天猫」） |
+| POST | `/api/stores/bind` | OWNER/ADMIN | `{platform, shopType?, platformStoreId, storeName}`；只接受插件的设备令牌（网页会话 → 403 `DEVICE_REQUIRED`）；行为同 002 contracts：200 / 409 `BOUND_TO_OTHER_TENANT` / 409 `TRANSFER_COOLDOWN` / 409 `SHOP_TYPE_CHANGED`（009）/ 403 `PLAN_LIMIT` / 429 |
+| POST | `/api/stores/transfer` | OWNER/ADMIN | `{platform, shopType?, platformStoreId, confirm: true}`；只接受插件的设备令牌（网页会话 → 403 `DEVICE_REQUIRED`） |
 | POST | `/api/stores/:storeId/unbind` | OWNER/ADMIN | `{deleteData: boolean}` |
 | POST | `/api/stores/:storeId/delete/cancel` | OWNER/ADMIN | 30 天内撤销删除 |
 | POST | `/api/stores/sync-selection` | OWNER | `{storeIds}`：降级后选择保留同步的店铺（FR-024），数量不能超过上限 |
 
 插件（设备令牌）调用 bind 或 transfer 时，按令牌所属用户的角色判断：VIEWER 返回 403 `FORBIDDEN_ROLE`，插件提示「请让管理员绑定」。
+
+（009）bind 和 transfer 的平台与店铺类型：
+- `platform` 取值来自服务端平台注册表（`PDD`、`TAOBAO`），不认识的平台返回 400 `VALIDATION`。
+- `shopType`：淘宝平台必填（`TAOBAO` 或 `TMALL`），拼多多不能带；不符合时返回 400 `VALIDATION`。
+- 这家店已在当前租户下有效绑定、但店铺类型不同时，bind 和 transfer 都返回 409 `SHOP_TYPE_CHANGED`（「店铺类型已变化，请先在网页上解绑原来的店，再重新绑定」）；解绑后重新绑定会生成新的店。
+- 从其他租户转移过来时（transfer），新店铺记录用这次插件识别到的 `shopType`，原租户的历史数据留在原记录上；运营方批准的转移沿用原记录的 `shopType`。
+- 审计 `store.bind` 的 after 带 `shopType`；`store.transfer` 的审计和 `store.transferred` 事件带新记录的 `shopType`。
 
 ## 设备令牌
 
@@ -71,7 +78,8 @@
 | GET | `/api/admin/tenants?q=&page=` | 租户列表：名称、所有者的脱敏手机号、套餐、店铺数、创建时间；**不包含任何经营数据** |
 | PUT | `/api/admin/tenants/:tenantId/plan` | `{planCode, effectiveFrom, reason}` → 写 AuditLog |
 | POST | `/api/admin/login-links` | `{phone, tenantName?, consentConfirmed: true}` → `{url}`；只在 `AUTH_ONE_TIME_LINK_ENABLED = true` 时可用；只发给还没有账号的手机号（已注册 → 409 `USER_EXISTS`，使用时已注册同样 409） |
-| POST | `/api/admin/store-transfers` | `{platform, platformStoreId, toTenantId, reason}`：冷却期内的转移由运营方批准 |
+| POST | `/api/admin/store-transfers` | `{platform, platformStoreId, toTenantId, reason}`：冷却期内的转移由运营方批准。（009）`platform` 按平台注册表校验；新记录沿用原记录的 `shopType` |
+| GET | `/api/admin/store-transfers` | （009）转移店铺时可选的平台（来自平台注册表）：`{platforms: [{value, label}]}`，淘宝平台的 label 为「淘宝 / 天猫」 |
 | GET | `/api/admin/audit-logs?tenantId=&action=&from=&to=` | |
 | POST | `/api/admin/users/:userId/disable` 和 `/enable` | `{reason}`；停用后立即删除该用户的全部会话、撤销全部设备令牌，并写 AuditLog `user.disable` / `user.enable`（FR-027） |
 | POST | `/api/admin/ingest/reparse` | 003 已定义的接口，鉴权改为运营方会话 |
